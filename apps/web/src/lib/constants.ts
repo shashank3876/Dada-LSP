@@ -1,13 +1,13 @@
 /**
  * Centralized Site Contact, Legal & Social Media Configuration
- * Dada Bridge (A Unit of Dada Advisory Services LLP - Digital Loan Service Provider)
+ * MintBridge (A product of Dada Advisory Services LLP - Digital Loan Service Provider)
  */
 
 export const SITE_CONFIG = {
-  name: 'Dada Bridge',
-  shortName: 'Dada Bridge',
+  name: 'MintBridge',
+  shortName: 'MintBridge',
   parentCompany: 'Dada Advisory Services LLP',
-  brandLine: 'Dada Bridge • A Unit of Dada Advisory Services LLP',
+  brandLine: 'MintBridge • Powered by Dada Advisory Services LLP',
   tagline: 'Digital Loan Service Provider (LSP) • Powered by Dada Advisory Services LLP',
   supportEmail: 'support@dadaadvisoryservices.com',
   partnershipsEmail: 'connect@dadaadvisoryservices.com',
@@ -24,7 +24,7 @@ export const SITE_CONFIG = {
   whatsapp: {
     display: '+91 98200 12345',
     number: '919820012345',
-    link: 'https://wa.me/919820012345?text=Hello%20Dada%20Bridge%2C%20I%20have%20an%20inquiry%20regarding%20corporate%20loan%20services.',
+    link: 'https://wa.me/919820012345?text=Hello%20MintBridge%2C%20I%20have%20an%20inquiry%20regarding%20corporate%20loan%20services.',
     label: 'Chat on WhatsApp',
   },
   
@@ -32,22 +32,22 @@ export const SITE_CONFIG = {
   social: {
     linkedin: {
       name: 'LinkedIn',
-      handle: '@dadabridge',
+      handle: '@mintbridge',
       url: 'https://www.linkedin.com/company/dadaadvisoryservices',
     },
     youtube: {
       name: 'YouTube',
-      handle: '@DadaBridge',
+      handle: '@MintBridge',
       url: 'https://www.youtube.com/@dadaadvisoryservices',
     },
     instagram: {
       name: 'Instagram',
-      handle: '@dadabridge',
+      handle: '@mintbridge',
       url: 'https://www.instagram.com/dadaadvisoryservices',
     },
     facebook: {
       name: 'Facebook',
-      handle: 'Dada Bridge (Dada Advisory)',
+      handle: 'MintBridge (Dada Advisory)',
       url: 'https://www.facebook.com/dadaadvisoryservices',
     },
   },
@@ -55,7 +55,7 @@ export const SITE_CONFIG = {
   // Corporate Registered Address
   address: {
     company: 'Dada Advisory Services LLP',
-    brandName: 'Dada Bridge',
+    brandName: 'MintBridge',
     line1: 'Level 8, Tower B, Godrej IT Park, Godrej Business District',
     line2: 'Vikhroli West, Mumbai, Maharashtra - 400079',
     llpin: 'ABR-8921',

@@ -179,7 +179,7 @@ export default function ProductsPage() {
       <div className="text-center max-w-3xl mx-auto space-y-4">
         <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-50 border border-amber-200 text-amber-900 text-xs font-bold shadow-sm">
           <ShieldCheck className="w-4 h-4 text-amber-600" />
-          <span>Dada Bridge • RBI Regulated Digital Lending (DLG) Product Suite</span>
+          <span>MintBridge • RBI Regulated Digital Lending (DLG) Product Suite</span>
         </div>
         <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-dada-950 tracking-tight leading-tight">
           Workplace Credit & Personal Financing
@@ -1120,7 +1120,7 @@ export default function ProductsPage() {
       <div className="bg-slate-900 text-white p-8 rounded-3xl border border-slate-800 flex flex-col md:flex-row items-center justify-between gap-6">
         <div className="space-y-1 text-center md:text-left">
           <div className="font-extrabold text-lg text-white">
-            Need customized limits for your corporate workforce on Dada Bridge?
+            Need customized limits for your corporate workforce on MintBridge?
           </div>
           <p className="text-xs text-slate-400">
             Helpline: <span className="font-bold text-amber-400">{SITE_CONFIG.phone.display}</span> • Email Support:{' '}

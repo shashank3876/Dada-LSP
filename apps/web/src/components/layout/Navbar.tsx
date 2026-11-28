@@ -13,13 +13,13 @@ export default function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const links = [
-    { name: 'About Us', href: '/about' },
     { name: 'Home', href: '/' },
+    { name: 'About Us', href: '/about' },
     { name: 'Loan Products', href: '/products' },
     { name: 'How It Works', href: '/how-it-works' },
     { name: 'Eligibility', href: '/eligibility' },
     { name: 'FAQ', href: '/faq' },
-    { name: 'Contact', href: '/contact' },
+    { name: 'Contact Us', href: '/contact' },
     { name: 'Privacy Policy', href: '/privacy' },
   ];
 
@@ -30,7 +30,7 @@ export default function Navbar() {
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-1.5 font-medium">
           <div className="flex items-center gap-2">
             <span className="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span className="text-slate-200 font-semibold">Dada Bridge • RBI Regulated Digital Lending (DLG) Platform</span>
+            <span className="text-slate-200 font-semibold">MintBridge • RBI Regulated Digital Lending (DLG) Platform</span>
             <span className="hidden md:inline text-slate-500">•</span>
             <span className="hidden md:inline text-slate-400">Partner NBFCs: Apex Capital Finance Ltd | DMI Finance</span>
           </div>
@@ -73,7 +73,7 @@ export default function Navbar() {
           <div className="relative w-10 h-10 sm:w-11 sm:h-11 rounded-full overflow-hidden border-2 border-amber-500/80 shadow-md bg-amber-50 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
             <Image
               src="/logo-square.png"
-              alt="Dada Bridge Logo"
+              alt="MintBridge Logo"
               width={44}
               height={44}
               className="object-cover w-full h-full"
@@ -82,27 +82,27 @@ export default function Navbar() {
           </div>
           <div className="shrink-0">
             <div className="flex items-center gap-1.5 leading-none">
-              <span className="font-extrabold text-lg sm:text-xl tracking-tight text-dada-950">DADA</span>
-              <span className="font-extrabold text-lg sm:text-xl tracking-tight text-amber-600">BRIDGE</span>
+              <span className="font-extrabold text-lg sm:text-xl tracking-tight text-dada-950">MINT</span>
+              <span className="font-extrabold text-lg sm:text-xl tracking-tight text-emerald-600">BRIDGE</span>
             </div>
             <div className="text-[9px] sm:text-[10px] uppercase tracking-wider font-bold text-slate-500 mt-1 whitespace-nowrap">
-              A Unit of Dada Advisory Services LLP
+              A product of Dada Advisory Services LLP
             </div>
           </div>
         </Link>
 
         {/* Desktop Navigation (Strictly Single Line, whitespace-nowrap) */}
-        <nav className="hidden lg:flex items-center gap-0.5 xl:gap-1.5 shrink min-w-0">
+        <nav className="hidden lg:flex items-center justify-center gap-0.5 xl:gap-1.5 shrink-0">
           {links.map((link) => {
             const isActive = pathname === link.href;
             return (
               <Link
                 key={link.href}
                 href={link.href}
-                className={`whitespace-nowrap px-2.5 xl:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all shrink-0 ${
+                className={`inline-flex items-center justify-center h-8 whitespace-nowrap px-2 lg:px-2.5 xl:px-3 rounded-lg text-[11px] lg:text-xs font-semibold leading-none transition-all shrink-0 border ${
                   isActive
-                    ? 'text-amber-950 font-bold bg-amber-100/80 border border-amber-300 shadow-2xs'
-                    : 'text-slate-700 hover:text-dada-950 hover:bg-slate-100/90'
+                    ? 'text-amber-950 font-bold bg-amber-100/90 border-amber-300 shadow-2xs'
+                    : 'text-slate-700 hover:text-dada-950 hover:bg-slate-100/90 border-transparent'
                 }`}
               >
                 {link.name}

@@ -27,7 +27,6 @@ import {
   Mail,
   AlertCircle,
 } from 'lucide-react';
-import Calculator from '@/components/calculators/Calculator';
 
 export default function HomePage() {
   return (
@@ -40,18 +39,18 @@ export default function HomePage() {
             <div className="lg:col-span-7 space-y-6 text-left">
               <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-100/80 border border-amber-300 text-amber-950 text-xs font-bold shadow-sm">
                 <ShieldCheck className="w-4 h-4 text-amber-700" />
-                <span>Dada Bridge • RBI Regulated Digital Lending (DLG) Platform</span>
+                <span>MintBridge • RBI Regulated Digital Lending (DLG) Platform</span>
               </div>
 
               <h1 className="text-4xl md:text-5xl lg:text-6xl font-extrabold text-dada-950 tracking-tight leading-[1.15]">
                 Corporate Personal Loans & Salary Advance on{' '}
-                <span className="text-amber-600 underline decoration-amber-400/60 decoration-wavy">
-                  Dada Bridge
+                <span className="text-emerald-600 underline decoration-emerald-400/60 decoration-wavy">
+                  MintBridge
                 </span>
               </h1>
 
               <p className="text-base md:text-lg text-slate-700 leading-relaxed max-w-2xl">
-                Dada Bridge is an enterprise digital lending platform powered by <strong>Dada Advisory Services LLP</strong> (registered LSP). In partnership with RBI-regulated NBFCs, we provide corporate employees with transparent personal loans starting from <strong>11.5% p.a.</strong> and instant on-demand Earned Wage Access.
+                MintBridge is an enterprise digital lending platform powered by <strong>Dada Advisory Services LLP</strong> (registered LSP). In partnership with RBI-regulated NBFCs, we provide corporate employees with transparent personal loans starting from <strong>11.5% p.a.</strong> and instant on-demand Earned Wage Access.
               </p>
 
               {/* Quick Feature Chips (Modeled after DMI Finance & L&T Finance) */}
@@ -103,7 +102,7 @@ export default function HomePage() {
                 <div className="relative w-48 h-48 mx-auto rounded-full overflow-hidden border-4 border-amber-500/90 shadow-xl bg-amber-50/50">
                   <Image
                     src="/logo.png"
-                    alt="Dada Bridge Emblem"
+                    alt="MintBridge Emblem"
                     width={220}
                     height={220}
                     className="object-cover w-full h-full"
@@ -112,7 +111,7 @@ export default function HomePage() {
                 </div>
                 <div>
                   <h3 className="font-extrabold text-xl text-dada-950 tracking-tight">
-                    Dada Bridge
+                    MintBridge
                   </h3>
                   <p className="text-xs font-bold text-amber-700 tracking-wider uppercase mt-0.5">
                     Powered by Dada Advisory Services LLP
@@ -133,19 +132,6 @@ export default function HomePage() {
                 </div>
               </div>
             </div>
-          </div>
-
-          {/* Interactive Calculator Front & Center */}
-          <div className="max-w-5xl mx-auto mt-12">
-            <div className="text-center mb-6">
-              <h2 className="text-2xl font-extrabold text-dada-950">
-                Interactive Loan & Wage Advance Calculator
-              </h2>
-              <p className="text-xs text-slate-600 mt-1">
-                Calculate your exact monthly EMI or on-demand wage advance with transparent reducing interest.
-              </p>
-            </div>
-            <Calculator />
           </div>
         </div>
       </section>

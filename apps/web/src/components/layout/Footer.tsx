@@ -30,21 +30,24 @@ export default function Footer() {
               <div className="relative w-10 h-10 rounded-full overflow-hidden border border-amber-500/80 bg-amber-50 flex items-center justify-center shrink-0">
                 <Image
                   src="/logo-square.png"
-                  alt="Dada Bridge Logo"
+                  alt="MintBridge Logo"
                   width={40}
                   height={40}
                   className="object-cover w-full h-full"
                 />
               </div>
               <div>
-                <span className="font-extrabold text-lg text-white tracking-tight">DADA BRIDGE</span>
-                <span className="block text-[10px] text-amber-400 font-semibold tracking-wider uppercase">
-                  A Unit of Dada Advisory Services LLP
+                <div className="flex items-center gap-1 leading-none">
+                  <span className="font-extrabold text-lg text-white tracking-tight">MINT</span>
+                  <span className="font-extrabold text-lg text-emerald-400 tracking-tight">BRIDGE</span>
+                </div>
+                <span className="block text-[10px] text-amber-400 font-semibold tracking-wider uppercase mt-1">
+                  A product of Dada Advisory Services LLP
                 </span>
               </div>
             </div>
             <p className="text-xs text-slate-400 leading-relaxed">
-              Dada Bridge is the enterprise digital workplace lending platform of Dada Advisory Services LLP (registered LSP). In partnership with RBI-regulated NBFCs, Dada Bridge provides corporate employees with on-demand Earned Wage Access and low-interest personal credit.
+              MintBridge is the enterprise digital workplace lending platform of Dada Advisory Services LLP (registered LSP). In partnership with RBI-regulated NBFCs, MintBridge provides corporate employees with on-demand Earned Wage Access and low-interest personal credit.
             </p>
             <div className="flex items-center gap-2 text-xs text-emerald-400 font-semibold">
               <Shield className="w-4 h-4 shrink-0" />
@@ -62,7 +65,7 @@ export default function Footer() {
                   href={SITE_CONFIG.social.linkedin.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  aria-label="Follow Dada Bridge on LinkedIn"
+                  aria-label="Follow MintBridge on LinkedIn"
                   title="LinkedIn"
                   className="w-8 h-8 rounded-lg overflow-hidden flex items-center justify-center hover:scale-110 transition-transform shadow-xs"
                 >
@@ -74,7 +77,7 @@ export default function Footer() {
                   href={SITE_CONFIG.social.youtube.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  aria-label="Subscribe to Dada Bridge on YouTube"
+                  aria-label="Subscribe to MintBridge on YouTube"
                   title="YouTube"
                   className="w-8 h-8 rounded-lg overflow-hidden flex items-center justify-center hover:scale-110 transition-transform shadow-xs"
                 >
@@ -86,7 +89,7 @@ export default function Footer() {
                   href={SITE_CONFIG.social.instagram.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  aria-label="Follow Dada Bridge on Instagram"
+                  aria-label="Follow MintBridge on Instagram"
                   title="Instagram"
                   className="w-8 h-8 rounded-lg overflow-hidden flex items-center justify-center hover:scale-110 transition-transform shadow-xs"
                 >
@@ -98,7 +101,7 @@ export default function Footer() {
                   href={SITE_CONFIG.social.facebook.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  aria-label="Connect with Dada Bridge on Facebook"
+                  aria-label="Connect with MintBridge on Facebook"
                   title="Facebook"
                   className="w-8 h-8 rounded-lg overflow-hidden flex items-center justify-center hover:scale-110 transition-transform shadow-xs"
                 >
@@ -110,7 +113,7 @@ export default function Footer() {
                   href={SITE_CONFIG.whatsapp.link}
                   target="_blank"
                   rel="noopener noreferrer"
-                  aria-label="Chat with Dada Bridge on WhatsApp"
+                  aria-label="Chat with MintBridge on WhatsApp"
                   title="WhatsApp Support Desk"
                   className="w-8 h-8 rounded-lg overflow-hidden flex items-center justify-center hover:scale-110 transition-transform shadow-xs"
                 >
@@ -133,7 +136,7 @@ export default function Footer() {
               </li>
               <li>
                 <Link href="/about" className="hover:text-amber-400 transition-colors">
-                  About Dada Bridge (Dada Advisory)
+                  About MintBridge (Dada Advisory)
                 </Link>
               </li>
               <li>
@@ -157,8 +160,8 @@ export default function Footer() {
             <ul className="space-y-2.5 text-xs text-slate-400">
               <li>
                 <span className="text-[11px] font-semibold text-slate-300 block">Brand & Platform:</span>
-                <span className="text-amber-300">Dada Bridge</span>
-                <span className="block text-[10px] text-slate-400">A unit of Dada Advisory Services LLP</span>
+                <span className="text-emerald-400 font-bold">MintBridge</span>
+                <span className="block text-[10px] text-slate-400">A product of Dada Advisory Services LLP</span>
               </li>
               <li>
                 <span className="text-[11px] font-semibold text-slate-300 block">Operating Entity:</span>
@@ -178,7 +181,7 @@ export default function Footer() {
                   Privacy Policy & Data Security
                 </Link>
                 <Link href="/contact" className="hover:text-amber-400 transition-colors block mt-1">
-                  Grievance Redressal Desk
+                  Contact Us & Grievance Redressal
                 </Link>
               </li>
             </ul>
@@ -256,7 +259,7 @@ export default function Footer() {
             <span>Statutory Lending Service Provider (LSP) Disclosure</span>
           </div>
           <p>
-            <strong>Dada Bridge</strong> is the digital lending application and platform operated exclusively by <strong>Dada Advisory Services LLP</strong> as a registered Lending Service Provider (LSP) under the regulatory framework established by the Reserve Bank of India (RBI Circular: DOR.CRE.REC.66/21.04.048/2022-23). Dada Bridge / Dada Advisory Services LLP does not operate as a bank or NBFC, does not engage in balance-sheet lending, and never holds, pools, receives, or disburses borrower funds in its own accounts.
+            <strong>MintBridge</strong> is the digital lending application and platform operated exclusively by <strong>Dada Advisory Services LLP</strong> as a registered Lending Service Provider (LSP) under the regulatory framework established by the Reserve Bank of India (RBI Circular: DOR.CRE.REC.66/21.04.048/2022-23). MintBridge / Dada Advisory Services LLP does not operate as a bank or NBFC, does not engage in balance-sheet lending, and never holds, pools, receives, or disburses borrower funds in its own accounts.
           </p>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 text-[11px] text-slate-300 border-t border-slate-800/80">
             <div>
@@ -269,12 +272,12 @@ export default function Footer() {
         </div>
 
         <div className="mt-8 flex flex-col md:flex-row items-center justify-between text-xs text-slate-500 gap-4">
-          <div>© {new Date().getFullYear()} Dada Bridge (A Unit of Dada Advisory Services LLP). All rights reserved.</div>
+          <div>© {new Date().getFullYear()} MintBridge (A product of Dada Advisory Services LLP). All rights reserved.</div>
           <div className="flex gap-6">
             <Link href="/privacy" className="hover:text-slate-400">Privacy Policy</Link>
             <Link href="/faq" className="hover:text-slate-400">Fair Practices Code</Link>
             <Link href="/faq" className="hover:text-slate-400">Key Fact Statement (KFS)</Link>
-            <Link href="/contact" className="hover:text-slate-400">Terms of Service</Link>
+            <Link href="/contact" className="hover:text-slate-400">Contact Us</Link>
           </div>
         </div>
       </div>
