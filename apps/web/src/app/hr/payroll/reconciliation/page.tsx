@@ -12,7 +12,7 @@ export default function HrReconciliationPage() {
   const [selectedBatchId, setSelectedBatchId] = useState<string>('');
   const [utr, setUtr] = useState('UTRIBKL2611990022');
   const [amountRupees, setAmountRupees] = useState(20000);
-  const [notes, setNotes] = useState('Remitted directly to Apex Capital NBFC Escrow Account');
+  const [notes, setNotes] = useState('Remitted directly to ABC Finance NBFC Escrow Account');
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -196,7 +196,7 @@ export default function HrReconciliationPage() {
                 remittances.map((r) => (
                   <tr key={r.id} className="hover:bg-slate-50">
                     <td className="py-3.5 px-4 font-mono font-bold text-slate-900">{r.utrNumber}</td>
-                    <td className="py-3.5 px-4 font-semibold">{r.nbfcPartner?.name || 'Apex Capital Finance'}</td>
+                    <td className="py-3.5 px-4 font-semibold">{r.nbfcPartner?.name || 'ABC Finance'}</td>
                     <td className="py-3.5 px-4 font-mono text-slate-500">{r.payrollBatch?.batchNumber || 'N/A'}</td>
                     <td className="py-3.5 px-4 font-bold text-slate-900">{formatINR(r.remittedAmountPaise)}</td>
                     <td className="py-3.5 px-4">

@@ -14,7 +14,7 @@ flowchart TD
         Emp[Borrower / Employee]
         HR[Corporate Employer HR]
         Admin[Dada Platform Operations]
-        NBFC_Partner[Regulated NBFC Partners<br/>Apex Capital / XYZ Finance]
+        NBFC_Partner[Regulated NBFC Partners<br/>ABC Finance / XYZ Finance]
     end
 
     subgraph Frontend["Frontend Tier (Vercel CDN)"]

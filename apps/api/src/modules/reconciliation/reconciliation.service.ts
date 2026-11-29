@@ -90,7 +90,7 @@ export class ReconciliationService {
       data: {
         organizationId: batch.organizationId,
         payrollBatchId: batch.id,
-        nbfcPartnerId: nbfc?.id || 'APEX_CAPITAL',
+        nbfcPartnerId: nbfc?.id || 'ABC_FINANCE',
         utrNumber: data.utrNumber,
         remittedAmountPaise: data.remittedAmountPaise,
         remittanceDate: new Date(),

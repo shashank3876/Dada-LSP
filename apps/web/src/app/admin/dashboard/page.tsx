@@ -79,7 +79,7 @@ export default function AdminDashboardPage() {
         <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-2">
           <span className="text-xs font-bold text-slate-500 uppercase">NBFC Approval Rate</span>
           <div className="text-3xl font-extrabold text-dada-950">{stats?.nbfcApprovalRate || '94.2%'}</div>
-          <div className="text-xs text-emerald-600 font-semibold">Apex Capital Active</div>
+          <div className="text-xs text-emerald-600 font-semibold">ABC Finance Active</div>
         </div>
       </div>
 

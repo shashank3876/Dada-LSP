@@ -40,7 +40,7 @@ flowchart LR
     end
 
     subgraph Partners["External Regulated Entities"]
-        NBFC[Partner NBFCs<br/>Apex Capital / XYZ Finance]
+        NBFC[Partner NBFCs<br/>ABC Finance / XYZ Finance]
         HRMS[Corporate Employer HRMS]
     end
 

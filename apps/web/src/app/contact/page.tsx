@@ -20,9 +20,9 @@ import {
 } from '@/components/common/SocialIcons';
 
 export const metadata = {
-  title: 'Contact Us | MINTBRIDGE',
+  title: 'Contact Us | MintBridge',
   description:
-    'Contact MINTBRIDGE (A product of Dada Advisory Services LLP). Reach our support desk, hotline, or grievance redressal officer.',
+    'Contact MintBridge (A Digital Lending Platform by Dada Advisory Services LLP). Reach our support desk, hotline, or grievance redressal officer.',
 };
 
 export default function ContactPage() {
@@ -32,13 +32,13 @@ export default function ContactPage() {
       <div className="max-w-3xl space-y-3">
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold">
           <ShieldCheck className="w-4 h-4 text-amber-600" />
-          <span>Official Channels • MINTBRIDGE (A product of Dada Advisory Services LLP)</span>
+          <span>Official Channels • MintBridge (A Digital Lending Platform by Dada Advisory Services LLP)</span>
         </div>
         <h1 className="text-4xl font-extrabold text-dada-950 tracking-tight">
           Contact Us, Hotline & Grievance Redressal
         </h1>
         <p className="text-base text-slate-600 leading-relaxed">
-          Reach the dedicated MINTBRIDGE support teams for borrower assistance, corporate employer onboarding, helpline support, or regulatory liaison with partner NBFCs.
+          Reach the dedicated MintBridge support teams for borrower assistance, corporate employer onboarding, helpline support, or regulatory liaison with partner NBFCs.
         </p>
       </div>
 
@@ -253,7 +253,7 @@ export default function ContactPage() {
           </div>
         </div>
         <p className="text-xs text-slate-700 leading-relaxed max-w-3xl">
-          <strong>MINTBRIDGE</strong> is a digital lending brand of <strong>{SITE_CONFIG.address.company}</strong><br />
+          <strong>MintBridge</strong> is a digital lending brand of <strong>{SITE_CONFIG.address.company}</strong><br />
           {SITE_CONFIG.address.line1}, {SITE_CONFIG.address.line2}<br />
           LLPIN: <span className="font-mono font-semibold">{SITE_CONFIG.address.llpin}</span> • Digital Lending Ref: <span className="font-mono font-semibold">{SITE_CONFIG.address.regRef}</span>
         </p>

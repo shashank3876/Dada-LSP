@@ -34,7 +34,7 @@ describe('NbfcService - Webhook Security, Replay Windows & Idempotency', () => {
       nBFCPartner: {
         findFirst: jest.fn().mockResolvedValue({
           id: 'nbfc-1',
-          code: 'APEX_CAPITAL',
+          code: 'ABC_FINANCE',
           webhookSecret: mockSecret,
         }),
       },
@@ -46,7 +46,7 @@ describe('NbfcService - Webhook Security, Replay Windows & Idempotency', () => {
   it('rejects external webhook when signature is missing', async () => {
     const payload = {
       eventId: 'EVT_NO_SIG',
-      source: 'APEX_CAPITAL',
+      source: 'ABC_FINANCE',
       eventType: 'APPLICATION_APPROVED',
       applicationId: 'app-1',
       timestamp: new Date().toISOString(),
@@ -59,7 +59,7 @@ describe('NbfcService - Webhook Security, Replay Windows & Idempotency', () => {
   it('rejects external webhook when timestamp is missing', async () => {
     const payload = {
       eventId: 'EVT_NO_TS',
-      source: 'APEX_CAPITAL',
+      source: 'ABC_FINANCE',
       eventType: 'APPLICATION_APPROVED',
       applicationId: 'app-1',
     };
@@ -72,7 +72,7 @@ describe('NbfcService - Webhook Security, Replay Windows & Idempotency', () => {
     const tenMinutesAgo = new Date(Date.now() - 10 * 60 * 1000).toISOString();
     const payload = {
       eventId: 'EVT_OLD_TS',
-      source: 'APEX_CAPITAL',
+      source: 'ABC_FINANCE',
       eventType: 'APPLICATION_APPROVED',
       applicationId: 'app-1',
       timestamp: tenMinutesAgo,
@@ -87,7 +87,7 @@ describe('NbfcService - Webhook Security, Replay Windows & Idempotency', () => {
   it('rejects external webhook when HMAC signature is invalid or tampered', async () => {
     const payload = {
       eventId: 'EVT_BAD_SIG',
-      source: 'APEX_CAPITAL',
+      source: 'ABC_FINANCE',
       eventType: 'APPLICATION_APPROVED',
       applicationId: 'app-1',
       timestamp: new Date().toISOString(),
@@ -110,7 +110,7 @@ describe('NbfcService - Webhook Security, Replay Windows & Idempotency', () => {
 
     const payload = {
       eventId: 'EVT_VALID_SIG',
-      source: 'APEX_CAPITAL',
+      source: 'ABC_FINANCE',
       eventType: 'APPLICATION_APPROVED',
       applicationId: 'app-1',
       timestamp: new Date().toISOString(),
@@ -148,7 +148,7 @@ describe('NbfcService - Webhook Security, Replay Windows & Idempotency', () => {
 
     const payload = {
       eventId: 'EVT_LATE_APPROVED',
-      source: 'APEX_CAPITAL',
+      source: 'ABC_FINANCE',
       eventType: 'APPLICATION_APPROVED',
       applicationId: 'app-advanced',
       timestamp: new Date().toISOString(),
@@ -174,7 +174,7 @@ describe('NbfcService - Webhook Security, Replay Windows & Idempotency', () => {
 
     const payload = {
       eventId: 'EVT_ALREADY_PROCESSED',
-      source: 'APEX_CAPITAL',
+      source: 'ABC_FINANCE',
       eventType: 'APPLICATION_APPROVED',
       applicationId: 'app-1',
       isSimulated: true,
@@ -198,7 +198,7 @@ describe('NbfcService - Webhook Security, Replay Windows & Idempotency', () => {
 
     const payload = {
       eventId: 'EVT_DUP_DISBURSE',
-      source: 'APEX_CAPITAL',
+      source: 'ABC_FINANCE',
       eventType: 'DISBURSEMENT_CONFIRMED',
       applicationId: 'app-already-disbursed',
       isSimulated: true,

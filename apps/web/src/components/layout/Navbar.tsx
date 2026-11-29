@@ -30,9 +30,9 @@ export default function Navbar() {
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-1.5 font-medium">
           <div className="flex items-center gap-2">
             <span className="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span className="text-slate-200 font-semibold">MINTBRIDGE • RBI Regulated Digital Lending (DLG) Platform</span>
+            <span className="text-slate-200 font-semibold"><span className="text-amber-400 font-bold">MintBridge</span> • RBI Regulated Digital Lending (DLG) Platform</span>
             <span className="hidden md:inline text-slate-500">•</span>
-            <span className="hidden md:inline text-slate-400">Partner NBFCs: Apex Capital Finance Ltd | XYZ Finance</span>
+            <span className="hidden md:inline text-slate-400">Partner NBFCs: ABC Finance Ltd | XYZ Finance</span>
           </div>
           <div className="flex items-center gap-3 sm:gap-4 text-slate-300">
             <a
@@ -73,7 +73,7 @@ export default function Navbar() {
           <div className="relative w-10 h-10 sm:w-11 sm:h-11 rounded-full overflow-hidden border-2 border-amber-500/80 shadow-md bg-amber-50 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
             <Image
               src="/logo-square.png"
-              alt="MINTBRIDGE Logo"
+              alt="MintBridge Logo"
               width={44}
               height={44}
               className="object-cover w-full h-full"
@@ -82,12 +82,12 @@ export default function Navbar() {
           </div>
           <div className="shrink-0">
             <div className="leading-none">
-              <span className="font-extrabold text-lg sm:text-xl tracking-tight text-dada-950 block">
-                MINTBRIDGE
+              <span className="font-extrabold text-lg sm:text-xl tracking-tight text-amber-700 block">
+                MintBridge
               </span>
             </div>
             <div className="text-[9px] sm:text-[10px] uppercase tracking-wider font-bold text-slate-500 mt-1 whitespace-nowrap">
-              A product of Dada Advisory Services LLP
+              A Digital Lending Platform by Dada Advisory Services LLP
             </div>
           </div>
         </Link>
@@ -116,10 +116,18 @@ export default function Navbar() {
         <div className="flex items-center gap-2 shrink-0">
           <Link
             href="/login"
-            className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 transition-all shadow-sm border border-slate-700 whitespace-nowrap"
+            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-slate-800 bg-slate-100 hover:bg-slate-200 transition-all border border-slate-300 whitespace-nowrap"
+          >
+            <Building2 className="w-3.5 h-3.5 text-amber-700" />
+            <span>HR Portal</span>
+          </Link>
+
+          <Link
+            href="/login"
+            className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 transition-all shadow-xs border border-slate-700 whitespace-nowrap"
           >
             <Lock className="w-3.5 h-3.5 text-emerald-400" />
-            <span>Portal Login</span>
+            <span>Employee Login</span>
           </Link>
 
           {/* Mobile Hamburger Button */}
@@ -154,6 +162,25 @@ export default function Navbar() {
               </Link>
             );
           })}
+
+          <div className="pt-3 border-t border-slate-200 grid grid-cols-2 gap-2">
+            <Link
+              href="/login"
+              onClick={() => setMobileMenuOpen(false)}
+              className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-slate-800 bg-slate-100 hover:bg-slate-200 transition-all border border-slate-300"
+            >
+              <Building2 className="w-3.5 h-3.5 text-amber-700" />
+              <span>HR Portal</span>
+            </Link>
+            <Link
+              href="/login"
+              onClick={() => setMobileMenuOpen(false)}
+              className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 transition-all border border-slate-700"
+            >
+              <Lock className="w-3.5 h-3.5 text-emerald-400" />
+              <span>Employee Login</span>
+            </Link>
+          </div>
         </div>
       )}
     </header>

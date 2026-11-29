@@ -118,8 +118,9 @@ export class NbfcService {
 
       const secret =
         partner?.webhookSecret ||
+        process.env.ABC_NBFC_WEBHOOK_SECRET ||
         process.env.APEX_NBFC_WEBHOOK_SECRET ||
-        'apex_webhook_mock_secret_key_2026';
+        'abc_webhook_mock_secret_key_2026';
 
       const isValid = this.verifyHmacSignature(rawPayload, signature, secret);
       if (!isValid) {
@@ -148,7 +149,7 @@ export class NbfcService {
       webhookEvent = await this.prisma.webhookEvent.create({
         data: {
           eventId,
-          source: payload.source || 'APEX_CAPITAL',
+          source: payload.source || 'ABC_FINANCE',
           eventType: payload.eventType,
           payloadJson: rawPayload,
           signature,
@@ -251,7 +252,7 @@ export class NbfcService {
               loanAccountNumber: `LN-${app.productType}-${Date.now().toString().slice(-6)}`,
               applicationId: app.id,
               employeeId: app.employeeId,
-              nbfcPartnerId: app.nbfcPartnerId || 'apex-capital-id',
+              nbfcPartnerId: app.nbfcPartnerId || 'abc-finance-id',
               productType: app.productType,
               principalPaise: app.approvedAmountPaise || app.requestedAmountPaise,
               interestRatePercent: app.interestRatePercent || 0,
@@ -373,7 +374,7 @@ export class NbfcService {
 
     const webhookPayload = {
       eventId: `SIM_${Date.now()}`,
-      source: app.nbfcPartner?.code || 'APEX_CAPITAL',
+      source: app.nbfcPartner?.code || 'ABC_FINANCE',
       eventType: eventMap[data.action],
       applicationId: app.id,
       timestamp: new Date().toISOString(),

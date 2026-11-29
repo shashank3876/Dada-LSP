@@ -199,7 +199,7 @@ model EligibilitySnapshot {
 
 model NBFCPartner {
   id                   String    @id @default(uuid())
-  code                 String    @unique // APEX_CAPITAL, DMI_FINANCE, LT_FINANCE
+  code                 String    @unique // ABC_FINANCE, XYZ_FINANCE, LT_FINANCE
   name                 String
   apiUrl               String
   webhookSecret        String

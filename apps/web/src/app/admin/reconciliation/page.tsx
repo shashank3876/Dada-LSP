@@ -91,7 +91,7 @@ export default function AdminReconciliationPage() {
                   <tr key={r.id} className="hover:bg-slate-50">
                     <td className="py-3.5 px-4 font-mono font-bold text-slate-900">{r.utrNumber}</td>
                     <td className="py-3.5 px-4 font-semibold text-dada-950">{r.organization?.name || 'N/A'}</td>
-                    <td className="py-3.5 px-4">{r.nbfcPartner?.name || 'Apex Capital Finance'}</td>
+                    <td className="py-3.5 px-4">{r.nbfcPartner?.name || 'ABC Finance'}</td>
                     <td className="py-3.5 px-4 font-bold text-slate-900">{formatINR(r.remittedAmountPaise)}</td>
                     <td className="py-3.5 px-4">
                       <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px]">

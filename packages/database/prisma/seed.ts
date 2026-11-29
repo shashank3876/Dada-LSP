@@ -86,12 +86,12 @@ async function main() {
   });
 
   // 4. Create NBFC Partner
-  const apexNbfc = await prisma.nBFCPartner.create({
+  const abcNbfc = await prisma.nBFCPartner.create({
     data: {
-      code: 'APEX_CAPITAL',
-      name: 'Apex Capital Finance Limited (NBFC-ICC)',
-      apiUrl: 'https://api.apexcapitalnbfc.in/v2',
-      webhookSecret: 'apex_webhook_mock_secret_key_2026',
+      code: 'ABC_FINANCE',
+      name: 'ABC Finance Limited (NBFC-ICC)',
+      apiUrl: 'https://api.abcfinancenbfc.in/v2',
+      webhookSecret: 'abc_webhook_mock_secret_key_2026',
       supportedProducts: 'EWA,PAYROLL_LOAN',
       isActive: true,
     },
@@ -131,6 +131,40 @@ async function main() {
       passwordHash: defaultPasswordHash,
       role: 'HR_OPERATOR',
       organizationId: techCorp.id,
+      isActive: true,
+    },
+  });
+
+  // 7b. Create NBFC Partner Users with distinct functional roles
+  await prisma.user.create({
+    data: {
+      email: 'underwriter@abcfinance.in',
+      fullName: 'Sanjay Singhania (ABC Finance Underwriter)',
+      phoneNumber: '+919876543291',
+      passwordHash: defaultPasswordHash,
+      role: 'NBFC_UNDERWRITER',
+      isActive: true,
+    },
+  });
+
+  await prisma.user.create({
+    data: {
+      email: 'escrow@abcfinance.in',
+      fullName: 'Pooja Mehta (ABC Finance Disbursal Desk)',
+      phoneNumber: '+919876543292',
+      passwordHash: defaultPasswordHash,
+      role: 'NBFC_OPERATIONS',
+      isActive: true,
+    },
+  });
+
+  await prisma.user.create({
+    data: {
+      email: 'nodal@xyzfinance.in',
+      fullName: 'Rajeev Verma (XYZ Finance Nodal Officer)',
+      phoneNumber: '+919876543293',
+      passwordHash: defaultPasswordHash,
+      role: 'NBFC_ADMIN',
       isActive: true,
     },
   });
@@ -359,7 +393,7 @@ async function main() {
       applicationNumber: 'DADA-EWA-2026-11-001',
       organizationId: techCorp.id,
       employeeId: rajesh.dbId,
-      nbfcPartnerId: apexNbfc.id,
+      nbfcPartnerId: abcNbfc.id,
       productType: 'EWA',
       status: 'DISBURSED',
       requestedAmountPaise: 2000000, // Rs 20,000
@@ -370,7 +404,7 @@ async function main() {
       monthlyEmiPaise: 2000000,
       disbursementAccountNo: 'XXXX-XXXX-4589',
       disbursementIfsc: 'HDFC0000123',
-      nbfcApplicationRef: 'APEX-EWA-TC1001-9988',
+      nbfcApplicationRef: 'ABC-EWA-TC1001-9988',
       eSignedAt: new Date('2026-11-10T10:30:00Z'),
       disbursedAt: new Date('2026-11-10T11:00:00Z'),
     },
@@ -392,9 +426,9 @@ async function main() {
   await prisma.applicationStatusHistory.createMany({
     data: [
       { applicationId: ewaApp.id, fromStatus: 'DRAFT', toStatus: 'SUBMITTED', changedByRole: 'EMPLOYEE', remarks: 'Employee submitted EWA request' },
-      { applicationId: ewaApp.id, fromStatus: 'SUBMITTED', toStatus: 'SENT_TO_NBFC', changedByRole: 'SYSTEM', remarks: 'Verified eligibility and dispatched to Apex Capital' },
-      { applicationId: ewaApp.id, fromStatus: 'SENT_TO_NBFC', toStatus: 'APPROVED', changedByRole: 'NBFC_WEBHOOK', remarks: 'Apex Capital automated underwrite approved' },
-      { applicationId: ewaApp.id, fromStatus: 'APPROVED', toStatus: 'DISBURSED', changedByRole: 'NBFC_WEBHOOK', remarks: 'Apex Capital UTR: CMS9876543210' },
+      { applicationId: ewaApp.id, fromStatus: 'SUBMITTED', toStatus: 'SENT_TO_NBFC', changedByRole: 'SYSTEM', remarks: 'Verified eligibility and dispatched to ABC Finance' },
+      { applicationId: ewaApp.id, fromStatus: 'SENT_TO_NBFC', toStatus: 'APPROVED', changedByRole: 'NBFC_WEBHOOK', remarks: 'ABC Finance automated underwrite approved' },
+      { applicationId: ewaApp.id, fromStatus: 'APPROVED', toStatus: 'DISBURSED', changedByRole: 'NBFC_WEBHOOK', remarks: 'ABC Finance UTR: CMS9876543210' },
     ],
   });
 
@@ -403,7 +437,7 @@ async function main() {
       loanAccountNumber: 'LN-EWA-2026-0001',
       applicationId: ewaApp.id,
       employeeId: rajesh.dbId,
-      nbfcPartnerId: apexNbfc.id,
+      nbfcPartnerId: abcNbfc.id,
       productType: 'EWA',
       principalPaise: 2000000,
       interestRatePercent: 0,
@@ -438,7 +472,7 @@ async function main() {
       applicationNumber: 'DADA-PL-2026-09-042',
       organizationId: techCorp.id,
       employeeId: sunita.dbId,
-      nbfcPartnerId: apexNbfc.id,
+      nbfcPartnerId: abcNbfc.id,
       productType: 'PAYROLL_LOAN',
       status: 'DISBURSED',
       requestedAmountPaise: 12000000, // Rs 1,20,000
@@ -449,7 +483,7 @@ async function main() {
       monthlyEmiPaise: 1080400, // Rs 10,804
       disbursementAccountNo: 'XXXX-XXXX-4589',
       disbursementIfsc: 'HDFC0000123',
-      nbfcApplicationRef: 'APEX-PL-TC1004-7711',
+      nbfcApplicationRef: 'ABC-PL-TC1004-7711',
       eSignedAt: new Date('2026-09-02T14:20:00Z'),
       disbursedAt: new Date('2026-09-03T09:15:00Z'),
     },
@@ -472,7 +506,7 @@ async function main() {
       loanAccountNumber: 'LN-PL-2026-0042',
       applicationId: loanApp.id,
       employeeId: sunita.dbId,
-      nbfcPartnerId: apexNbfc.id,
+      nbfcPartnerId: abcNbfc.id,
       productType: 'PAYROLL_LOAN',
       principalPaise: 12000000,
       interestRatePercent: 14.5,
@@ -512,7 +546,7 @@ async function main() {
       applicationNumber: 'DADA-PL-2026-11-098',
       organizationId: techCorp.id,
       employeeId: priya.dbId,
-      nbfcPartnerId: apexNbfc.id,
+      nbfcPartnerId: abcNbfc.id,
       productType: 'PAYROLL_LOAN',
       status: 'APPROVED',
       requestedAmountPaise: 20000000, // Rs 2,00,000
@@ -523,7 +557,7 @@ async function main() {
       monthlyEmiPaise: 1238000,
       disbursementAccountNo: 'XXXX-XXXX-4589',
       disbursementIfsc: 'HDFC0000123',
-      nbfcApplicationRef: 'APEX-PL-TC1002-3321',
+      nbfcApplicationRef: 'ABC-PL-TC1002-3321',
     },
   });
 
@@ -542,8 +576,8 @@ async function main() {
   await prisma.applicationStatusHistory.createMany({
     data: [
       { applicationId: pendingLoanApp.id, fromStatus: 'DRAFT', toStatus: 'SUBMITTED', changedByRole: 'EMPLOYEE', remarks: 'Submitted by Priya Sharma' },
-      { applicationId: pendingLoanApp.id, fromStatus: 'SUBMITTED', toStatus: 'SENT_TO_NBFC', changedByRole: 'SYSTEM', remarks: 'Dispatched to Apex Capital' },
-      { applicationId: pendingLoanApp.id, fromStatus: 'SENT_TO_NBFC', toStatus: 'APPROVED', changedByRole: 'NBFC_WEBHOOK', remarks: 'Apex approved loan offer' },
+      { applicationId: pendingLoanApp.id, fromStatus: 'SUBMITTED', toStatus: 'SENT_TO_NBFC', changedByRole: 'SYSTEM', remarks: 'Dispatched to ABC Finance' },
+      { applicationId: pendingLoanApp.id, fromStatus: 'SENT_TO_NBFC', toStatus: 'APPROVED', changedByRole: 'NBFC_WEBHOOK', remarks: 'ABC approved loan offer' },
     ],
   });
 
@@ -581,12 +615,12 @@ async function main() {
     data: {
       organizationId: techCorp.id,
       payrollBatchId: octBatch.id,
-      nbfcPartnerId: apexNbfc.id,
+      nbfcPartnerId: abcNbfc.id,
       utrNumber: 'UTRIBKL2610998811',
       remittedAmountPaise: 3080400,
       remittanceDate: new Date('2026-10-31'),
       status: 'MATCHED',
-      notes: 'October 2026 payroll deduction remittance transferred directly to Apex Capital Escrow',
+      notes: 'October 2026 payroll deduction remittance transferred directly to ABC Finance Escrow',
     },
   });
 
@@ -628,7 +662,7 @@ async function main() {
       },
       {
         userId: adminUser.id,
-        title: 'Apex Capital Webhook Event',
+        title: 'ABC Finance Webhook Event',
         message: 'Disbursement webhook received and processed for loan LN-EWA-2026-0001 (₹20,000).',
         type: 'SUCCESS',
         linkUrl: '/admin/audit-logs',
@@ -644,8 +678,8 @@ async function main() {
         userId: adminUser.id,
         action: 'NBFC_INTEGRATION_CONFIGURED',
         resourceType: 'NBFC_PARTNER',
-        resourceId: apexNbfc.id,
-        metadataJson: JSON.stringify({ partner: 'Apex Capital', products: ['EWA', 'PAYROLL_LOAN'] }),
+        resourceId: abcNbfc.id,
+        metadataJson: JSON.stringify({ partner: 'ABC Finance', products: ['EWA', 'PAYROLL_LOAN'] }),
       },
       {
         organizationId: techCorp.id,

@@ -265,7 +265,7 @@ describe('Checkpoint 3 - Real User Journeys, Hardened State Machine & Compliance
         applicationNumber: 'DADA-PL-2026-101',
         organizationId: 'org-1',
         employeeId: 'emp-101',
-        nbfcPartnerId: 'apex-capital-id',
+        nbfcPartnerId: 'abc-finance-id',
         status: ApplicationStatus.APPROVED, // Sanctioned by NBFC
         requestedAmountPaise: 10000000,
         approvedAmountPaise: 10000000,

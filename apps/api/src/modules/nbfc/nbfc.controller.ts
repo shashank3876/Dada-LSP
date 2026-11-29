@@ -27,7 +27,16 @@ export class NbfcController {
 
   @Post('simulate-action')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(UserRole.DADA_ADMIN, UserRole.DADA_SUPER_ADMIN, UserRole.DADA_OPERATIONS)
+  @Roles(
+    UserRole.DADA_ADMIN,
+    UserRole.DADA_SUPER_ADMIN,
+    UserRole.DADA_OPERATIONS,
+    UserRole.NBFC_ADMIN,
+    UserRole.NBFC_UNDERWRITER,
+    UserRole.NBFC_OPERATIONS,
+    UserRole.NBFC_NODAL,
+    'NBFC_PARTNER',
+  )
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Simulate partner NBFC underwriting action (Demo only)' })
   simulateAction(

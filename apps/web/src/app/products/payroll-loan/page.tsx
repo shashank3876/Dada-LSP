@@ -32,7 +32,7 @@ export default function PayrollLoanProductPage() {
           Corporate Payroll Personal Loans up to ₹5,00,000
         </h1>
         <p className="text-base text-slate-700 leading-relaxed">
-          Affordable, multi-month personal credit tailored for salaried professionals. Underwritten and disbursed directly by RBI-registered partner NBFCs (Apex Capital, XYZ Finance) with transparent reducing-balance interest rates starting at <strong>11.5% p.a.</strong> and zero hidden charges.
+          Affordable, multi-month personal credit tailored for salaried professionals. Underwritten and disbursed directly by RBI-registered partner NBFCs (ABC Finance, XYZ Finance) with transparent reducing-balance interest rates starting at <strong>11.5% p.a.</strong> and zero hidden charges.
         </p>
 
         {/* Snapshot Pills */}

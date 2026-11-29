@@ -32,7 +32,7 @@ The platform is structured as an enterprise Digital Lending Service Provider (LS
 | `REDIS_URL` | `redis://localhost:6379` | Managed Redis cluster with TLS | Distributed rate limiting & cache |
 | `JWT_SECRET` | 256-bit base64 secret | AWS Secrets Manager / Vault secret | Session token HMAC signing |
 | `JWT_EXPIRES_IN` | `7d` | `8h` | Token expiration duration |
-| `APEX_NBFC_WEBHOOK_SECRET` | Mocked staging secret | Regulated partner HMAC secret | NBFC webhook verification |
+| `ABC_NBFC_WEBHOOK_SECRET` | Mocked staging secret | Regulated partner HMAC secret | NBFC webhook verification |
 | `DMI_NBFC_WEBHOOK_SECRET` | Mocked staging secret | Regulated partner HMAC secret | NBFC webhook verification |
 | `STORAGE_DRIVER` | `local` | `s3` | Document storage abstraction |
 
@@ -80,7 +80,7 @@ The codebase and architecture are functionally complete and verified for staging
 
 ### 1. NBFC Partner Production APIs
 - **Status in Staging**: Simulated via `NbfcPartner` records with mock HMAC verification.
-- **Production Requirement**: Regulated partner agreements, live underwriting API keys, and mutual TLS / IP whitelisting with partner NBFCs (Apex Capital, XYZ Finance).
+- **Production Requirement**: Regulated partner agreements, live underwriting API keys, and mutual TLS / IP whitelisting with partner NBFCs (ABC Finance, XYZ Finance).
 
 ### 2. Statutory KYC & Verification Rails
 - **Status in Staging**: Seeded mock KYC records labeled with `MOCK VERIFIED (STAGING)` badges.

@@ -8,7 +8,7 @@
 
 Dada Advisory operates strictly as a **Lending Service Provider (LSP)** in accordance with RBI Digital Lending guidelines.
 - **Zero Custody of Funds:** Dada Advisory **never** receives, holds, pools, routes, or transfers borrower loan funds.
-- **Direct NBFC Disbursement:** Partner NBFCs (e.g. Apex Capital Finance Ltd) perform credit underwriting, sanction Key Fact Statements (KFS), and disburse loan funds **directly** to the employee’s salary bank account.
+- **Direct NBFC Disbursement:** Partner NBFCs (e.g. ABC Finance Ltd) perform credit underwriting, sanction Key Fact Statements (KFS), and disburse loan funds **directly** to the employee’s salary bank account.
 - **Direct Employer Remittance:** Employers deduct advance installments on monthly salary day and remit funds **directly** to the partner NBFC escrow account.
 
 ---

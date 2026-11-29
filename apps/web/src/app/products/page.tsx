@@ -22,9 +22,12 @@ import {
   Info,
   ShieldCheck,
   CheckCircle2,
+  HeartPulse,
+  GraduationCap,
 } from 'lucide-react';
 import { SITE_CONFIG } from '@/lib/constants';
 import { WhatsAppIcon } from '@/components/common/WhatsAppIcon';
+import KfsDocumentViewer from '@/components/compliance/KfsDocumentViewer';
 
 interface ProductSpec {
   id: 'product-a' | 'product-b' | 'product-c';
@@ -179,7 +182,7 @@ export default function ProductsPage() {
       <div className="text-center max-w-3xl mx-auto space-y-4">
         <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-50 border border-amber-200 text-amber-900 text-xs font-bold shadow-sm">
           <ShieldCheck className="w-4 h-4 text-amber-600" />
-          <span>MINTBRIDGE • RBI Regulated Digital Lending (DLG) Product Suite</span>
+          <span>MintBridge • RBI Regulated Digital Lending (DLG) Product Suite</span>
         </div>
         <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-dada-950 tracking-tight leading-tight">
           Workplace Credit & Personal Financing
@@ -1116,11 +1119,73 @@ export default function ProductsPage() {
         </div>
       </div>
 
+      {/* Holistic Corporate Benefits Section from PPT */}
+      <div className="bg-gradient-to-br from-amber-50/60 via-white to-emerald-50/60 p-8 sm:p-12 rounded-3xl border border-amber-200/80 space-y-8 shadow-xs">
+        <div className="text-center max-w-3xl mx-auto space-y-2">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-emerald-100 text-emerald-900 text-xs font-bold border border-emerald-200">
+            <Sparkles className="w-3.5 h-3.5 text-emerald-700" />
+            <span>Value-Added Corporate Benefits • 100% Zero-Cost Add-On</span>
+          </div>
+          <h2 className="text-2xl sm:text-3xl font-extrabold text-dada-950">
+            Going Beyond Salary Loans: Holistic Workplace Wellness
+          </h2>
+          <p className="text-xs sm:text-sm text-slate-600">
+            Complementing credit liquidity with tele-health consultations, micro-insurance family protection, and banker-led financial education.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="p-6 rounded-2xl bg-white border border-slate-200 shadow-xs space-y-3">
+            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center font-bold">
+              <HeartPulse className="w-5 h-5" />
+            </div>
+            <div className="font-extrabold text-base text-dada-950">Health &amp; Nutrition Wellness</div>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Personalized diet and lifestyle consultations tailored to shift workers and corporate desk employees to reduce sick-day absenteeism and maintain high daily energy.
+            </p>
+            <div className="text-[11px] font-bold text-emerald-700 pt-1">
+              ✓ Tele-health Dietitian Consultations
+            </div>
+          </div>
+
+          <div className="p-6 rounded-2xl bg-white border border-slate-200 shadow-xs space-y-3">
+            <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center font-bold">
+              <ShieldCheck className="w-5 h-5" />
+            </div>
+            <div className="font-extrabold text-base text-dada-950">₹4 Lakh PM Insurance Shield</div>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Assisted 1-click activation of PMSBY (₹2L Accidental @ ₹20/yr) and PMJJBY (₹2L Term Life @ ₹436/yr) protecting worker families with zero HR paperwork.
+            </p>
+            <div className="text-[11px] font-bold text-amber-700 pt-1">
+              ✓ Pre-filled Bank Consent Declarations
+            </div>
+          </div>
+
+          <div className="p-6 rounded-2xl bg-white border border-slate-200 shadow-xs space-y-3">
+            <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center font-bold">
+              <GraduationCap className="w-5 h-5" />
+            </div>
+            <div className="font-extrabold text-base text-dada-950">Banker&apos;s Financial Literacy</div>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Monthly 30-minute interactive online sessions in Hindi &amp; English led personally by an Ex-Banker on UPI fraud safety, household budgeting, and CIBIL score growth.
+            </p>
+            <div className="text-[11px] font-bold text-blue-700 pt-1">
+              ✓ Monthly Ex-Banker Masterclass
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Standardized RBI Key Fact Statement (KFS) Viewer */}
+      <div className="space-y-4">
+        <KfsDocumentViewer />
+      </div>
+
       {/* Direct Inquiries & Contact Banner */}
       <div className="bg-slate-900 text-white p-8 rounded-3xl border border-slate-800 flex flex-col md:flex-row items-center justify-between gap-6">
         <div className="space-y-1 text-center md:text-left">
           <div className="font-extrabold text-lg text-white">
-            Need customized limits for your corporate workforce on MINTBRIDGE?
+            Need customized limits for your corporate workforce on MintBridge?
           </div>
           <p className="text-xs text-slate-400">
             Helpline: <span className="font-bold text-amber-400">{SITE_CONFIG.phone.display}</span> • Email Support:{' '}

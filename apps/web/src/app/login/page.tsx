@@ -41,50 +41,50 @@ export default function LoginPage() {
   const demoAccounts = [
     {
       role: 'DADA_ADMIN',
-      label: 'Dada Admin',
+      label: 'Dada Admin (LSP Console)',
       email: 'admin@dadaadvisory.com',
       badge: 'Admin Console',
       badgeColor: 'bg-purple-100 text-purple-800',
       dest: '/admin/dashboard',
     },
     {
+      role: 'NBFC_UNDERWRITER',
+      label: 'ABC Finance (Credit Underwriter)',
+      email: 'underwriter@abcfinance.in',
+      badge: 'NBFC Underwriter',
+      badgeColor: 'bg-amber-100 text-amber-900 border border-amber-300',
+      dest: '/admin/nbfc-partners',
+    },
+    {
+      role: 'NBFC_OPERATIONS',
+      label: 'ABC Finance (Escrow Operations)',
+      email: 'escrow@abcfinance.in',
+      badge: 'NBFC Disbursal',
+      badgeColor: 'bg-emerald-100 text-emerald-900 border border-emerald-300',
+      dest: '/admin/nbfc-partners',
+    },
+    {
+      role: 'NBFC_ADMIN',
+      label: 'XYZ Finance (Nodal Officer)',
+      email: 'nodal@xyzfinance.in',
+      badge: 'NBFC Compliance',
+      badgeColor: 'bg-blue-100 text-blue-900 border border-blue-300',
+      dest: '/admin/nbfc-partners',
+    },
+    {
       role: 'HR_ADMIN',
       label: 'Rohini Sen (HR Head)',
       email: 'hr.admin@techcorp.in',
       badge: 'HR Portal',
-      badgeColor: 'bg-blue-100 text-blue-800',
+      badgeColor: 'bg-sky-100 text-sky-800',
       dest: '/hr/dashboard',
     },
     {
       role: 'EMPLOYEE',
-      label: 'Rajesh Kumar (Active EWA)',
+      label: 'Rajesh Kumar (Lead Eng)',
       email: 'rajesh.k@techcorp.in',
-      badge: 'Lead Eng',
+      badge: 'Employee Desk',
       badgeColor: 'bg-emerald-100 text-emerald-800',
-      dest: '/employee/dashboard',
-    },
-    {
-      role: 'EMPLOYEE',
-      label: 'Priya Sharma (Pending PL)',
-      email: 'priya.s@techcorp.in',
-      badge: 'Product Lead',
-      badgeColor: 'bg-amber-100 text-amber-800',
-      dest: '/employee/dashboard',
-    },
-    {
-      role: 'EMPLOYEE',
-      label: 'Amit Verma (Notice Period)',
-      email: 'amit.v@techcorp.in',
-      badge: 'Ineligible Demo',
-      badgeColor: 'bg-rose-100 text-rose-800',
-      dest: '/employee/dashboard',
-    },
-    {
-      role: 'EMPLOYEE',
-      label: 'Sunita Mehra (Active Loan)',
-      email: 'sunita.m@techcorp.in',
-      badge: 'UX Designer',
-      badgeColor: 'bg-slate-100 text-slate-800',
       dest: '/employee/dashboard',
     },
   ];
@@ -107,6 +107,8 @@ export default function LoginPage() {
       // Role-based redirect
       if (res.user.role.startsWith('DADA_')) {
         router.push('/admin/dashboard');
+      } else if (res.user.role === 'NBFC_PARTNER' || res.user.role.startsWith('NBFC_')) {
+        router.push('/admin/nbfc-partners');
       } else if (res.user.role.startsWith('HR_')) {
         router.push('/hr/dashboard');
       } else {
@@ -218,7 +220,7 @@ export default function LoginPage() {
             Portal Authentication
           </h2>
           <p className="text-xs text-slate-500 font-medium">
-            MINTBRIDGE • A product of Dada Advisory Services LLP (LSP)
+            <span className="text-amber-700 font-bold">MintBridge</span> • A Digital Lending Platform by Dada Advisory Services LLP
           </p>
         </div>
 
@@ -487,7 +489,7 @@ export default function LoginPage() {
 
         {/* Support Helpdesk Notice */}
         <div className="pt-3 border-t border-slate-100 text-center text-[11px] text-slate-500 space-y-1">
-          <div>MINTBRIDGE (Dada Advisory Services LLP) • Digital Loan Service Provider</div>
+          <div><span className="text-amber-700 font-bold">MintBridge</span> • A Digital Lending Platform by Dada Advisory Services LLP</div>
           <div>
             Need help? Contact Employee Helpdesk:{' '}
             <a

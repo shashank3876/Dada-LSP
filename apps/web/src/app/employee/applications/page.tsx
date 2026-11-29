@@ -110,7 +110,7 @@ export default function ApplicationsTrackerPage() {
                     </div>
                     <div className="text-xs text-slate-500 mt-1">
                       Submitted on: {new Date(app.createdAt).toLocaleDateString('en-IN')} • Underwriter:{' '}
-                      {app.nbfcPartner?.name || 'Apex Capital Finance Limited'}
+                      {app.nbfcPartner?.name || 'ABC Finance Limited'}
                     </div>
                   </div>
 

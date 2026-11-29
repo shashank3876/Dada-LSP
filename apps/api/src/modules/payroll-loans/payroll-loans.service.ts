@@ -85,7 +85,7 @@ export class PayrollLoansService {
         monthlyEmiPaise: emiDetails.monthlyEmiPaise,
         disbursementAccountNo: bank?.accountNumber || 'XXXX-XXXX-4589',
         disbursementIfsc: bank?.ifscCode || 'HDFC0000123',
-        nbfcApplicationRef: `APEX-PL-${appNumber}`,
+        nbfcApplicationRef: `ABC-PL-${appNumber}`,
         payrollLoanDetails: {
           create: {
             purpose: data.purpose,

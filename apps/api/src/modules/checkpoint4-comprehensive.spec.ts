@@ -527,7 +527,7 @@ describe('Checkpoint 4 — Production Hardening & Background Processing Test Sui
         principalPaise: 5000000,
       });
 
-      const res = await service.confirmDisbursement('app-disburse-1', 'BANK_UTR_90001', 'apex-nbfc-id');
+      const res = await service.confirmDisbursement('app-disburse-1', 'BANK_UTR_90001', 'abc-nbfc-id');
       expect(res.success).toBe(true);
       expect(res.isDuplicate).toBe(false);
 
@@ -557,7 +557,7 @@ describe('Checkpoint 4 — Production Hardening & Background Processing Test Sui
         loan: { id: 'existing-loan-id' },
       });
 
-      const res = await service.confirmDisbursement('app-already-disbursed', 'BANK_UTR_DUPLICATE', 'apex-nbfc-id');
+      const res = await service.confirmDisbursement('app-already-disbursed', 'BANK_UTR_DUPLICATE', 'abc-nbfc-id');
       expect(res.success).toBe(true);
       expect(res.isDuplicate).toBe(true);
       expect(mockPrisma.loan.create).not.toHaveBeenCalled();

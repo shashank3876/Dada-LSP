@@ -80,7 +80,7 @@ export class EwaService {
         monthlyEmiPaise: requestedAmountPaise,
         disbursementAccountNo: bank.accountNumber,
         disbursementIfsc: bank.ifscCode,
-        nbfcApplicationRef: `APEX-EWA-${appNumber}`,
+        nbfcApplicationRef: `ABC-EWA-${appNumber}`,
         ewaDetails: {
           create: {
             salaryCycleMonth: 11,

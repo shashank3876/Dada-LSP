@@ -40,7 +40,7 @@ export default function LoansPage() {
       <div className="p-3.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-600 text-[11px] flex items-center gap-2">
         <AlertCircle className="w-4 h-4 text-slate-500 shrink-0" />
         <span>
-          <strong>Staging Sandbox Note:</strong> Partner NBFCs (Apex Capital Finance Ltd) and bank UTRs are simulated demonstration artifacts in this environment. Zero custody of funds is maintained.
+          <strong>Staging Sandbox Note:</strong> Partner NBFCs (ABC Finance Ltd) and bank UTRs are simulated demonstration artifacts in this environment. Zero custody of funds is maintained.
         </span>
       </div>
 
@@ -97,7 +97,7 @@ export default function LoansPage() {
                     </div>
                     <div className="text-xs text-slate-500 mt-1">
                       Product: <span className="font-semibold text-slate-700">{loan.productType === 'EWA' ? 'Earned Wage Access (EWA)' : 'Corporate Payroll Loan'}</span> • Underwritten by:{' '}
-                      <span className="font-semibold text-slate-700">{loan.nbfcPartner?.name || 'Apex Capital Finance Ltd'} <span className="text-[10px] text-purple-700 font-bold bg-purple-50 px-1.5 py-0.5 rounded border border-purple-200">(Simulated NBFC Partner)</span></span>
+                      <span className="font-semibold text-slate-700">{loan.nbfcPartner?.name || 'ABC Finance Ltd'} <span className="text-[10px] text-purple-700 font-bold bg-purple-50 px-1.5 py-0.5 rounded border border-purple-200">(Simulated NBFC Partner)</span></span>
                     </div>
                   </div>
                   <div className="text-right">

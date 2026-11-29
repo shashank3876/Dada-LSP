@@ -1,14 +1,14 @@
 /**
  * Centralized Site Contact, Legal & Social Media Configuration
- * MINTBRIDGE (A product of Dada Advisory Services LLP - Digital Loan Service Provider)
+ * MintBridge (A Digital Lending Platform by Dada Advisory Services LLP)
  */
 
 export const SITE_CONFIG = {
-  name: 'MINTBRIDGE',
-  shortName: 'MINTBRIDGE',
+  name: 'MintBridge',
+  shortName: 'MintBridge',
   parentCompany: 'Dada Advisory Services LLP',
-  brandLine: 'MINTBRIDGE • Powered by Dada Advisory Services LLP',
-  tagline: 'Digital Loan Service Provider (LSP) • Powered by Dada Advisory Services LLP',
+  brandLine: 'MintBridge • A Digital Lending Platform by Dada Advisory Services LLP',
+  tagline: 'A Digital Lending Platform by Dada Advisory Services LLP',
   supportEmail: 'support@dadaadvisoryservices.com',
   partnershipsEmail: 'connect@dadaadvisoryservices.com',
   
@@ -24,7 +24,7 @@ export const SITE_CONFIG = {
   whatsapp: {
     display: '+91 98200 12345',
     number: '919820012345',
-    link: 'https://wa.me/919820012345?text=Hello%20MINTBRIDGE%2C%20I%20have%20an%20inquiry%20regarding%20corporate%20loan%20services.',
+    link: 'https://wa.me/919820012345?text=Hello%20MintBridge%2C%20I%20have%20an%20inquiry%20regarding%20corporate%20loan%20services.',
     label: 'Chat on WhatsApp',
   },
   
@@ -37,7 +37,7 @@ export const SITE_CONFIG = {
     },
     youtube: {
       name: 'YouTube',
-      handle: '@MINTBRIDGE',
+      handle: '@MintBridge',
       url: 'https://www.youtube.com/@dadaadvisoryservices',
     },
     instagram: {
@@ -47,7 +47,7 @@ export const SITE_CONFIG = {
     },
     facebook: {
       name: 'Facebook',
-      handle: 'MINTBRIDGE (Dada Advisory)',
+      handle: 'MintBridge (Dada Advisory)',
       url: 'https://www.facebook.com/dadaadvisoryservices',
     },
   },
@@ -55,7 +55,7 @@ export const SITE_CONFIG = {
   // Corporate Registered Address
   address: {
     company: 'Dada Advisory Services LLP',
-    brandName: 'MINTBRIDGE',
+    brandName: 'MintBridge',
     line1: 'Level 8, Tower B, Godrej IT Park, Godrej Business District',
     line2: 'Vikhroli West, Mumbai, Maharashtra - 400079',
     llpin: 'ABR-8921',
@@ -64,7 +64,7 @@ export const SITE_CONFIG = {
   
   // Regulatory Partners
   nbfcPartners: [
-    { name: 'Apex Capital Finance Ltd', rbiReg: 'B-14.02981' },
+    { name: 'ABC Finance Ltd', rbiReg: 'B-14.02981' },
     { name: 'XYZ Finance Private Ltd', rbiReg: 'CoR: 14.00482' },
   ],
 };

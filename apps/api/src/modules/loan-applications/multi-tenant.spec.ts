@@ -265,7 +265,7 @@ describe('LoanApplicationsService - Multi-Tenant Isolation & State Machine Valid
       });
       mockPrisma.loanApplication.update.mockResolvedValue({ id: 'app-1', status: ApplicationStatus.APPROVED });
 
-      const auditReason = 'Regulatory audit exception confirmed by Apex NBFC credit officer';
+      const auditReason = 'Regulatory audit exception confirmed by ABC Finance credit officer';
       await service.transitionStatus('app-1', ApplicationStatus.APPROVED, adminUser, auditReason);
 
       expect(mockPrisma.auditEvent.create).toHaveBeenCalledWith(

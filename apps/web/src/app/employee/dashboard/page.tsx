@@ -203,7 +203,7 @@ export default function EmployeeDashboard() {
                     </span>
                   </div>
                   <div className="text-xs text-slate-500">
-                    Requested: <span className="font-semibold text-slate-800">{formatINR(app.requestedAmountPaise)}</span> • Partner NBFC: Apex Capital Finance
+                    Requested: <span className="font-semibold text-slate-800">{formatINR(app.requestedAmountPaise)}</span> • Partner NBFC: ABC Finance
                   </div>
                 </div>
 
