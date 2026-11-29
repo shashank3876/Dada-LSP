@@ -23,9 +23,9 @@ import { SITE_CONFIG } from '@/lib/constants';
 import { WhatsAppIcon } from '@/components/common/WhatsAppIcon';
 
 export const metadata = {
-  title: 'About Us | MintBridge',
+  title: 'About Us | MINTBRIDGE',
   description:
-    'MintBridge is an enterprise Digital Loan Service Provider (LSP) platform powered by Dada Advisory Services LLP, partnering with RBI-regulated NBFCs to deliver ethical workplace credit and Earned Wage Access to India’s salaried workforce.',
+    'MINTBRIDGE is an enterprise Digital Loan Service Provider (LSP) platform powered by Dada Advisory Services LLP, partnering with RBI-regulated NBFCs to deliver ethical workplace credit and Earned Wage Access to India’s salaried workforce.',
 };
 
 export default function AboutPage() {
@@ -35,13 +35,13 @@ export default function AboutPage() {
       <div className="text-center max-w-3xl mx-auto space-y-4">
         <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-50 border border-amber-200 text-amber-900 text-xs font-bold shadow-sm">
           <ShieldCheck className="w-4 h-4 text-amber-600" />
-          <span>MintBridge • RBI Regulated Digital Lending (DLG) Compliant Platform</span>
+          <span>MINTBRIDGE • RBI Regulated Digital Lending (DLG) Compliant Platform</span>
         </div>
         <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-dada-950 tracking-tight leading-tight">
-          Empowering India’s Salaried Workforce With MintBridge
+          Empowering India’s Salaried Workforce With MINTBRIDGE
         </h1>
         <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
-          <strong>MintBridge</strong> is the premier enterprise digital lending platform developed and operated by <strong>Dada Advisory Services LLP</strong> (registered LSP). In institutional partnership with RBI-regulated Non-Banking Financial Companies (NBFCs), MintBridge delivers transparent, low-cost liquidity, Earned Wage Access (EWA), and corporate personal credit directly into employee salary bank accounts.
+          <strong>MINTBRIDGE</strong> is the premier enterprise digital lending platform developed and operated by <strong>Dada Advisory Services LLP</strong> (registered LSP). In institutional partnership with RBI-regulated Non-Banking Financial Companies (NBFCs), MINTBRIDGE delivers transparent, low-cost liquidity, Earned Wage Access (EWA), and corporate personal credit directly into employee salary bank accounts.
         </p>
       </div>
 
@@ -56,10 +56,10 @@ export default function AboutPage() {
             Bridging Corporate Employers, Salaried Employees, and Institutional NBFC Capital
           </h2>
           <p className="text-sm text-slate-600 leading-relaxed">
-            MintBridge functions as the digital front-office and technology orchestration layer of <strong>Dada Advisory Services LLP</strong> (incorporated under the Limited Liability Partnership Act, LLPIN: <span className="font-semibold text-slate-900">{SITE_CONFIG.address.llpin}</span>). The platform operates strictly in adherence to the <strong>Reserve Bank of India Digital Lending Guidelines (RBI Circular: DOR.CRE.REC.66/21.04.048/2022-23)</strong>.
+            MINTBRIDGE functions as the digital front-office and technology orchestration layer of <strong>Dada Advisory Services LLP</strong> (incorporated under the Limited Liability Partnership Act, LLPIN: <span className="font-semibold text-slate-900">{SITE_CONFIG.address.llpin}</span>). The platform operates strictly in adherence to the <strong>Reserve Bank of India Digital Lending Guidelines (RBI Circular: DOR.CRE.REC.66/21.04.048/2022-23)</strong>.
           </p>
           <p className="text-sm text-slate-600 leading-relaxed">
-            By connecting directly with corporate HRMS suites (such as Keka, Darwinbox, and GreytHR), MintBridge verifies real-time employee attendance and accrued wages, enabling partner NBFCs to sanction instantaneous loans without predatory interest rates or paperwork hurdles.
+            By connecting directly with corporate HRMS suites (such as Keka, Darwinbox, and GreytHR), MINTBRIDGE verifies real-time employee attendance and accrued wages, enabling partner NBFCs to sanction instantaneous loans without predatory interest rates or paperwork hurdles.
           </p>
 
           <div className="grid grid-cols-2 gap-4 pt-2">
@@ -81,13 +81,13 @@ export default function AboutPage() {
           <div className="relative w-36 h-36 rounded-full overflow-hidden border-4 border-amber-500 shadow-xl bg-amber-50 mb-5">
             <Image
               src="/logo.png"
-              alt="MintBridge Medallion"
+              alt="MINTBRIDGE Medallion"
               fill
               className="object-cover"
               priority
             />
           </div>
-          <div className="font-extrabold text-xl text-dada-950">MintBridge</div>
+          <div className="font-extrabold text-xl text-dada-950">MINTBRIDGE</div>
           <div className="text-xs font-semibold text-amber-700 mt-0.5">Powered by Dada Advisory Services LLP</div>
           <div className="text-[11px] text-slate-500 mt-2 max-w-xs">
             Regulatory Ref: {SITE_CONFIG.address.regRef} • Mumbai, India

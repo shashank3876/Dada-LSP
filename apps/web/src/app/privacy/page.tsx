@@ -16,9 +16,9 @@ import {
 import { SITE_CONFIG } from '@/lib/constants';
 
 export const metadata = {
-  title: 'Privacy Policy | MintBridge',
+  title: 'Privacy Policy | MINTBRIDGE',
   description:
-    'Privacy Policy for MintBridge (operated by Dada Advisory Services LLP). Learn how we collect, process, and safeguard your personal and financial data in compliance with RBI Digital Lending Guidelines.',
+    'Privacy Policy for MINTBRIDGE (operated by Dada Advisory Services LLP). Learn how we collect, process, and safeguard your personal and financial data in compliance with RBI Digital Lending Guidelines.',
 };
 
 export default function PrivacyPolicyPage() {
@@ -28,7 +28,7 @@ export default function PrivacyPolicyPage() {
       <div className="text-center space-y-3 pb-8 border-b border-slate-200">
         <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-bold">
           <ShieldCheck className="w-4 h-4 text-emerald-600" />
-          <span>MintBridge • RBI Digital Lending Guidelines (DLG) Compliant</span>
+          <span>MINTBRIDGE • RBI Digital Lending Guidelines (DLG) Compliant</span>
         </div>
         <h1 className="text-3xl sm:text-4xl font-extrabold text-dada-950 tracking-tight">
           Privacy Policy & Data Protection Charter
@@ -45,7 +45,7 @@ export default function PrivacyPolicyPage() {
           <span>Summary of Borrower Data Rights</span>
         </div>
         <p className="leading-relaxed">
-          <strong>MintBridge</strong> is a digital lending platform operated by <strong>Dada Advisory Services LLP</strong>, functioning strictly as a <strong>Lending Service Provider (LSP)</strong>. We only collect data essential for identity verification (KYC), underwriting, and loan servicing through authorized partner NBFCs (Apex Capital Finance Ltd & DMI Finance Private Ltd). <strong>We never access your mobile phone contacts, photo gallery, call logs, or GPS locations.</strong> All data is stored within certified data centers in India.
+          <strong>MINTBRIDGE</strong> is a digital lending platform operated by <strong>Dada Advisory Services LLP</strong>, functioning strictly as a <strong>Lending Service Provider (LSP)</strong>. We only collect data essential for identity verification (KYC), underwriting, and loan servicing through authorized partner NBFCs (Apex Capital Finance Ltd & XYZ Finance Private Ltd). <strong>We never access your mobile phone contacts, photo gallery, call logs, or GPS locations.</strong> All data is stored within certified data centers in India.
         </p>
       </div>
 
@@ -58,10 +58,10 @@ export default function PrivacyPolicyPage() {
             <span>Introduction & Legal Framework</span>
           </h2>
           <p>
-            MintBridge (&ldquo;MintBridge&rdquo;, &ldquo;we&rdquo;, &ldquo;us&rdquo;, or &ldquo;our&rdquo;) is the digital lending application (DLA) developed and operated by Dada Advisory Services LLP, registered under the Limited Liability Partnership Act (LLPIN: {SITE_CONFIG.address.llpin}), having its principal office at {SITE_CONFIG.address.line1}, {SITE_CONFIG.address.line2}.
+            MINTBRIDGE (&ldquo;MINTBRIDGE&rdquo;, &ldquo;we&rdquo;, &ldquo;us&rdquo;, or &ldquo;our&rdquo;) is the digital lending application (DLA) developed and operated by Dada Advisory Services LLP, registered under the Limited Liability Partnership Act (LLPIN: {SITE_CONFIG.address.llpin}), having its principal office at {SITE_CONFIG.address.line1}, {SITE_CONFIG.address.line2}.
           </p>
           <p>
-            This Privacy Policy describes how we collect, store, process, and disclose your personal and financial information when you access the MintBridge portal at <code>dadaadvisoryservices.com</code>. We are fully committed to adhering to the <strong>Reserve Bank of India Guidelines on Digital Lending (RBI/2022-23/111 DOR.CRE.REC.66/21.04.048/2022-23)</strong> and the Digital Personal Data Protection Act (DPDP Act 2023).
+            This Privacy Policy describes how we collect, store, process, and disclose your personal and financial information when you access the MINTBRIDGE portal at <code>dadaadvisoryservices.com</code>. We are fully committed to adhering to the <strong>Reserve Bank of India Guidelines on Digital Lending (RBI/2022-23/111 DOR.CRE.REC.66/21.04.048/2022-23)</strong> and the Digital Personal Data Protection Act (DPDP Act 2023).
           </p>
         </section>
 
@@ -127,11 +127,11 @@ export default function PrivacyPolicyPage() {
             <span>Data Sharing & Regulated Disclosures</span>
           </h2>
           <p>
-            MintBridge and Dada Advisory Services LLP do NOT sell, rent, or trade your personal data to any third-party marketing companies. Data is shared strictly on a need-to-know basis with:
+            MINTBRIDGE and Dada Advisory Services LLP do NOT sell, rent, or trade your personal data to any third-party marketing companies. Data is shared strictly on a need-to-know basis with:
           </p>
           <ul className="list-disc pl-5 space-y-1 text-xs text-slate-600">
             <li>
-              <strong>Partner NBFCs:</strong> Apex Capital Finance Ltd and DMI Finance Private Ltd for sanctioning, loan contract generation, and escrow disbursals.
+              <strong>Partner NBFCs:</strong> Apex Capital Finance Ltd and XYZ Finance Private Ltd for sanctioning, loan contract generation, and escrow disbursals.
             </li>
             <li>
               <strong>Statutory & Regulatory Bodies:</strong> Reserve Bank of India (RBI), Credit Information Companies (CIBIL, Experian, CRIF High Mark), and UIDAI for statutory verification.

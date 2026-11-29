@@ -80,7 +80,7 @@ The codebase and architecture are functionally complete and verified for staging
 
 ### 1. NBFC Partner Production APIs
 - **Status in Staging**: Simulated via `NbfcPartner` records with mock HMAC verification.
-- **Production Requirement**: Regulated partner agreements, live underwriting API keys, and mutual TLS / IP whitelisting with partner NBFCs (Apex Capital, DMI Finance).
+- **Production Requirement**: Regulated partner agreements, live underwriting API keys, and mutual TLS / IP whitelisting with partner NBFCs (Apex Capital, XYZ Finance).
 
 ### 2. Statutory KYC & Verification Rails
 - **Status in Staging**: Seeded mock KYC records labeled with `MOCK VERIFIED (STAGING)` badges.

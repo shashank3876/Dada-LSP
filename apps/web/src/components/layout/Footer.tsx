@@ -30,16 +30,17 @@ export default function Footer() {
               <div className="relative w-10 h-10 rounded-full overflow-hidden border border-amber-500/80 bg-amber-50 flex items-center justify-center shrink-0">
                 <Image
                   src="/logo-square.png"
-                  alt="MintBridge Logo"
+                  alt="MINTBRIDGE Logo"
                   width={40}
                   height={40}
                   className="object-cover w-full h-full"
                 />
               </div>
               <div>
-                <div className="flex items-center gap-1 leading-none">
-                  <span className="font-extrabold text-lg text-white tracking-tight">MINT</span>
-                  <span className="font-extrabold text-lg text-emerald-400 tracking-tight">BRIDGE</span>
+                <div className="leading-none">
+                  <span className="font-extrabold text-lg text-white tracking-tight block">
+                    MINTBRIDGE
+                  </span>
                 </div>
                 <span className="block text-[10px] text-amber-400 font-semibold tracking-wider uppercase mt-1">
                   A product of Dada Advisory Services LLP
@@ -47,7 +48,7 @@ export default function Footer() {
               </div>
             </div>
             <p className="text-xs text-slate-400 leading-relaxed">
-              MintBridge is the enterprise digital workplace lending platform of Dada Advisory Services LLP (registered LSP). In partnership with RBI-regulated NBFCs, MintBridge provides corporate employees with on-demand Earned Wage Access and low-interest personal credit.
+              MINTBRIDGE is the enterprise digital workplace lending platform of Dada Advisory Services LLP (registered LSP). In partnership with RBI-regulated NBFCs, MINTBRIDGE provides corporate employees with on-demand Earned Wage Access and low-interest personal credit.
             </p>
             <div className="flex items-center gap-2 text-xs text-emerald-400 font-semibold">
               <Shield className="w-4 h-4 shrink-0" />
@@ -65,7 +66,7 @@ export default function Footer() {
                   href={SITE_CONFIG.social.linkedin.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  aria-label="Follow MintBridge on LinkedIn"
+                  aria-label="Follow MINTBRIDGE on LinkedIn"
                   title="LinkedIn"
                   className="w-8 h-8 rounded-lg overflow-hidden flex items-center justify-center hover:scale-110 transition-transform shadow-xs"
                 >
@@ -77,7 +78,7 @@ export default function Footer() {
                   href={SITE_CONFIG.social.youtube.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  aria-label="Subscribe to MintBridge on YouTube"
+                  aria-label="Subscribe to MINTBRIDGE on YouTube"
                   title="YouTube"
                   className="w-8 h-8 rounded-lg overflow-hidden flex items-center justify-center hover:scale-110 transition-transform shadow-xs"
                 >
@@ -89,7 +90,7 @@ export default function Footer() {
                   href={SITE_CONFIG.social.instagram.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  aria-label="Follow MintBridge on Instagram"
+                  aria-label="Follow MINTBRIDGE on Instagram"
                   title="Instagram"
                   className="w-8 h-8 rounded-lg overflow-hidden flex items-center justify-center hover:scale-110 transition-transform shadow-xs"
                 >
@@ -101,7 +102,7 @@ export default function Footer() {
                   href={SITE_CONFIG.social.facebook.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  aria-label="Connect with MintBridge on Facebook"
+                  aria-label="Connect with MINTBRIDGE on Facebook"
                   title="Facebook"
                   className="w-8 h-8 rounded-lg overflow-hidden flex items-center justify-center hover:scale-110 transition-transform shadow-xs"
                 >
@@ -113,7 +114,7 @@ export default function Footer() {
                   href={SITE_CONFIG.whatsapp.link}
                   target="_blank"
                   rel="noopener noreferrer"
-                  aria-label="Chat with MintBridge on WhatsApp"
+                  aria-label="Chat with MINTBRIDGE on WhatsApp"
                   title="WhatsApp Support Desk"
                   className="w-8 h-8 rounded-lg overflow-hidden flex items-center justify-center hover:scale-110 transition-transform shadow-xs"
                 >
@@ -136,7 +137,7 @@ export default function Footer() {
               </li>
               <li>
                 <Link href="/about" className="hover:text-amber-400 transition-colors">
-                  About MintBridge (Dada Advisory)
+                  About MINTBRIDGE (Dada Advisory)
                 </Link>
               </li>
               <li>
@@ -160,7 +161,7 @@ export default function Footer() {
             <ul className="space-y-2.5 text-xs text-slate-400">
               <li>
                 <span className="text-[11px] font-semibold text-slate-300 block">Brand & Platform:</span>
-                <span className="text-emerald-400 font-bold">MintBridge</span>
+                <span className="text-white font-bold">MINTBRIDGE</span>
                 <span className="block text-[10px] text-slate-400">A product of Dada Advisory Services LLP</span>
               </li>
               <li>
@@ -171,7 +172,7 @@ export default function Footer() {
               <li>
                 <span className="text-[11px] font-semibold text-slate-300 block">Institutional NBFCs:</span>
                 <span className="text-slate-200">Apex Capital Finance Ltd</span>
-                <span className="block text-slate-200">DMI Finance Private Ltd</span>
+                <span className="block text-slate-200">XYZ Finance Private Ltd</span>
               </li>
               <li className="pt-1">
                 <Link href="/faq" className="hover:text-amber-400 transition-colors block">
@@ -259,11 +260,11 @@ export default function Footer() {
             <span>Statutory Lending Service Provider (LSP) Disclosure</span>
           </div>
           <p>
-            <strong>MintBridge</strong> is the digital lending application and platform operated exclusively by <strong>Dada Advisory Services LLP</strong> as a registered Lending Service Provider (LSP) under the regulatory framework established by the Reserve Bank of India (RBI Circular: DOR.CRE.REC.66/21.04.048/2022-23). MintBridge / Dada Advisory Services LLP does not operate as a bank or NBFC, does not engage in balance-sheet lending, and never holds, pools, receives, or disburses borrower funds in its own accounts.
+            <strong>MINTBRIDGE</strong> is the digital lending application and platform operated exclusively by <strong>Dada Advisory Services LLP</strong> as a registered Lending Service Provider (LSP) under the regulatory framework established by the Reserve Bank of India (RBI Circular: DOR.CRE.REC.66/21.04.048/2022-23). MINTBRIDGE / Dada Advisory Services LLP does not operate as a bank or NBFC, does not engage in balance-sheet lending, and never holds, pools, receives, or disburses borrower funds in its own accounts.
           </p>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 text-[11px] text-slate-300 border-t border-slate-800/80">
             <div>
-              <strong>Partner NBFCs:</strong> Apex Capital Finance Ltd (RBI Reg: B-14.02981), DMI Finance Private Ltd (CoR: 14.00482).
+              <strong>Partner NBFCs:</strong> Apex Capital Finance Ltd (RBI Reg: B-14.02981), XYZ Finance Private Ltd (CoR: 14.00482).
             </div>
             <div>
               <strong>Loan Disbursal & Escrow:</strong> 100% of sanctioned loan proceeds are credited directly from the partner NBFC escrow account into the borrower’s verified salary bank account.
@@ -272,7 +273,7 @@ export default function Footer() {
         </div>
 
         <div className="mt-8 flex flex-col md:flex-row items-center justify-between text-xs text-slate-500 gap-4">
-          <div>© {new Date().getFullYear()} MintBridge (A product of Dada Advisory Services LLP). All rights reserved.</div>
+          <div>© {new Date().getFullYear()} MINTBRIDGE (A product of Dada Advisory Services LLP). All rights reserved.</div>
           <div className="flex gap-6">
             <Link href="/privacy" className="hover:text-slate-400">Privacy Policy</Link>
             <Link href="/faq" className="hover:text-slate-400">Fair Practices Code</Link>

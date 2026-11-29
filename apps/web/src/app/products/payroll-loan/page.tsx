@@ -32,7 +32,7 @@ export default function PayrollLoanProductPage() {
           Corporate Payroll Personal Loans up to ₹5,00,000
         </h1>
         <p className="text-base text-slate-700 leading-relaxed">
-          Affordable, multi-month personal credit tailored for salaried professionals. Underwritten and disbursed directly by RBI-registered partner NBFCs (Apex Capital, DMI Finance) with transparent reducing-balance interest rates starting at <strong>11.5% p.a.</strong> and zero hidden charges.
+          Affordable, multi-month personal credit tailored for salaried professionals. Underwritten and disbursed directly by RBI-registered partner NBFCs (Apex Capital, XYZ Finance) with transparent reducing-balance interest rates starting at <strong>11.5% p.a.</strong> and zero hidden charges.
         </p>
 
         {/* Snapshot Pills */}
@@ -102,7 +102,7 @@ export default function PayrollLoanProductPage() {
         </div>
       </div>
 
-      {/* Fees & Charges Table (Mandatory for DMI Finance & L&T Finance style transparency) */}
+      {/* Fees & Charges Table (Mandatory for XYZ Finance & L&T Finance style transparency) */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden space-y-4 p-6 sm:p-8">
         <div className="space-y-1">
           <h3 className="text-xl font-extrabold text-dada-950">Fees, Charges & APR Disclosure</h3>
