@@ -1,13 +1,21 @@
-import { Injectable, BadRequestException, NotFoundException, ForbiddenException } from '@nestjs/common';
+import {
+  Injectable,
+  BadRequestException,
+  NotFoundException,
+  ForbiddenException,
+  Optional,
+} from '@nestjs/common';
 import { PrismaService } from '../../common/prisma.service';
 import { EligibilityService } from '../eligibility/eligibility.service';
-import { ApplicationStatus } from '@dada/contracts';
+import { BreService } from '../bre/bre.service';
+import { ApplicationStatus, BreDecisionOutcome, ProductType } from '@dada/contracts';
 
 @Injectable()
 export class EwaService {
   constructor(
     private prisma: PrismaService,
     private eligibilityService: EligibilityService,
+    @Optional() private breService?: BreService,
   ) {}
 
   async apply(employeeId: string, requestedAmountPaise: number, user?: any) {
@@ -54,10 +62,31 @@ export class EwaService {
     const bank = employee.bankAccounts[0];
     if (!bank) throw new BadRequestException('No verified salary bank account linked');
 
+    let breDecisionLogId: string | undefined;
+    let recommendedNbfcCode: string | null = null;
+    if (this.breService) {
+      const breDecision = await this.breService.evaluateForEmployee({
+        employeeId,
+        productType: ProductType.EWA,
+        requestedAmountPaise,
+      });
+      if (breDecision.outcome === BreDecisionOutcome.REJECTED) {
+        throw new BadRequestException(
+          breDecision.rejectionReasons[0] || 'Rejected by In-House BRE.',
+        );
+      }
+      breDecisionLogId = breDecision.decisionLogId;
+      recommendedNbfcCode = breDecision.recommendedNbfcCode;
+    }
+
     // Get active NBFC partner
-    const nbfc = await this.prisma.nBFCPartner.findFirst({
-      where: { isActive: true },
-    });
+    const nbfc =
+      (recommendedNbfcCode && this.prisma.nBFCPartner.findUnique
+        ? await this.prisma.nBFCPartner.findUnique({ where: { code: recommendedNbfcCode } })
+        : null) ||
+      (await this.prisma.nBFCPartner.findFirst({
+        where: { isActive: true },
+      }));
 
     const appNumber = `DADA-EWA-${Date.now().toString().slice(-6)}`;
     const feePaise = eligibility.policy.convenienceFeePaise;
@@ -104,9 +133,26 @@ export class EwaService {
       include: { ewaDetails: true, statusHistory: true },
     });
 
+    if (this.breService && this.prisma.outboxEvent?.create) {
+      await this.prisma.outboxEvent.create({
+        data: {
+          topic: 'nbfc.kyc_dossier.dispatch',
+          payloadJson: JSON.stringify({
+            data: {
+              applicationId: application.id,
+              employeeId,
+              nbfcPartnerId: nbfc?.id,
+              breDecisionLogId,
+            },
+          }),
+        },
+      });
+    }
+
     return {
       success: true,
       application,
+      breDecisionLogId,
       message: 'EWA withdrawal application successfully submitted and forwarded to NBFC for disbursement approval.',
     };
   }

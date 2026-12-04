@@ -1,5 +1,5 @@
 import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiBearerAuth, ApiOkResponse, ApiQuery } from '@nestjs/swagger';
 import { EligibilityService } from './eligibility.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -13,6 +13,8 @@ export class EligibilityController {
 
   @Get('ewa')
   @ApiOperation({ summary: 'Check live EWA eligibility for current employee (Tenant Scoped)' })
+  @ApiQuery({ name: 'employeeId', required: false })
+  @ApiOkResponse({ description: 'Computed EWA eligibility' })
   checkEwa(@CurrentUser() user: any, @Query('employeeId') employeeId?: string) {
     let targetEmpId = user.employeeId;
     if (user.role.startsWith('HR_') || user.role.startsWith('DADA_')) {
@@ -23,6 +25,8 @@ export class EligibilityController {
 
   @Get('payroll-loan')
   @ApiOperation({ summary: 'Check live Payroll loan eligibility for current employee (Tenant Scoped)' })
+  @ApiQuery({ name: 'employeeId', required: false })
+  @ApiOkResponse({ description: 'Computed Payroll Loan eligibility' })
   checkPayrollLoan(@CurrentUser() user: any, @Query('employeeId') employeeId?: string) {
     let targetEmpId = user.employeeId;
     if (user.role.startsWith('HR_') || user.role.startsWith('DADA_')) {

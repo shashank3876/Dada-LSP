@@ -91,6 +91,11 @@ model Employee {
   documents             Document[]
   payrollBatchItems     PayrollBatchItem[]
   eligibilitySnapshots  EligibilitySnapshot[]
+  onboardingSession     OnboardingSession?
+  identityHash          EmployeeIdentityHash?
+  vaultArtifacts        KycVaultArtifact[]
+  aaSessions            AccountAggregatorSession[]
+  breDecisionLogs       BreDecisionLog[]
 
   @@unique([organizationId, employeeCode])
 }
@@ -595,4 +600,94 @@ model OutboxEvent {
   status      String    @default("PENDING") // PENDING, PUBLISHED, FAILED
   retryCount  Int       @default(0)
   createdAt   DateTime  @default(now())
+}
+
+model OnboardingSession {
+  id                    String    @id @default(uuid())
+  employeeId            String    @unique
+  employee              Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  status                String    @default("CONSENT_PENDING")
+  consentRecordId       String?
+  pkceState             String?   @unique
+  pkceCodeVerifier      String?
+  digilockerRequestId   String?
+  aadhaarPanLinked      Boolean   @default(false)
+  panVerifiedName       String?
+  aadhaarVerifiedName   String?
+  aadhaarVerifiedDob    String?
+  bankVerifiedName      String?
+  panNameMatchScore     Int       @default(0)
+  aadhaarNameMatchScore Int       @default(0)
+  livenessScore         Int       @default(0)
+  faceMatchScore        Int       @default(0)
+  bankNameMatchScore    Int       @default(0)
+  ckycKin               String?
+  failureReason         String?
+  completedAt           DateTime?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+}
+
+model EmployeeIdentityHash {
+  id                    String    @id @default(uuid())
+  employeeId            String    @unique
+  employee              Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  panBlindIndex         String?   @unique
+  bankAccountBlindIndex String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([bankAccountBlindIndex])
+}
+
+model KycVaultArtifact {
+  id             String    @id @default(uuid())
+  employeeId     String
+  employee       Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  artifactType   String
+  storageDriver  String    @default("LOCAL_ENCRYPTED")
+  storageUri     String
+  kmsKeyId       String?
+  ivHex          String
+  authTagHex     String
+  sha256Checksum String
+  mimeType       String    @default("application/octet-stream")
+  expiresAt      DateTime?
+  createdAt      DateTime  @default(now())
+}
+
+model AccountAggregatorSession {
+  id                        String    @id @default(uuid())
+  employeeId                String
+  employee                  Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  provider                  String    @default("SETU_AA")
+  consentHandle             String    @unique
+  consentId                 String?
+  webviewUrl                String?
+  status                    String    @default("CONSENT_REQUESTED")
+  avgMonthlySalaryPaise     Int?
+  detectedExternalEmisPaise Int?      @default(0)
+  chequeBounceCount6m       Int?      @default(0)
+  minEndOfMonthBalancePaise Int?
+  analysisSummaryJson       String?
+  analyzedAt                DateTime?
+  createdAt                 DateTime  @default(now())
+  updatedAt                 DateTime  @updatedAt
+}
+
+model BreDecisionLog {
+  id                     String    @id @default(uuid())
+  employeeId             String
+  employee               Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  applicationId          String?
+  productType            String
+  outcome                String
+  riskTier               String
+  maxEligibleAmountPaise Int
+  assignedInterestRate   Float     @default(0)
+  recommendedNbfcCode    String?
+  rulesTraceJson         String
+  inputSnapshotJson      String
+  policyVersion          String    @default("v2.0-mintbridge")
+  createdAt              DateTime  @default(now())
 }

@@ -19,6 +19,8 @@ import { ReportsModule } from './modules/reports/reports.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { HrmsModule } from './modules/hrms/hrms.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
+import { AccountAggregatorModule } from './modules/aa/aa.module';
+import { BreModule } from './modules/bre/bre.module';
 
 @Module({
   imports: [
@@ -40,6 +42,8 @@ import { NotificationsModule } from './modules/notifications/notifications.modul
     AuditModule,
     HrmsModule,
     NotificationsModule,
+    AccountAggregatorModule,
+    BreModule,
   ],
   controllers: [AppController],
   providers: [PrismaService],

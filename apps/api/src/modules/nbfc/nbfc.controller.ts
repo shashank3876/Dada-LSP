@@ -1,6 +1,7 @@
 import { Controller, Get, Post, Body, Headers, UseGuards } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiBearerAuth, ApiOkResponse, ApiCreatedResponse, ApiHeader } from '@nestjs/swagger';
 import { NbfcService } from './nbfc.service';
+import { NbfcWebhookPayloadDto, SimulateNbfcActionDto } from '../../common/dto/request-dtos';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -15,13 +16,16 @@ export class NbfcController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'List partner NBFC configurations' })
+  @ApiOkResponse({ description: 'Configured partner NBFCs' })
   getPartners() {
     return this.service.getPartners();
   }
 
   @Post('webhook')
   @ApiOperation({ summary: 'Signed Webhook receiver from partner NBFCs' })
-  handleWebhook(@Body() payload: any, @Headers('x-nbfc-signature') signature?: string) {
+  @ApiHeader({ name: 'x-nbfc-signature', required: false, description: 'HMAC-SHA256 webhook signature' })
+  @ApiCreatedResponse({ description: 'Webhook processed or ignored via idempotency' })
+  handleWebhook(@Body() payload: NbfcWebhookPayloadDto, @Headers('x-nbfc-signature') signature?: string) {
     return this.service.processWebhook(payload, signature);
   }
 
@@ -39,9 +43,8 @@ export class NbfcController {
   )
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Simulate partner NBFC underwriting action (Demo only)' })
-  simulateAction(
-    @Body() body: { applicationId: string; action: 'APPROVE' | 'REJECT' | 'DISBURSE'; remarks?: string },
-  ) {
+  @ApiCreatedResponse({ description: 'Simulated NBFC action processed' })
+  simulateAction(@Body() body: SimulateNbfcActionDto) {
     return this.service.simulateAction(body);
   }
 }

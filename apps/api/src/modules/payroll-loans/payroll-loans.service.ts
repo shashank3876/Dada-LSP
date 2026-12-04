@@ -1,13 +1,26 @@
-import { Injectable, BadRequestException, NotFoundException, ForbiddenException } from '@nestjs/common';
+import {
+  Injectable,
+  BadRequestException,
+  NotFoundException,
+  ForbiddenException,
+  Optional,
+} from '@nestjs/common';
 import { PrismaService } from '../../common/prisma.service';
 import { EligibilityService } from '../eligibility/eligibility.service';
-import { calculatePayrollLoanEmi, ApplicationStatus } from '@dada/contracts';
+import { BreService } from '../bre/bre.service';
+import {
+  calculatePayrollLoanEmi,
+  ApplicationStatus,
+  BreDecisionOutcome,
+  ProductType,
+} from '@dada/contracts';
 
 @Injectable()
 export class PayrollLoansService {
   constructor(
     private prisma: PrismaService,
     private eligibilityService: EligibilityService,
+    @Optional() private breService?: BreService,
   ) {}
 
   calculateEmi(data: { principalPaise: number; annualInterestRatePercent: number; tenureMonths: number }) {
@@ -57,12 +70,34 @@ export class PayrollLoansService {
       );
     }
 
+    let breDecisionLogId: string | undefined;
+    let recommendedNbfcCode: string | null = null;
+    let effectiveRate = eligibility.policy.annualInterestRatePercent;
+    if (this.breService) {
+      const breDecision = await this.breService.evaluateForEmployee({
+        employeeId,
+        productType: ProductType.PAYROLL_LOAN,
+        requestedAmountPaise: data.requestedAmountPaise,
+      });
+      if (breDecision.outcome === BreDecisionOutcome.REJECTED) {
+        throw new BadRequestException(
+          breDecision.rejectionReasons[0] || 'Payroll loan rejected by In-House BRE.',
+        );
+      }
+      breDecisionLogId = breDecision.decisionLogId;
+      recommendedNbfcCode = breDecision.recommendedNbfcCode;
+      effectiveRate = breDecision.assignedInterestRatePercent || effectiveRate;
+    }
+
     const bank = employee.bankAccounts[0];
-    const nbfc = await this.prisma.nBFCPartner.findFirst({ where: { isActive: true } });
+    const nbfc =
+      (recommendedNbfcCode && this.prisma.nBFCPartner.findUnique
+        ? await this.prisma.nBFCPartner.findUnique({ where: { code: recommendedNbfcCode } })
+        : null) || (await this.prisma.nBFCPartner.findFirst({ where: { isActive: true } }));
 
     const emiDetails = calculatePayrollLoanEmi({
       principalPaise: data.requestedAmountPaise,
-      annualInterestRatePercent: eligibility.policy.annualInterestRatePercent,
+      annualInterestRatePercent: effectiveRate,
       tenureMonths: data.tenureMonths,
       processingFeePercent: eligibility.policy.processingFeePercent,
     });
@@ -80,7 +115,7 @@ export class PayrollLoansService {
         requestedAmountPaise: data.requestedAmountPaise,
         approvedAmountPaise: data.requestedAmountPaise,
         tenureMonths: data.tenureMonths,
-        interestRatePercent: eligibility.policy.annualInterestRatePercent,
+        interestRatePercent: effectiveRate,
         processingFeePaise: emiDetails.processingFeePaise,
         monthlyEmiPaise: emiDetails.monthlyEmiPaise,
         disbursementAccountNo: bank?.accountNumber || 'XXXX-XXXX-4589',
@@ -108,10 +143,27 @@ export class PayrollLoansService {
       include: { payrollLoanDetails: true, statusHistory: true },
     });
 
+    if (this.breService && this.prisma.outboxEvent?.create) {
+      await this.prisma.outboxEvent.create({
+        data: {
+          topic: 'nbfc.kyc_dossier.dispatch',
+          payloadJson: JSON.stringify({
+            data: {
+              applicationId: application.id,
+              employeeId,
+              nbfcPartnerId: nbfc?.id,
+              breDecisionLogId,
+            },
+          }),
+        },
+      });
+    }
+
     return {
       success: true,
       application,
       emiDetails,
+      breDecisionLogId,
       message: 'Payroll loan application submitted successfully and sent to NBFC underwriter.',
     };
   }

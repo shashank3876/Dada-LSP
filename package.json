@@ -8,6 +8,7 @@
     "dev": "pnpm --parallel dev",
     "test": "pnpm --filter \"@dada/contracts\" test && pnpm --filter \"worker\" test && pnpm --filter \"api\" test",
     "lint": "pnpm --parallel lint",
+    "openapi:generate": "pnpm --filter \"api\" openapi:generate",
     "db:generate": "pnpm --filter \"@dada/database\" db:generate",
     "db:seed": "pnpm --filter \"@dada/database\" db:seed"
   },

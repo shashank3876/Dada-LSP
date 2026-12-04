@@ -202,6 +202,7 @@ export class OutboxProcessor {
   private async dispatchTopic(topic: string, data: Record<string, any>): Promise<void> {
     switch (topic) {
       case OutboxTopic.NBFC_LOAN_SUBMIT:
+      case OutboxTopic.NBFC_KYC_DOSSIER_DISPATCH:
         await this.handleNbfcLoanSubmit(data);
         break;
       case OutboxTopic.NBFC_DISBURSEMENT_REQUEST:

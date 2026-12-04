@@ -1,0 +1,3885 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/health": {
+      "get": {
+        "operationId": "App_getHealth",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Service is operational"
+          }
+        },
+        "summary": "System Health Check",
+        "tags": [
+          "System"
+        ]
+      }
+    },
+    "/api/health": {
+      "get": {
+        "operationId": "App_getApiHealth",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "API is operational"
+          }
+        },
+        "summary": "System API Health Check",
+        "tags": [
+          "System"
+        ]
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "operationId": "Auth_login",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "JWT accessToken and user summary"
+          }
+        },
+        "summary": "Login with email and password (Rate limited & lockout protected)",
+        "tags": [
+          "Authentication"
+        ]
+      }
+    },
+    "/auth/verify-otp": {
+      "post": {
+        "operationId": "Auth_verifyOtp",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OtpVerifyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "JWT accessToken and user summary"
+          }
+        },
+        "summary": "Verify mock OTP (use demo OTP: 123456)",
+        "tags": [
+          "Authentication"
+        ]
+      }
+    },
+    "/auth/forgot-password": {
+      "post": {
+        "operationId": "Auth_forgotPassword",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ForgotPasswordDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Enumeration-safe reset acknowledgment"
+          }
+        },
+        "summary": "Request password reset token (Enumeration-safe)",
+        "tags": [
+          "Authentication"
+        ]
+      }
+    },
+    "/auth/reset-password": {
+      "post": {
+        "operationId": "Auth_resetPassword",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetPasswordDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Password updated successfully"
+          }
+        },
+        "summary": "Reset password with cryptographic token",
+        "tags": [
+          "Authentication"
+        ]
+      }
+    },
+    "/auth/initiate-registration": {
+      "post": {
+        "operationId": "Auth_initiateRegistration",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InitiateEmployeeRegistrationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Dual SMS/Email OTP dispatched"
+          }
+        },
+        "summary": "Initiate employee registration and dispatch verification OTP",
+        "tags": [
+          "Authentication"
+        ]
+      }
+    },
+    "/auth/register-employee": {
+      "post": {
+        "operationId": "Auth_registerEmployee",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterEmployeeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Employee account activated and JWT issued"
+          }
+        },
+        "summary": "Verify registration OTP and create active employee account",
+        "tags": [
+          "Authentication"
+        ]
+      }
+    },
+    "/auth/me": {
+      "get": {
+        "operationId": "Auth_getProfile",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Authenticated user profile"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get current logged in user profile",
+        "tags": [
+          "Authentication"
+        ]
+      }
+    },
+    "/organizations": {
+      "get": {
+        "operationId": "Organizations_findAll",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "List of onboarded corporate organizations"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List all corporate organizations (Admin only)",
+        "tags": [
+          "Organizations"
+        ]
+      },
+      "post": {
+        "operationId": "Organizations_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateOrganizationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Organization onboarded with default lending policy"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Onboard a new corporate organization (Admin only)",
+        "tags": [
+          "Organizations"
+        ]
+      }
+    },
+    "/organizations/{id}": {
+      "get": {
+        "operationId": "Organizations_findOne",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Organization UUID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Organization details"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get details of a specific organization",
+        "tags": [
+          "Organizations"
+        ]
+      }
+    },
+    "/employees": {
+      "get": {
+        "operationId": "Employees_findAll",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Employee directory"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List employees for organization or all (tenant isolated)",
+        "tags": [
+          "Employees"
+        ]
+      }
+    },
+    "/employees/import": {
+      "post": {
+        "operationId": "Employees_importEmployees",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchImportEmployeesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Batch import summary with valid and rejected rows"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Batch import employees with validation and rejected-row reporting (tenant isolated)",
+        "tags": [
+          "Employees"
+        ]
+      }
+    },
+    "/employees/{id}": {
+      "get": {
+        "operationId": "Employees_findOne",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Employee UUID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Employee details with masked PII"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get employee details with masked PII (tenant isolated)",
+        "tags": [
+          "Employees"
+        ]
+      }
+    },
+    "/salary": {
+      "get": {
+        "operationId": "Salary_findAll",
+        "parameters": [
+          {
+            "name": "month",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "year",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Monthly salary ledger"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List salary records (Tenant Scoped)",
+        "tags": [
+          "Salary"
+        ]
+      }
+    },
+    "/salary/employee/{employeeId}": {
+      "get": {
+        "operationId": "Salary_findByEmployee",
+        "parameters": [
+          {
+            "name": "employeeId",
+            "required": true,
+            "in": "path",
+            "description": "Employee UUID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Employee salary records"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get salary records for specific employee (Tenant Scoped)",
+        "tags": [
+          "Salary"
+        ]
+      }
+    },
+    "/attendance": {
+      "get": {
+        "operationId": "Attendance_findAll",
+        "parameters": [
+          {
+            "name": "month",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "year",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Monthly attendance ledger"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get monthly attendance ledger (Tenant Scoped)",
+        "tags": [
+          "Attendance"
+        ]
+      }
+    },
+    "/attendance/{employeeId}/correction": {
+      "post": {
+        "operationId": "Attendance_correctAttendance",
+        "parameters": [
+          {
+            "name": "employeeId",
+            "required": true,
+            "in": "path",
+            "description": "Employee UUID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorrectAttendanceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Attendance corrected and EWA eligibility recalculated"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Submit attendance correction with automated EWA eligibility recalculation",
+        "tags": [
+          "Attendance"
+        ]
+      }
+    },
+    "/policies": {
+      "get": {
+        "operationId": "CorporatePolicies_findPolicy",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Active corporate lending policy"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get current organization lending policies",
+        "tags": [
+          "Corporate Policies"
+        ]
+      },
+      "put": {
+        "operationId": "CorporatePolicies_updatePolicy",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCorporatePolicyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated corporate lending policy"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update organization lending policies",
+        "tags": [
+          "Corporate Policies"
+        ]
+      }
+    },
+    "/policies/all": {
+      "get": {
+        "operationId": "CorporatePolicies_findAllPolicies",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "All corporate policies"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List all corporate policies across organizations (Admin only)",
+        "tags": [
+          "Corporate Policies"
+        ]
+      }
+    },
+    "/eligibility/ewa": {
+      "get": {
+        "operationId": "Eligibility_checkEwa",
+        "parameters": [
+          {
+            "name": "employeeId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Computed EWA eligibility"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Check live EWA eligibility for current employee (Tenant Scoped)",
+        "tags": [
+          "Eligibility"
+        ]
+      }
+    },
+    "/eligibility/payroll-loan": {
+      "get": {
+        "operationId": "Eligibility_checkPayrollLoan",
+        "parameters": [
+          {
+            "name": "employeeId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Computed Payroll Loan eligibility"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Check live Payroll loan eligibility for current employee (Tenant Scoped)",
+        "tags": [
+          "Eligibility"
+        ]
+      }
+    },
+    "/ewa/apply": {
+      "post": {
+        "operationId": "Ewa_apply",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplyEwaDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "EWA application submitted and routed to NBFC"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Submit EWA withdrawal request",
+        "tags": [
+          "Earned Wage Access (EWA)"
+        ]
+      }
+    },
+    "/bre/evaluate": {
+      "post": {
+        "description": "Replaces FinBox BRE by evaluating Stage 1 Knockouts (status, vintage, KYC, Aadhaar-PAN link, bureau cutoff), Stage 2 Identity & Fraud Cross-Match (HRMS vs PAN vs DigiLocker vs Penny-Drop + AA consistency), Stage 3 FOIR/Earned-Wage Affordability in paise, and Stage 4 Risk-Tier Pricing & Multi-NBFC Routing.",
+        "operationId": "Bre_evaluate",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EvaluateBreRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Deterministic BRE decision and rule-by-rule trace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BreEvaluationResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Execute 4-stage In-House BRE evaluation and persist immutable decision trace",
+        "tags": [
+          "Business Rules Engine (BRE)"
+        ]
+      }
+    },
+    "/bre/decisions": {
+      "get": {
+        "operationId": "Bre_listDecisions",
+        "parameters": [
+          {
+            "name": "employeeId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Latest 50 BRE decision logs"
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List immutable BRE decision audit logs (tenant and role isolated)",
+        "tags": [
+          "Business Rules Engine (BRE)"
+        ]
+      }
+    },
+    "/payroll-loans/calculate-emi": {
+      "post": {
+        "operationId": "PayrollLoans_calculateEmi",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CalculateEmiDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "EMI calculation breakdown in paise"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Calculate reducing balance EMI",
+        "tags": [
+          "Corporate Payroll Loans"
+        ]
+      }
+    },
+    "/payroll-loans/apply": {
+      "post": {
+        "operationId": "PayrollLoans_apply",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplyPayrollLoanDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Payroll loan application submitted"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Submit payroll personal loan application",
+        "tags": [
+          "Corporate Payroll Loans"
+        ]
+      }
+    },
+    "/loan-applications": {
+      "get": {
+        "operationId": "LoanApplications_findAll",
+        "parameters": [
+          {
+            "name": "productType",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "EWA",
+                "PAYROLL_LOAN"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "DRAFT",
+                "SUBMITTED",
+                "ELIGIBILITY_CHECK_PENDING",
+                "ELIGIBLE",
+                "INELIGIBLE",
+                "KYC_PENDING",
+                "KYC_VERIFIED",
+                "SENT_TO_NBFC",
+                "NBFC_REVIEW_PENDING",
+                "APPROVED",
+                "REJECTED",
+                "OFFER_ACCEPTED",
+                "ESIGN_PENDING",
+                "MANDATE_PENDING",
+                "READY_FOR_DISBURSEMENT",
+                "DISBURSEMENT_PENDING",
+                "DISBURSED",
+                "CANCELLED",
+                "FAILED"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "employeeId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "organizationId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Filtered list of loan applications"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List loan applications with tenant and role filtering",
+        "tags": [
+          "Loan Applications"
+        ]
+      }
+    },
+    "/loan-applications/my-loans": {
+      "get": {
+        "operationId": "LoanApplications_getMyLoans",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Active employee loans and schedules"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get active loans and repayment schedules for current employee",
+        "tags": [
+          "Loan Applications"
+        ]
+      }
+    },
+    "/loan-applications/{id}": {
+      "get": {
+        "operationId": "LoanApplications_findOne",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "LoanApplication UUID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Loan application details and KFS terms"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get application details and status stepper (Tenant Scoped)",
+        "tags": [
+          "Loan Applications"
+        ]
+      }
+    },
+    "/loan-applications/{id}/transition": {
+      "post": {
+        "operationId": "LoanApplications_transition",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "LoanApplication UUID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransitionApplicationStatusDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Transitioned loan application"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Transition application state (Validated State Machine)",
+        "tags": [
+          "Loan Applications"
+        ]
+      }
+    },
+    "/nbfc/partners": {
+      "get": {
+        "operationId": "Nbfc_getPartners",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Configured partner NBFCs"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List partner NBFC configurations",
+        "tags": [
+          "NBFC Partners & Webhooks"
+        ]
+      }
+    },
+    "/nbfc/webhook": {
+      "post": {
+        "operationId": "Nbfc_handleWebhook",
+        "parameters": [
+          {
+            "name": "x-nbfc-signature",
+            "required": false,
+            "in": "header",
+            "description": "HMAC-SHA256 webhook signature",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NbfcWebhookPayloadDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Webhook processed or ignored via idempotency"
+          }
+        },
+        "summary": "Signed Webhook receiver from partner NBFCs",
+        "tags": [
+          "NBFC Partners & Webhooks"
+        ]
+      }
+    },
+    "/nbfc/simulate-action": {
+      "post": {
+        "operationId": "Nbfc_simulateAction",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SimulateNbfcActionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Simulated NBFC action processed"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Simulate partner NBFC underwriting action (Demo only)",
+        "tags": [
+          "NBFC Partners & Webhooks"
+        ]
+      }
+    },
+    "/kyc/session": {
+      "get": {
+        "description": "Returns the borrower `OnboardingSession` state (`CONSENT_PENDING` -> `KYC_VERIFIED`), PAN/Aadhaar/Face/Bank match scores, verified records, and encrypted vault artifact count.",
+        "operationId": "Kyc_getSession",
+        "parameters": [
+          {
+            "name": "employeeId",
+            "required": false,
+            "in": "query",
+            "description": "Optional employee UUID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current KYC onboarding session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingSessionResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid JWT Bearer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get resumable KYC onboarding session state and match scores",
+        "tags": [
+          "KYC & Verification"
+        ]
+      }
+    },
+    "/kyc/consent": {
+      "post": {
+        "description": "Captures purpose-bound borrower consent with IP address, User-Agent, and policy version before invoking NSDL, DigiLocker, or Penny Drop TSPs.",
+        "operationId": "Kyc_captureConsent",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaptureKycConsentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Consent recorded and session moved to PAN_PENDING"
+          },
+          "400": {
+            "description": "Consent not accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid JWT Bearer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Step 0: Record explicit DPDP & RBI Digital Lending KYC consent",
+        "tags": [
+          "KYC & Verification"
+        ]
+      }
+    },
+    "/kyc/pan/verify": {
+      "post": {
+        "description": "Validates PAN format, checks `HMAC-SHA256` blind index uniqueness, verifies active status & Aadhaar linkage via primary/failover TSP (Setu/Karza), fuzzy-matches PAN name against HRMS roster, and seals PAN token in the AES-256-GCM KYC vault.",
+        "operationId": "Kyc_verifyPanV2",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyPanDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "PAN verified and sealed in vault",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerifyPanResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid/unlinked PAN or HRMS name mismatch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid JWT Bearer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Duplicate PAN registered to another borrower",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Step 1: Verify PAN via direct NSDL/Protean TSP + Aadhaar seeding + HRMS fuzzy match",
+        "tags": [
+          "KYC & Verification"
+        ]
+      }
+    },
+    "/kyc/aadhaar/digilocker/init": {
+      "post": {
+        "description": "Generates an OAuth 2.0 PKCE authorization URL for `digilocker.gov.in` so the borrower enters Aadhaar + UIDAI OTP directly on Govt DigiLocker rather than Dada servers.",
+        "operationId": "Kyc_initDigiLocker",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InitDigiLockerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "DigiLocker OAuth 2.0 authorization URL and PKCE state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InitDigiLockerResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid JWT Bearer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Step 2A: Initiate MeitY DigiLocker OAuth 2.0 PKCE flow (Zero raw Aadhaar input)",
+        "tags": [
+          "KYC & Verification"
+        ]
+      }
+    },
+    "/kyc/aadhaar/digilocker/callback": {
+      "post": {
+        "description": "Exchanges the DigiLocker OAuth `code` & PKCE `state`, validates the UIDAI digital XML signature, seals the signed XML + resident photo in the AES-256-GCM KYC vault, and persists only `XXXX-XXXX-9012`.",
+        "operationId": "Kyc_exchangeDigiLocker",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExchangeDigiLockerCallbackDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "DigiLocker e-Aadhaar verified and vaulted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExchangeDigiLockerResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid PKCE state, invalid signature, or name mismatch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid JWT Bearer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Step 2B: Exchange DigiLocker OAuth code, verify UIDAI XML signature, and vault e-Aadhaar",
+        "tags": [
+          "KYC & Verification"
+        ]
+      }
+    },
+    "/kyc/selfie/verify": {
+      "post": {
+        "description": "Unseals the borrower DigiLocker Aadhaar reference photo internally, runs passive anti-spoof liveness (`>= 90%`) + biometric face similarity (`>= 80%`), and seals the selfie frame in the KYC vault.",
+        "operationId": "Kyc_verifySelfie",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifySelfieLivenessDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Selfie liveness and biometric face-match verified",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerifySelfieLivenessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Liveness spoof detected or face similarity below threshold",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid JWT Bearer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Step 3: Live WebRTC selfie passive liveness & face match vs DigiLocker Aadhaar photo",
+        "tags": [
+          "KYC & Verification"
+        ]
+      }
+    },
+    "/kyc/bank/verify": {
+      "post": {
+        "description": "Verifies active salary bank account via `IMPS_PENNY_DROP` or `UPI_REVERSE_PENNY_DROP`, enforces beneficiary name match (`>= 85%`) against HRMS/PAN to prevent third-party disbursement, and transitions session to `KYC_VERIFIED`.",
+        "operationId": "Kyc_verifyBankV2",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyBankAccountDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Salary bank account verified and locked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerifyBankAccountResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid IFSC/account or third-party name mismatch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid JWT Bearer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Step 4: Verify corporate salary bank account (IMPS Penny Drop or UPI ₹1 Reverse Penny Drop)",
+        "tags": [
+          "KYC & Verification"
+        ]
+      }
+    },
+    "/kyc/verify-pan": {
+      "post": {
+        "operationId": "Kyc_verifyPanLegacy",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyPanDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerifyPanResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid JWT Bearer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Verify PAN (Alias for POST /kyc/pan/verify)",
+        "tags": [
+          "KYC & Verification"
+        ]
+      }
+    },
+    "/kyc/verify-bank-account": {
+      "post": {
+        "operationId": "Kyc_verifyBankAccountLegacy",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyBankAccountDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerifyBankAccountResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid JWT Bearer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Verify bank account via Penny Drop (Alias for POST /kyc/bank/verify)",
+        "tags": [
+          "KYC & Verification"
+        ]
+      }
+    },
+    "/kyc/send-aadhaar-otp": {
+      "post": {
+        "deprecated": true,
+        "operationId": "Kyc_sendAadhaarOtp",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendAadhaarOtpDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SendAadhaarOtpResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid JWT Bearer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "[Deprecated — Use DigiLocker OAuth] Request simulated Aadhaar OTP",
+        "tags": [
+          "KYC & Verification"
+        ]
+      }
+    },
+    "/kyc/verify-aadhaar-otp": {
+      "post": {
+        "deprecated": true,
+        "operationId": "Kyc_verifyAadhaarOtp",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyAadhaarOtpDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerifyAadhaarOtpResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid JWT Bearer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "[Deprecated — Use DigiLocker OAuth] Verify simulated Aadhaar OTP",
+        "tags": [
+          "KYC & Verification"
+        ]
+      }
+    },
+    "/payroll/batches": {
+      "get": {
+        "operationId": "Payroll_getBatches",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "List of payroll batches"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List payroll deduction batches",
+        "tags": [
+          "Corporate Payroll Batches"
+        ]
+      }
+    },
+    "/payroll/batches/{id}": {
+      "get": {
+        "operationId": "Payroll_getBatchById",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "PayrollBatch UUID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Payroll batch details"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get details of specific batch with items (Tenant Scoped)",
+        "tags": [
+          "Corporate Payroll Batches"
+        ]
+      }
+    },
+    "/payroll/batches/generate": {
+      "post": {
+        "operationId": "Payroll_generateBatch",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GeneratePayrollBatchDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Generated payroll batch"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Generate new payroll deduction batch at cutoff (Tenant Scoped)",
+        "tags": [
+          "Corporate Payroll Batches"
+        ]
+      }
+    },
+    "/payroll/batches/{id}/export": {
+      "get": {
+        "operationId": "Payroll_exportBatchCsv",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "PayrollBatch UUID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "CSV export payload"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Export batch deduction ledger to CSV (Tenant Scoped)",
+        "tags": [
+          "Corporate Payroll Batches"
+        ]
+      }
+    },
+    "/reconciliation/remittances": {
+      "get": {
+        "operationId": "Reconciliation_getRemittances",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "List of employer remittances"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List remittances and UTR confirmations",
+        "tags": [
+          "Payroll Deduction Reconciliation"
+        ]
+      }
+    },
+    "/reconciliation/exceptions": {
+      "get": {
+        "operationId": "Reconciliation_getExceptions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "List of reconciliation exceptions"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List all open and resolved reconciliation exceptions",
+        "tags": [
+          "Payroll Deduction Reconciliation"
+        ]
+      }
+    },
+    "/reconciliation/upload-remittance": {
+      "post": {
+        "operationId": "Reconciliation_uploadRemittance",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadRemittanceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Remittance recorded and reconciled"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Upload employer remittance information with UTR (Tenant Scoped)",
+        "tags": [
+          "Payroll Deduction Reconciliation"
+        ]
+      }
+    },
+    "/reconciliation/exceptions/{id}/resolve": {
+      "post": {
+        "operationId": "Reconciliation_resolveException",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "ReconciliationException UUID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolveExceptionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Exception marked resolved"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Resolve a reconciliation exception",
+        "tags": [
+          "Payroll Deduction Reconciliation"
+        ]
+      }
+    },
+    "/reports/admin": {
+      "get": {
+        "operationId": "Reports_getAdminStats",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Admin portfolio KPIs"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get executive Dada Admin portfolio dashboard statistics",
+        "tags": [
+          "Reports & Portfolio Analytics"
+        ]
+      }
+    },
+    "/reports/hr": {
+      "get": {
+        "operationId": "Reports_getHrStats",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Corporate HR dashboard metrics"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get Corporate HR portal dashboard statistics",
+        "tags": [
+          "Reports & Portfolio Analytics"
+        ]
+      }
+    },
+    "/audit": {
+      "get": {
+        "operationId": "Audit_findAll",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Latest 50 audit trail events"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "View immutable audit events",
+        "tags": [
+          "Audit Trail"
+        ]
+      }
+    },
+    "/hrms/status": {
+      "get": {
+        "operationId": "Hrms_getStatus",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "HRMS connector status"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get HRMS connector configuration and live sync status (Tenant Scoped)",
+        "tags": [
+          "HRMS Integration"
+        ]
+      }
+    },
+    "/hrms/sync": {
+      "post": {
+        "operationId": "Hrms_triggerSync",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "HRMS synchronization result"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Trigger bidirectional roster & attendance synchronization with HRMS",
+        "tags": [
+          "HRMS Integration"
+        ]
+      }
+    },
+    "/aa/sessions/init": {
+      "post": {
+        "description": "Replaces FinBox BankConnect by creating a direct RBI Account Aggregator FIP consent request for trailing 6-month deposit statement analysis (used for Corporate Payroll Loans).",
+        "operationId": "AccountAggregator_initSession",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InitAaSessionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "AA consent session created with redirect webviewUrl",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountAggregatorSessionResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Initiate RBI Account Aggregator (Setu AA / Finvu) consent session",
+        "tags": [
+          "Account Aggregator (Cashflow)"
+        ]
+      }
+    },
+    "/aa/sessions/latest": {
+      "get": {
+        "operationId": "AccountAggregator_getLatest",
+        "parameters": [
+          {
+            "name": "employeeId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountAggregatorSessionResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get latest RBI Account Aggregator cashflow session for employee",
+        "tags": [
+          "Account Aggregator (Cashflow)"
+        ]
+      }
+    },
+    "/aa/webhook": {
+      "post": {
+        "operationId": "AccountAggregator_handleWebhook",
+        "parameters": [
+          {
+            "name": "x-aa-signature",
+            "required": false,
+            "in": "header",
+            "description": "Detached JWS signature from AA",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AaWebhookPayloadDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountAggregatorSessionResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Webhook receiver for RBI Account Aggregator consent & FI_READY events",
+        "tags": [
+          "Account Aggregator (Cashflow)"
+        ]
+      }
+    },
+    "/aa/sessions/{id}/simulate-complete": {
+      "post": {
+        "description": "Simulates borrower approving AA consent in Finvu/OneMoney and runs the 6-month salary credit, external EMI, and NACH bounce analyzer.",
+        "operationId": "AccountAggregator_simulateComplete",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "AccountAggregatorSession UUID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SimulateAaAnalysisDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountAggregatorSessionResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "1-Click Sandbox FIP bank statement fetch & cashflow analyzer",
+        "tags": [
+          "Account Aggregator (Cashflow)"
+        ]
+      }
+    }
+  },
+  "info": {
+    "title": "MINTBRIDGE — LSP Corporate Lending Platform API",
+    "description": "**MINTBRIDGE** (*A product of Dada Advisory Services LLP*) — Full-stack **Lending Service Provider (LSP)** REST API connecting Corporate Employers, Employees, and RBI-Regulated Partner NBFCs for **Earned Wage Access (EWA)** and **Corporate Payroll Loans**.\n\n### Statutory RBI Digital Lending Boundary\n- **Zero Custody of Funds:** MintBridge never receives, holds, pools, or routes borrower loan funds.\n- **Direct NBFC Disbursement:** Partner NBFCs perform final credit underwriting, issue Key Fact Statements (KFS), and disburse directly to verified employee salary bank accounts.\n- **Direct Employer Remittance:** Corporate employers deduct scheduled installments at payroll cutoff and remit directly to partner NBFC escrow accounts.\n- **Zero Raw Aadhaar Storage:** Digital KYC runs via Direct NSDL PAN, MeitY DigiLocker OAuth 2.0 signed XML, WebRTC Liveness, and Penny-Drop, sealed in an `AES-256-GCM` + AWS Mumbai (`ap-south-1`) `SSE-KMS` Vault.\n\n### Monetary Convention\n- Every monetary field suffixed with `Paise` is stored and transmitted as **integer paise** (`100 paise = ₹1.00 INR`).",
+    "version": "1.0.1",
+    "contact": {
+      "name": "Dada Advisory Services LLP",
+      "url": "https://mintbridge.in",
+      "email": "support@mintbridge.in"
+    }
+  },
+  "tags": [
+    {
+      "name": "System",
+      "description": "Service liveness and API health probes"
+    },
+    {
+      "name": "Authentication",
+      "description": "Rate-limited JWT login, dual SMS/Email OTP registration, password recovery, and user profile"
+    },
+    {
+      "name": "Eligibility",
+      "description": "Tenant-scoped EWA and Corporate Payroll Loan eligibility calculators"
+    },
+    {
+      "name": "Earned Wage Access (EWA)",
+      "description": "On-demand earned wage withdrawal origination"
+    },
+    {
+      "name": "Corporate Payroll Loans",
+      "description": "Reducing-balance EMI calculator and multi-month loan origination"
+    },
+    {
+      "name": "Loan Applications",
+      "description": "Application tracking, KFS terms, active loans, and validated state machine"
+    },
+    {
+      "name": "KYC & Verification",
+      "description": "Direct NSDL PAN, MeitY DigiLocker OAuth 2.0, WebRTC Liveness, Penny Drop, and S3 SSE-KMS Vault"
+    },
+    {
+      "name": "Account Aggregator (Cashflow)",
+      "description": "Direct RBI Account Aggregator (Setu AA / Finvu) FIP consent & 6-month salary cashflow analyzer"
+    },
+    {
+      "name": "Business Rules Engine (BRE)",
+      "description": "In-house 4-stage deterministic BRE (knockouts, identity cross-match, FOIR math, risk-tier pricing & NBFC routing)"
+    },
+    {
+      "name": "NBFC Partners & Webhooks",
+      "description": "Partner NBFC configurations, signed webhook receiver, and NBFC/Admin simulator"
+    },
+    {
+      "name": "Organizations",
+      "description": "Corporate employer onboarding and organization directory"
+    },
+    {
+      "name": "HRMS Integration",
+      "description": "Tenant-scoped HRMS connector status and bidirectional roster/attendance sync"
+    },
+    {
+      "name": "Corporate Policies",
+      "description": "Organization EWA caps, freeze windows, FOIR limits, and provisional loan tenures"
+    },
+    {
+      "name": "Employees",
+      "description": "Tenant-isolated employee roster, batch CSV/JSON import, and masked PII details"
+    },
+    {
+      "name": "Salary",
+      "description": "Tenant-scoped monthly gross/net salary breakdown ledger"
+    },
+    {
+      "name": "Attendance",
+      "description": "Monthly attendance ledger and HR corrections with overdraw safeguards"
+    },
+    {
+      "name": "Corporate Payroll Batches",
+      "description": "Cutoff salary deduction batch generation and CSV payroll export"
+    },
+    {
+      "name": "Payroll Deduction Reconciliation",
+      "description": "Employer UTR remittance matching and exception resolution"
+    },
+    {
+      "name": "Reports & Portfolio Analytics",
+      "description": "Executive LSP portfolio KPIs and Corporate HR dashboard metrics"
+    },
+    {
+      "name": "Audit Trail",
+      "description": "Immutable, tenant-scoped compliance and operational audit log events"
+    }
+  ],
+  "servers": [
+    {
+      "url": "http://localhost:3001",
+      "description": "Local Development Server"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "type": "http",
+        "name": "Authorization",
+        "description": "Enter JWT accessToken obtained from POST /auth/login or POST /auth/verify-otp",
+        "in": "header"
+      }
+    },
+    "schemas": {
+      "LoginDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "example": "admin@dadaadvisory.com"
+          },
+          "password": {
+            "type": "string",
+            "example": "DadaDemo@2026"
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ]
+      },
+      "OtpVerifyDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "example": "rajesh.k@techcorp.in"
+          },
+          "otp": {
+            "type": "string",
+            "example": "123456"
+          }
+        },
+        "required": [
+          "email",
+          "otp"
+        ]
+      },
+      "ForgotPasswordDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "example": "rajesh.k@techcorp.in"
+          }
+        },
+        "required": [
+          "email"
+        ]
+      },
+      "ResetPasswordDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "example": "a1b2c3d4e5f6..."
+          },
+          "newPassword": {
+            "type": "string",
+            "example": "NewSecret@2026"
+          }
+        },
+        "required": [
+          "token",
+          "newPassword"
+        ]
+      },
+      "InitiateEmployeeRegistrationDto": {
+        "type": "object",
+        "properties": {
+          "organizationCode": {
+            "type": "string",
+            "example": "TECHCORP"
+          },
+          "employeeCode": {
+            "type": "string",
+            "example": "TC-1002"
+          },
+          "officialEmail": {
+            "type": "string",
+            "example": "priya.s@techcorp.in"
+          }
+        },
+        "required": [
+          "organizationCode",
+          "employeeCode",
+          "officialEmail"
+        ]
+      },
+      "RegisterEmployeeDto": {
+        "type": "object",
+        "properties": {
+          "organizationCode": {
+            "type": "string",
+            "example": "TECHCORP"
+          },
+          "employeeCode": {
+            "type": "string",
+            "example": "TC-1002"
+          },
+          "officialEmail": {
+            "type": "string",
+            "example": "priya.s@techcorp.in"
+          },
+          "otp": {
+            "type": "string",
+            "example": "123456"
+          },
+          "password": {
+            "type": "string",
+            "example": "SecurePass@2026"
+          }
+        },
+        "required": [
+          "organizationCode",
+          "employeeCode",
+          "officialEmail",
+          "otp",
+          "password"
+        ]
+      },
+      "CreateOrganizationDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "TECHCORP",
+            "description": "Unique uppercase corporate code"
+          },
+          "name": {
+            "type": "string",
+            "example": "TechCorp Solutions Pvt Ltd"
+          },
+          "cinNumber": {
+            "type": "string",
+            "example": "U72200MH2018PTC312456"
+          },
+          "registeredAddress": {
+            "type": "string",
+            "example": "BKC, Mumbai, Maharashtra 400051"
+          },
+          "domain": {
+            "type": "string",
+            "example": "techcorp.in"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "cinNumber",
+          "registeredAddress"
+        ]
+      },
+      "EmployeeImportRowSchemaDto": {
+        "type": "object",
+        "properties": {
+          "employeeCode": {
+            "type": "string",
+            "example": "TC-1099"
+          },
+          "firstName": {
+            "type": "string",
+            "example": "Ananya"
+          },
+          "lastName": {
+            "type": "string",
+            "example": "Iyer"
+          },
+          "officialEmail": {
+            "type": "string",
+            "example": "ananya.i@techcorp.in"
+          },
+          "mobileNumber": {
+            "type": "string",
+            "example": "9876543210"
+          },
+          "department": {
+            "type": "string",
+            "example": "Engineering"
+          },
+          "designation": {
+            "type": "string",
+            "example": "Software Engineer"
+          },
+          "monthlyNetPaise": {
+            "type": "number",
+            "example": 6500000,
+            "description": "Monthly net salary in paise"
+          }
+        },
+        "required": [
+          "employeeCode",
+          "firstName",
+          "lastName",
+          "officialEmail",
+          "mobileNumber"
+        ]
+      },
+      "BatchImportEmployeesDto": {
+        "type": "object",
+        "properties": {
+          "employees": {
+            "description": "Array of employee rows for validated batch import with per-row error reporting",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EmployeeImportRowSchemaDto"
+            }
+          }
+        },
+        "required": [
+          "employees"
+        ]
+      },
+      "CorrectAttendanceDto": {
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "number",
+            "example": 11,
+            "minimum": 1,
+            "maximum": 12
+          },
+          "year": {
+            "type": "number",
+            "example": 2026
+          },
+          "newDaysPresent": {
+            "type": "number",
+            "example": 18,
+            "minimum": 0,
+            "maximum": 31
+          },
+          "newPaidLeaveDays": {
+            "type": "number",
+            "example": 2,
+            "minimum": 0,
+            "maximum": 31
+          },
+          "notes": {
+            "type": "string",
+            "example": "LOP adjustment after biometric audit"
+          }
+        },
+        "required": [
+          "month",
+          "year",
+          "newDaysPresent",
+          "newPaidLeaveDays",
+          "notes"
+        ]
+      },
+      "UpdateCorporatePolicyDto": {
+        "type": "object",
+        "properties": {
+          "maxEwaPercentage": {
+            "type": "number",
+            "example": 50
+          },
+          "minEwaWithdrawalPaise": {
+            "type": "number",
+            "example": 100000
+          },
+          "maxEwaWithdrawalPaise": {
+            "type": "number",
+            "example": 5000000
+          },
+          "maxEwaWithdrawalsPerCycle": {
+            "type": "number",
+            "example": 2
+          },
+          "payrollCutoffDay": {
+            "type": "number",
+            "example": 25
+          },
+          "payrollFreezeDaysBeforeCutoff": {
+            "type": "number",
+            "example": 3
+          },
+          "ewaFeePaise": {
+            "type": "number",
+            "example": 9900
+          },
+          "allowPayrollLoans": {
+            "type": "boolean",
+            "example": true
+          },
+          "salaryMultiplier": {
+            "type": "number",
+            "example": 3
+          },
+          "minTenureMonths": {
+            "type": "number",
+            "example": 6
+          },
+          "maxTenureMonths": {
+            "type": "number",
+            "example": 36
+          },
+          "provisionalTenuresJson": {
+            "type": "string",
+            "example": "[6, 12, 18, 24, 36]"
+          },
+          "annualInterestRatePercent": {
+            "type": "number",
+            "example": 14.5
+          },
+          "processingFeePercent": {
+            "type": "number",
+            "example": 1.5
+          },
+          "maxFoirPercent": {
+            "type": "number",
+            "example": 50
+          },
+          "considerEwaInFoir": {
+            "type": "boolean",
+            "example": true
+          },
+          "maxCombinedDebtPaise": {
+            "type": "number",
+            "example": 20000000
+          },
+          "isActive": {
+            "type": "boolean",
+            "example": true
+          }
+        }
+      },
+      "ApplyEwaDto": {
+        "type": "object",
+        "properties": {
+          "requestedAmountPaise": {
+            "type": "number",
+            "example": 1000000,
+            "description": "Requested EWA withdrawal in paise (₹10,000)"
+          },
+          "employeeId": {
+            "type": "string",
+            "example": "emp-uuid-101"
+          }
+        },
+        "required": [
+          "requestedAmountPaise"
+        ]
+      },
+      "ErrorDetailDto": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "example": "Invalid credentials.",
+            "description": "Human-readable error message or array of validation messages",
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ]
+          },
+          "error": {
+            "type": "string",
+            "example": "Bad Request"
+          },
+          "statusCode": {
+            "type": "number",
+            "example": 400
+          }
+        },
+        "required": [
+          "message"
+        ]
+      },
+      "ErrorResponseDto": {
+        "type": "object",
+        "properties": {
+          "statusCode": {
+            "type": "number",
+            "example": 400,
+            "description": "HTTP status code"
+          },
+          "timestamp": {
+            "type": "string",
+            "example": "2026-11-15T10:30:00.000Z",
+            "description": "ISO-8601 timestamp when the error occurred"
+          },
+          "path": {
+            "type": "string",
+            "example": "/ewa/apply",
+            "description": "Request URL path"
+          },
+          "error": {
+            "description": "Error payload details",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ErrorDetailDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "statusCode",
+          "timestamp",
+          "path",
+          "error"
+        ]
+      },
+      "EvaluateBreRequestDto": {
+        "type": "object",
+        "properties": {
+          "productType": {
+            "type": "string",
+            "enum": [
+              "EWA",
+              "PAYROLL_LOAN"
+            ],
+            "example": "PAYROLL_LOAN"
+          },
+          "requestedAmountPaise": {
+            "type": "number",
+            "example": 12000000,
+            "description": "Optional requested loan/withdrawal amount in paise"
+          },
+          "creditBureauScore": {
+            "type": "number",
+            "example": 775,
+            "minimum": 300,
+            "maximum": 900,
+            "description": "Optional Credit Bureau score from NBFC soft pull (300-900)"
+          },
+          "employeeId": {
+            "type": "string",
+            "example": "emp-uuid-101"
+          }
+        },
+        "required": [
+          "productType"
+        ]
+      },
+      "BreRuleTraceItemDto": {
+        "type": "object",
+        "properties": {
+          "stage": {
+            "type": "string",
+            "example": "KNOCKOUT",
+            "enum": [
+              "KNOCKOUT",
+              "IDENTITY_FRAUD",
+              "AFFORDABILITY",
+              "PRICING_ROUTING"
+            ]
+          },
+          "ruleCode": {
+            "type": "string",
+            "example": "EMP_STATUS_ELIGIBLE"
+          },
+          "description": {
+            "type": "string",
+            "example": "Employee must not be in NOTICE_PERIOD, SUSPENDED, or TERMINATED status"
+          },
+          "outcome": {
+            "type": "string",
+            "example": "PASS",
+            "enum": [
+              "PASS",
+              "REVIEW",
+              "FAIL"
+            ]
+          },
+          "actualValue": {
+            "type": "object",
+            "example": "CONFIRMED"
+          },
+          "thresholdValue": {
+            "type": "object",
+            "example": "CONFIRMED | PROBATION"
+          },
+          "remarks": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "stage",
+          "ruleCode",
+          "description",
+          "outcome",
+          "actualValue",
+          "thresholdValue"
+        ]
+      },
+      "BreEvaluationResponseDto": {
+        "type": "object",
+        "properties": {
+          "decisionLogId": {
+            "type": "string",
+            "example": "bre-log-uuid-001"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "APPROVED",
+              "MANUAL_REVIEW",
+              "REJECTED"
+            ],
+            "example": "APPROVED"
+          },
+          "riskTier": {
+            "type": "string",
+            "enum": [
+              "PRIME",
+              "NEAR_PRIME",
+              "SUB_PRIME",
+              "INELIGIBLE"
+            ],
+            "example": "PRIME"
+          },
+          "maxEligibleAmountPaise": {
+            "type": "number",
+            "example": 18000000,
+            "description": "Maximum sanctioned amount in paise"
+          },
+          "minEligibleAmountPaise": {
+            "type": "number",
+            "example": 2500000
+          },
+          "assignedInterestRatePercent": {
+            "type": "number",
+            "example": 14.5
+          },
+          "assignedProcessingFeePercent": {
+            "type": "number",
+            "example": 1.5
+          },
+          "flatFeePaise": {
+            "type": "number",
+            "example": 0
+          },
+          "recommendedNbfcCode": {
+            "type": "object",
+            "example": "APEX_CAPITAL",
+            "nullable": true
+          },
+          "rejectionReasons": {
+            "example": [],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "manualReviewReasons": {
+            "example": [],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "rulesTrace": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BreRuleTraceItemDto"
+            }
+          }
+        },
+        "required": [
+          "decisionLogId",
+          "outcome",
+          "riskTier",
+          "maxEligibleAmountPaise",
+          "minEligibleAmountPaise",
+          "assignedInterestRatePercent",
+          "assignedProcessingFeePercent",
+          "flatFeePaise",
+          "rejectionReasons",
+          "manualReviewReasons",
+          "rulesTrace"
+        ]
+      },
+      "CalculateEmiDto": {
+        "type": "object",
+        "properties": {
+          "principalPaise": {
+            "type": "number",
+            "example": 15000000,
+            "description": "Principal in paise (₹1,50,000)"
+          },
+          "annualInterestRatePercent": {
+            "type": "number",
+            "example": 14.5
+          },
+          "tenureMonths": {
+            "type": "number",
+            "example": 12
+          }
+        },
+        "required": [
+          "principalPaise",
+          "annualInterestRatePercent",
+          "tenureMonths"
+        ]
+      },
+      "ApplyPayrollLoanDto": {
+        "type": "object",
+        "properties": {
+          "requestedAmountPaise": {
+            "type": "number",
+            "example": 15000000,
+            "description": "Requested loan principal in paise"
+          },
+          "tenureMonths": {
+            "type": "number",
+            "example": 12
+          },
+          "purpose": {
+            "type": "string",
+            "example": "Medical Emergency"
+          },
+          "employeeId": {
+            "type": "string",
+            "example": "emp-uuid-101"
+          }
+        },
+        "required": [
+          "requestedAmountPaise",
+          "tenureMonths",
+          "purpose"
+        ]
+      },
+      "TransitionApplicationStatusDto": {
+        "type": "object",
+        "properties": {
+          "toStatus": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "SUBMITTED",
+              "ELIGIBILITY_CHECK_PENDING",
+              "ELIGIBLE",
+              "INELIGIBLE",
+              "KYC_PENDING",
+              "KYC_VERIFIED",
+              "SENT_TO_NBFC",
+              "NBFC_REVIEW_PENDING",
+              "APPROVED",
+              "REJECTED",
+              "OFFER_ACCEPTED",
+              "ESIGN_PENDING",
+              "MANDATE_PENDING",
+              "READY_FOR_DISBURSEMENT",
+              "DISBURSEMENT_PENDING",
+              "DISBURSED",
+              "CANCELLED",
+              "FAILED"
+            ],
+            "example": "OFFER_ACCEPTED"
+          },
+          "remarks": {
+            "type": "string",
+            "example": "KFS accepted by borrower"
+          }
+        },
+        "required": [
+          "toStatus"
+        ]
+      },
+      "NbfcWebhookDataDto": {
+        "type": "object",
+        "properties": {
+          "approvedAmountPaise": {
+            "type": "number",
+            "example": 1000000
+          },
+          "rejectionReason": {
+            "type": "string",
+            "example": "FOIR exceeded"
+          },
+          "utrNumber": {
+            "type": "string",
+            "example": "CMS9988776655"
+          }
+        }
+      },
+      "NbfcWebhookPayloadDto": {
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "example": "EVT_1731667200"
+          },
+          "source": {
+            "type": "string",
+            "example": "XYZ_FINANCE"
+          },
+          "eventType": {
+            "type": "string",
+            "enum": [
+              "APPLICATION_APPROVED",
+              "APPLICATION_REJECTED",
+              "DISBURSEMENT_CONFIRMED"
+            ],
+            "example": "DISBURSEMENT_CONFIRMED"
+          },
+          "applicationId": {
+            "type": "string",
+            "example": "app-uuid-001"
+          },
+          "timestamp": {
+            "type": "string",
+            "example": "2026-11-15T10:35:00.000Z"
+          },
+          "isSimulated": {
+            "type": "boolean",
+            "example": false
+          },
+          "data": {
+            "$ref": "#/components/schemas/NbfcWebhookDataDto"
+          }
+        },
+        "required": [
+          "eventType",
+          "applicationId"
+        ]
+      },
+      "SimulateNbfcActionDto": {
+        "type": "object",
+        "properties": {
+          "applicationId": {
+            "type": "string",
+            "example": "app-uuid-001"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "APPROVE",
+              "REJECT",
+              "DISBURSE"
+            ],
+            "example": "DISBURSE"
+          },
+          "remarks": {
+            "type": "string",
+            "example": "Simulated underwriting action"
+          }
+        },
+        "required": [
+          "applicationId",
+          "action"
+        ]
+      },
+      "KycRecordDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "kyc-uuid-001"
+          },
+          "employeeId": {
+            "type": "string",
+            "example": "emp-uuid-101"
+          },
+          "documentType": {
+            "type": "string",
+            "example": "PAN",
+            "enum": [
+              "PAN",
+              "AADHAAR",
+              "BANK_PASSBOOK",
+              "SALARY_SLIP"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "example": "VERIFIED",
+            "enum": [
+              "PENDING",
+              "VERIFIED",
+              "REJECTED"
+            ]
+          },
+          "verificationRef": {
+            "type": "object",
+            "example": "PAN_NSDL_482910"
+          },
+          "verifiedAt": {
+            "type": "object",
+            "example": "2026-11-10T09:15:00.000Z"
+          },
+          "documentNumber": {
+            "type": "object",
+            "example": "ABXXXXX4F",
+            "description": "Masked document identifier"
+          }
+        },
+        "required": [
+          "id",
+          "employeeId",
+          "documentType",
+          "status"
+        ]
+      },
+      "BankAccountDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "bank-uuid-001"
+          },
+          "employeeId": {
+            "type": "string",
+            "example": "emp-uuid-101"
+          },
+          "accountNumber": {
+            "type": "string",
+            "example": "XXXX-XXXX-4589",
+            "description": "Masked salary bank account number"
+          },
+          "ifscCode": {
+            "type": "string",
+            "example": "HDFC0000123"
+          },
+          "bankName": {
+            "type": "string",
+            "example": "HDFC Bank Ltd"
+          },
+          "branchName": {
+            "type": "object",
+            "example": "Kanjurmarg Mumbai"
+          },
+          "accountType": {
+            "type": "string",
+            "example": "SALARY",
+            "enum": [
+              "SAVINGS",
+              "SALARY"
+            ]
+          },
+          "isSalaryAccount": {
+            "type": "boolean",
+            "example": true
+          },
+          "isPennyDropVerified": {
+            "type": "boolean",
+            "example": true
+          },
+          "beneficiaryName": {
+            "type": "string",
+            "example": "Rajesh Kumar"
+          }
+        },
+        "required": [
+          "id",
+          "employeeId",
+          "accountNumber",
+          "ifscCode",
+          "bankName",
+          "accountType",
+          "isSalaryAccount",
+          "isPennyDropVerified",
+          "beneficiaryName"
+        ]
+      },
+      "OnboardingSessionResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "sess-uuid-001"
+          },
+          "employeeId": {
+            "type": "string",
+            "example": "emp-uuid-101"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "CONSENT_PENDING",
+              "PAN_PENDING",
+              "PAN_VERIFIED",
+              "AADHAAR_DIGILOCKER_PENDING",
+              "AADHAAR_VERIFIED",
+              "LIVENESS_PENDING",
+              "LIVENESS_VERIFIED",
+              "BANK_VERIFICATION_PENDING",
+              "KYC_VERIFIED",
+              "MANUAL_REVIEW",
+              "KYC_REJECTED"
+            ],
+            "example": "KYC_VERIFIED"
+          },
+          "aadhaarPanLinked": {
+            "type": "boolean",
+            "example": true
+          },
+          "panNameMatchScore": {
+            "type": "number",
+            "example": 100
+          },
+          "aadhaarNameMatchScore": {
+            "type": "number",
+            "example": 96
+          },
+          "livenessScore": {
+            "type": "number",
+            "example": 97
+          },
+          "faceMatchScore": {
+            "type": "number",
+            "example": 93
+          },
+          "bankNameMatchScore": {
+            "type": "number",
+            "example": 98
+          },
+          "ckycKin": {
+            "type": "object",
+            "example": "40089123456789",
+            "nullable": true
+          },
+          "kycRecords": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KycRecordDto"
+            }
+          },
+          "bankAccounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BankAccountDto"
+            }
+          },
+          "vaultArtifactCount": {
+            "type": "number",
+            "example": 4,
+            "description": "Count of KMS/AES-256-GCM encrypted vault artifacts"
+          }
+        },
+        "required": [
+          "id",
+          "employeeId",
+          "status",
+          "aadhaarPanLinked",
+          "panNameMatchScore",
+          "aadhaarNameMatchScore",
+          "livenessScore",
+          "faceMatchScore",
+          "bankNameMatchScore"
+        ]
+      },
+      "CaptureKycConsentDto": {
+        "type": "object",
+        "properties": {
+          "accepted": {
+            "type": "boolean",
+            "example": true,
+            "description": "Explicit borrower consent for PAN, MeitY DigiLocker e-KYC, Liveness, Penny Drop, and NBFC sharing"
+          },
+          "consentVersion": {
+            "type": "string",
+            "example": "v2.0-rbi-dlg-dpdp",
+            "default": "v2.0-rbi-dlg-dpdp"
+          },
+          "employeeId": {
+            "type": "string",
+            "example": "emp-uuid-101"
+          }
+        },
+        "required": [
+          "accepted"
+        ]
+      },
+      "VerifyPanDto": {
+        "type": "object",
+        "properties": {
+          "panNumber": {
+            "type": "string",
+            "example": "ABCDE1234F",
+            "minLength": 10,
+            "maxLength": 10,
+            "description": "10-character Indian Permanent Account Number (PAN)"
+          },
+          "employeeId": {
+            "type": "string",
+            "example": "emp-uuid-101",
+            "description": "Optional employee ID (defaults to authenticated employee)"
+          }
+        },
+        "required": [
+          "panNumber"
+        ]
+      },
+      "VerifyPanResponseDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "example": true
+          },
+          "status": {
+            "type": "string",
+            "example": "VERIFIED"
+          },
+          "maskedPan": {
+            "type": "string",
+            "example": "ABXXXXX4F",
+            "description": "Masked PAN stored in ledger"
+          },
+          "aadhaarLinked": {
+            "type": "boolean",
+            "example": true,
+            "description": "Whether PAN is operatively linked with Aadhaar"
+          },
+          "nameMatchScore": {
+            "type": "number",
+            "example": 100,
+            "description": "Fuzzy name match score vs corporate HRMS roster (0-100)"
+          },
+          "onboardingStatus": {
+            "type": "string",
+            "enum": [
+              "CONSENT_PENDING",
+              "PAN_PENDING",
+              "PAN_VERIFIED",
+              "AADHAAR_DIGILOCKER_PENDING",
+              "AADHAAR_VERIFIED",
+              "LIVENESS_PENDING",
+              "LIVENESS_VERIFIED",
+              "BANK_VERIFICATION_PENDING",
+              "KYC_VERIFIED",
+              "MANUAL_REVIEW",
+              "KYC_REJECTED"
+            ],
+            "example": "PAN_VERIFIED"
+          },
+          "kycRecordId": {
+            "type": "string",
+            "example": "kyc-uuid-001"
+          },
+          "message": {
+            "type": "string",
+            "example": "PAN verified via direct NSDL TSP and sealed in encrypted KYC vault."
+          }
+        },
+        "required": [
+          "success",
+          "status",
+          "maskedPan",
+          "aadhaarLinked",
+          "nameMatchScore",
+          "onboardingStatus",
+          "kycRecordId",
+          "message"
+        ]
+      },
+      "InitDigiLockerDto": {
+        "type": "object",
+        "properties": {
+          "redirectUri": {
+            "type": "string",
+            "example": "http://localhost:3000/employee/kyc",
+            "description": "Frontend callback URL after user completes MeitY DigiLocker OAuth consent"
+          },
+          "employeeId": {
+            "type": "string",
+            "example": "emp-uuid-101"
+          }
+        }
+      },
+      "InitDigiLockerResponseDto": {
+        "type": "object",
+        "properties": {
+          "authorizationUrl": {
+            "type": "string",
+            "example": "https://digilocker.meripehchaan.gov.in/public/oauth2/1/authorize?...",
+            "description": "Redirect user here to complete Aadhaar + OTP directly on Govt DigiLocker"
+          },
+          "state": {
+            "type": "string",
+            "example": "dl_state_9f82a1c4",
+            "description": "CSRF / PKCE state token"
+          },
+          "provider": {
+            "type": "string",
+            "example": "SANDBOX_DIRECT_TSP"
+          },
+          "isSandboxSimulated": {
+            "type": "boolean",
+            "example": true
+          },
+          "sandboxSimulatedCode": {
+            "type": "string",
+            "example": "DL_AUTH_a1b2c3d4e5f6",
+            "description": "Populated only when KYC_PROVIDER_MODE=sandbox for 1-click local testing"
+          }
+        },
+        "required": [
+          "authorizationUrl",
+          "state",
+          "provider",
+          "isSandboxSimulated"
+        ]
+      },
+      "ExchangeDigiLockerCallbackDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "DL_AUTH_a1b2c3d4e5f6",
+            "description": "Authorization code returned by MeitY DigiLocker callback"
+          },
+          "state": {
+            "type": "string",
+            "example": "dl_state_9f82a1c4",
+            "description": "OAuth PKCE state parameter issued during /kyc/aadhaar/digilocker/init"
+          },
+          "redirectUri": {
+            "type": "string",
+            "example": "http://localhost:3000/employee/kyc"
+          },
+          "employeeId": {
+            "type": "string",
+            "example": "emp-uuid-101"
+          }
+        },
+        "required": [
+          "code",
+          "state"
+        ]
+      },
+      "ExchangeDigiLockerResponseDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "example": true
+          },
+          "maskedAadhaar": {
+            "type": "string",
+            "example": "XXXX-XXXX-9012",
+            "description": "Masked Aadhaar extracted from signed XML"
+          },
+          "aadhaarNameMatchScore": {
+            "type": "number",
+            "example": 96,
+            "description": "Fuzzy name match score vs PAN & HRMS (0-100)"
+          },
+          "xmlSignatureValid": {
+            "type": "boolean",
+            "example": true,
+            "description": "UIDAI digital XML signature verified"
+          },
+          "ckycKin": {
+            "type": "string",
+            "example": "40089123456789"
+          },
+          "onboardingStatus": {
+            "type": "string",
+            "enum": [
+              "CONSENT_PENDING",
+              "PAN_PENDING",
+              "PAN_VERIFIED",
+              "AADHAAR_DIGILOCKER_PENDING",
+              "AADHAAR_VERIFIED",
+              "LIVENESS_PENDING",
+              "LIVENESS_VERIFIED",
+              "BANK_VERIFICATION_PENDING",
+              "KYC_VERIFIED",
+              "MANUAL_REVIEW",
+              "KYC_REJECTED"
+            ],
+            "example": "AADHAAR_VERIFIED"
+          },
+          "message": {
+            "type": "string",
+            "example": "MeitY DigiLocker e-Aadhaar XML verified and encrypted in KYC vault with zero raw Aadhaar storage."
+          }
+        },
+        "required": [
+          "success",
+          "maskedAadhaar",
+          "aadhaarNameMatchScore",
+          "xmlSignatureValid",
+          "onboardingStatus",
+          "message"
+        ]
+      },
+      "VerifySelfieLivenessDto": {
+        "type": "object",
+        "properties": {
+          "selfieBase64": {
+            "type": "string",
+            "example": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD...",
+            "description": "Base64-encoded live WebRTC camera frame captured from borrower device"
+          },
+          "employeeId": {
+            "type": "string",
+            "example": "emp-uuid-101"
+          }
+        },
+        "required": [
+          "selfieBase64"
+        ]
+      },
+      "VerifySelfieLivenessResponseDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "example": true
+          },
+          "isLive": {
+            "type": "boolean",
+            "example": true
+          },
+          "livenessScore": {
+            "type": "number",
+            "example": 97,
+            "description": "Anti-spoof passive liveness score (0-100)"
+          },
+          "faceMatchScore": {
+            "type": "number",
+            "example": 93,
+            "description": "Biometric similarity vs DigiLocker Aadhaar photo (0-100)"
+          },
+          "onboardingStatus": {
+            "type": "string",
+            "enum": [
+              "CONSENT_PENDING",
+              "PAN_PENDING",
+              "PAN_VERIFIED",
+              "AADHAAR_DIGILOCKER_PENDING",
+              "AADHAAR_VERIFIED",
+              "LIVENESS_PENDING",
+              "LIVENESS_VERIFIED",
+              "BANK_VERIFICATION_PENDING",
+              "KYC_VERIFIED",
+              "MANUAL_REVIEW",
+              "KYC_REJECTED"
+            ],
+            "example": "LIVENESS_VERIFIED"
+          },
+          "message": {
+            "type": "string",
+            "example": "Live selfie liveness and Aadhaar biometric face-match verified."
+          }
+        },
+        "required": [
+          "success",
+          "isLive",
+          "livenessScore",
+          "faceMatchScore",
+          "onboardingStatus",
+          "message"
+        ]
+      },
+      "VerifyBankAccountDto": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "IMPS_PENNY_DROP",
+              "UPI_REVERSE_PENNY_DROP"
+            ],
+            "default": "IMPS_PENNY_DROP",
+            "example": "IMPS_PENNY_DROP",
+            "description": "Verification rail: IMPS_PENNY_DROP (account + IFSC) or UPI_REVERSE_PENNY_DROP (₹1 UPI intent)"
+          },
+          "accountNumber": {
+            "type": "string",
+            "example": "50100234984589",
+            "description": "Employee salary bank account number (required for IMPS_PENNY_DROP)"
+          },
+          "ifscCode": {
+            "type": "string",
+            "example": "HDFC0000123",
+            "description": "11-character bank branch IFSC code (required for IMPS_PENNY_DROP)"
+          },
+          "upiVpa": {
+            "type": "string",
+            "example": "rajesh.k@okhdfcbank",
+            "description": "Optional UPI VPA for UPI_REVERSE_PENNY_DROP"
+          },
+          "employeeId": {
+            "type": "string",
+            "example": "emp-uuid-101",
+            "description": "Optional employee ID (defaults to authenticated employee)"
+          }
+        }
+      },
+      "VerifyBankAccountResponseDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "example": true
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "IMPS_PENNY_DROP",
+              "UPI_REVERSE_PENNY_DROP"
+            ],
+            "example": "IMPS_PENNY_DROP"
+          },
+          "verifiedAccount": {
+            "$ref": "#/components/schemas/BankAccountDto"
+          },
+          "bankNameMatchScore": {
+            "type": "number",
+            "example": 98
+          },
+          "upiIntentUrl": {
+            "type": "string",
+            "example": "upi://pay?pa=verify.dada@icici&am=1.00",
+            "description": "Populated when initiating live UPI Reverse Penny Drop intent"
+          },
+          "onboardingStatus": {
+            "type": "string",
+            "enum": [
+              "CONSENT_PENDING",
+              "PAN_PENDING",
+              "PAN_VERIFIED",
+              "AADHAAR_DIGILOCKER_PENDING",
+              "AADHAAR_VERIFIED",
+              "LIVENESS_PENDING",
+              "LIVENESS_VERIFIED",
+              "BANK_VERIFICATION_PENDING",
+              "KYC_VERIFIED",
+              "MANUAL_REVIEW",
+              "KYC_REJECTED"
+            ],
+            "example": "KYC_VERIFIED"
+          },
+          "message": {
+            "type": "string",
+            "example": "Salary bank account verified and locked for direct NBFC disbursement. Full KYC complete."
+          }
+        },
+        "required": [
+          "success",
+          "mode",
+          "onboardingStatus",
+          "message"
+        ]
+      },
+      "SendAadhaarOtpDto": {
+        "type": "object",
+        "properties": {
+          "aadhaarNumber": {
+            "type": "string",
+            "example": "234567899012",
+            "description": "Deprecated: Use /kyc/aadhaar/digilocker/init instead"
+          },
+          "employeeId": {
+            "type": "string",
+            "example": "emp-uuid-101"
+          }
+        },
+        "required": [
+          "aadhaarNumber"
+        ]
+      },
+      "SendAadhaarOtpResponseDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "example": true
+          },
+          "maskedAadhaar": {
+            "type": "string",
+            "example": "XXXX-XXXX-9012"
+          },
+          "message": {
+            "type": "string",
+            "example": "Simulated OTP sent. Prefer DigiLocker OAuth 2.0 flow in production."
+          }
+        },
+        "required": [
+          "success",
+          "maskedAadhaar",
+          "message"
+        ]
+      },
+      "VerifyAadhaarOtpDto": {
+        "type": "object",
+        "properties": {
+          "aadhaarNumber": {
+            "type": "string",
+            "example": "234567899012"
+          },
+          "otp": {
+            "type": "string",
+            "example": "123456"
+          },
+          "employeeId": {
+            "type": "string",
+            "example": "emp-uuid-101"
+          }
+        },
+        "required": [
+          "aadhaarNumber",
+          "otp"
+        ]
+      },
+      "VerifyAadhaarOtpResponseDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "example": true
+          },
+          "status": {
+            "type": "string",
+            "example": "VERIFIED"
+          },
+          "maskedAadhaar": {
+            "type": "string",
+            "example": "XXXX-XXXX-9012"
+          },
+          "kycRecordId": {
+            "type": "string",
+            "example": "kyc-uuid-002"
+          },
+          "message": {
+            "type": "string",
+            "example": "Aadhaar e-KYC verified."
+          }
+        },
+        "required": [
+          "success",
+          "status",
+          "maskedAadhaar",
+          "kycRecordId",
+          "message"
+        ]
+      },
+      "GeneratePayrollBatchDto": {
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "number",
+            "example": 11
+          },
+          "year": {
+            "type": "number",
+            "example": 2026
+          },
+          "organizationId": {
+            "type": "string",
+            "example": "org-uuid-001"
+          }
+        }
+      },
+      "UploadRemittanceDto": {
+        "type": "object",
+        "properties": {
+          "payrollBatchId": {
+            "type": "string",
+            "example": "batch-uuid-001"
+          },
+          "utrNumber": {
+            "type": "string",
+            "example": "UTR20261130HDFC009821"
+          },
+          "remittedAmountPaise": {
+            "type": "number",
+            "example": 5450000
+          },
+          "notes": {
+            "type": "string",
+            "example": "Remitted directly to Partner NBFC Escrow"
+          }
+        },
+        "required": [
+          "payrollBatchId",
+          "utrNumber",
+          "remittedAmountPaise"
+        ]
+      },
+      "ResolveExceptionDto": {
+        "type": "object",
+        "properties": {
+          "notes": {
+            "type": "string",
+            "example": "Variance collected and settled off-cycle"
+          }
+        },
+        "required": [
+          "notes"
+        ]
+      },
+      "InitAaSessionDto": {
+        "type": "object",
+        "properties": {
+          "vuaHandle": {
+            "type": "string",
+            "example": "9876543210@onemoney",
+            "description": "Optional borrower AA VUA handle (defaults to employee mobile @finvu/@setu)"
+          },
+          "redirectUrl": {
+            "type": "string",
+            "example": "http://localhost:3000/employee/kyc"
+          },
+          "employeeId": {
+            "type": "string",
+            "example": "emp-uuid-101"
+          }
+        }
+      },
+      "AccountAggregatorSessionResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "aa-uuid-001"
+          },
+          "employeeId": {
+            "type": "string",
+            "example": "emp-uuid-101"
+          },
+          "provider": {
+            "type": "string",
+            "example": "SETU_AA"
+          },
+          "consentHandle": {
+            "type": "string",
+            "example": "AA_HANDLE_998877"
+          },
+          "webviewUrl": {
+            "type": "object",
+            "example": "https://anumati.setu.co/consents/webview/..."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "CONSENT_REQUESTED",
+              "CONSENT_APPROVED",
+              "FI_READY",
+              "ANALYZED",
+              "REJECTED",
+              "EXPIRED"
+            ],
+            "example": "ANALYZED"
+          },
+          "avgMonthlySalaryPaise": {
+            "type": "object",
+            "example": 6000000,
+            "description": "Analyzed 6m avg monthly salary credit in paise"
+          },
+          "detectedExternalEmisPaise": {
+            "type": "object",
+            "example": 500000,
+            "description": "Detected external NACH/EMI obligations in paise"
+          },
+          "chequeBounceCount6m": {
+            "type": "object",
+            "example": 0
+          },
+          "minEndOfMonthBalancePaise": {
+            "type": "object",
+            "example": 1450000
+          }
+        },
+        "required": [
+          "id",
+          "employeeId",
+          "provider",
+          "consentHandle",
+          "status"
+        ]
+      },
+      "AaWebhookPayloadDto": {
+        "type": "object",
+        "properties": {
+          "consentHandle": {
+            "type": "string",
+            "example": "AA_HANDLE_998877"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "CONSENT_REQUESTED",
+              "CONSENT_APPROVED",
+              "FI_READY",
+              "ANALYZED",
+              "REJECTED",
+              "EXPIRED"
+            ],
+            "example": "FI_READY"
+          },
+          "consentId": {
+            "type": "string",
+            "example": "CONSENT_ID_12345"
+          }
+        },
+        "required": [
+          "consentHandle",
+          "status"
+        ]
+      },
+      "SimulateAaAnalysisDto": {
+        "type": "object",
+        "properties": {
+          "avgMonthlySalaryPaise": {
+            "type": "number",
+            "example": 6000000,
+            "description": "Simulated average monthly salary credit in paise (defaults to employee HRMS net salary)"
+          },
+          "detectedExternalEmisPaise": {
+            "type": "number",
+            "example": 500000,
+            "description": "Simulated detected external NACH/EMI debits in paise (e.g. ₹5,000)"
+          },
+          "chequeBounceCount6m": {
+            "type": "number",
+            "example": 0,
+            "description": "Simulated inward cheque/NACH bounce count in trailing 6 months"
+          }
+        }
+      }
+    }
+  }
+}

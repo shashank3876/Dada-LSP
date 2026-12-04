@@ -16,3 +16,5 @@ coverage/
 *.sqlite-journal
 .vercel
 .env*
+!.env.example
+.kyc-vault*/

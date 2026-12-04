@@ -1,5 +1,5 @@
 import { Controller, Post, Body, Get, UseGuards, Req } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiBearerAuth, ApiCreatedResponse, ApiOkResponse } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
 import { LoginDto, OtpVerifyDto, ForgotPasswordDto, ResetPasswordDto, RegisterEmployeeDto, InitiateEmployeeRegistrationDto } from './dto/login.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
@@ -12,6 +12,7 @@ export class AuthController {
 
   @Post('login')
   @ApiOperation({ summary: 'Login with email and password (Rate limited & lockout protected)' })
+  @ApiCreatedResponse({ description: 'JWT accessToken and user summary' })
   login(@Body() loginDto: LoginDto, @Req() req: any) {
     const ip = req?.ip || req?.headers?.['x-forwarded-for'] || '127.0.0.1';
     return this.authService.login(loginDto, String(ip));
@@ -19,6 +20,7 @@ export class AuthController {
 
   @Post('verify-otp')
   @ApiOperation({ summary: 'Verify mock OTP (use demo OTP: 123456)' })
+  @ApiCreatedResponse({ description: 'JWT accessToken and user summary' })
   verifyOtp(@Body() dto: OtpVerifyDto, @Req() req: any) {
     const ip = req?.ip || req?.headers?.['x-forwarded-for'] || '127.0.0.1';
     return this.authService.verifyOtp(dto, String(ip));
@@ -26,6 +28,7 @@ export class AuthController {
 
   @Post('forgot-password')
   @ApiOperation({ summary: 'Request password reset token (Enumeration-safe)' })
+  @ApiCreatedResponse({ description: 'Enumeration-safe reset acknowledgment' })
   forgotPassword(@Body() dto: ForgotPasswordDto, @Req() req: any) {
     const ip = req?.ip || req?.headers?.['x-forwarded-for'] || '127.0.0.1';
     return this.authService.forgotPassword(dto, String(ip));
@@ -33,6 +36,7 @@ export class AuthController {
 
   @Post('reset-password')
   @ApiOperation({ summary: 'Reset password with cryptographic token' })
+  @ApiCreatedResponse({ description: 'Password updated successfully' })
   resetPassword(@Body() dto: ResetPasswordDto, @Req() req: any) {
     const ip = req?.ip || req?.headers?.['x-forwarded-for'] || '127.0.0.1';
     return this.authService.resetPassword(dto, String(ip));
@@ -40,12 +44,14 @@ export class AuthController {
 
   @Post('initiate-registration')
   @ApiOperation({ summary: 'Initiate employee registration and dispatch verification OTP' })
+  @ApiCreatedResponse({ description: 'Dual SMS/Email OTP dispatched' })
   initiateRegistration(@Body() dto: InitiateEmployeeRegistrationDto) {
     return this.authService.initiateEmployeeRegistration(dto);
   }
 
   @Post('register-employee')
   @ApiOperation({ summary: 'Verify registration OTP and create active employee account' })
+  @ApiCreatedResponse({ description: 'Employee account activated and JWT issued' })
   registerEmployee(@Body() dto: RegisterEmployeeDto) {
     return this.authService.registerEmployee(dto);
   }
@@ -54,6 +60,7 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get current logged in user profile' })
+  @ApiOkResponse({ description: 'Authenticated user profile' })
   getProfile(@CurrentUser() user: any) {
     return this.authService.getProfile(user.id);
   }

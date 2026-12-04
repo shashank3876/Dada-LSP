@@ -8,6 +8,7 @@ export enum OutboxStatus {
 
 export enum OutboxTopic {
   NBFC_LOAN_SUBMIT = 'nbfc.loan.submit',
+  NBFC_KYC_DOSSIER_DISPATCH = 'nbfc.kyc_dossier.dispatch',
   NBFC_DISBURSEMENT_REQUEST = 'nbfc.disbursement.request',
   REPAYMENT_NACH_TRIGGER = 'repayment.nach.trigger',
   AUDIT_EVENT_DISPATCH = 'audit.event.dispatch',

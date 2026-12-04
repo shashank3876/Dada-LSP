@@ -1,6 +1,7 @@
 import { Controller, Get, Post, Body, Param, Query, UseGuards, ForbiddenException } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiBearerAuth, ApiOkResponse, ApiCreatedResponse, ApiQuery, ApiParam } from '@nestjs/swagger';
 import { AttendanceService } from './attendance.service';
+import { CorrectAttendanceDto } from '../../common/dto/request-dtos';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -16,6 +17,9 @@ export class AttendanceController {
 
   @Get()
   @ApiOperation({ summary: 'Get monthly attendance ledger (Tenant Scoped)' })
+  @ApiQuery({ name: 'month', required: false, type: Number })
+  @ApiQuery({ name: 'year', required: false, type: Number })
+  @ApiOkResponse({ description: 'Monthly attendance ledger' })
   findAll(
     @CurrentUser() user: any,
     @Query('month') month?: string,
@@ -31,9 +35,11 @@ export class AttendanceController {
   @Post(':employeeId/correction')
   @Roles(UserRole.HR_ADMIN, UserRole.HR_OPERATOR, UserRole.DADA_ADMIN)
   @ApiOperation({ summary: 'Submit attendance correction with automated EWA eligibility recalculation' })
+  @ApiParam({ name: 'employeeId', description: 'Employee UUID' })
+  @ApiCreatedResponse({ description: 'Attendance corrected and EWA eligibility recalculated' })
   async correctAttendance(
     @Param('employeeId') employeeId: string,
-    @Body() body: { month: number; year: number; newDaysPresent: number; newPaidLeaveDays: number; notes: string },
+    @Body() body: CorrectAttendanceDto,
     @CurrentUser() user: any,
   ) {
     // If HR user, ensure employee belongs to HR's organization

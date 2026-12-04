@@ -1,14 +1,20 @@
 import * as dotenv from 'dotenv';
+dotenv.config({ path: '../../.env' });
 dotenv.config();
 
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe, Logger } from '@nestjs/common';
-import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module';
 import { AllExceptionsFilter } from './common/filters/http-exception.filter';
+import {
+  setupSwagger,
+  SWAGGER_DOCS_PATH,
+  SWAGGER_JSON_PATH,
+  SWAGGER_YAML_PATH,
+} from './swagger.config';
 
 async function bootstrap() {
-  const logger = new Logger('DadaAdvisoryAPI');
+  const logger = new Logger('MintBridgeAPI');
   const app = await NestFactory.create(AppModule);
 
   app.enableCors({
@@ -28,22 +34,13 @@ async function bootstrap() {
   app.useGlobalFilters(new AllExceptionsFilter());
 
   // Swagger OpenAPI Documentation
-  const config = new DocumentBuilder()
-    .setTitle('Dada Advisory - LSP Lending Platform API')
-    .setDescription(
-      'Full-stack Lending Service Provider (LSP) API connecting Employers, Employees, and Partner NBFCs for Earned Wage Access (EWA) and Corporate Payroll Loans.',
-    )
-    .setVersion('1.0.0')
-    .addBearerAuth()
-    .build();
+  setupSwagger(app);
 
-  const document = SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup('api/docs', app, document);
-
-  const port = process.env.PORT || 3001;
-  await app.listen(port);
-  logger.log(`🚀 Dada Advisory Backend running at http://localhost:${port}`);
-  logger.log(`📖 Swagger API Docs available at http://localhost:${port}/api/docs`);
+  const port = Number(process.env.PORT) || 3001;
+  await app.listen(port, '0.0.0.0');
+  logger.log(`🚀 MINTBRIDGE Backend running at http://localhost:${port}`);
+  logger.log(`📖 Swagger UI available at http://localhost:${port}/${SWAGGER_DOCS_PATH}`);
+  logger.log(`📄 OpenAPI JSON: http://localhost:${port}/${SWAGGER_JSON_PATH} | YAML: /${SWAGGER_YAML_PATH}`);
 }
 
 bootstrap();

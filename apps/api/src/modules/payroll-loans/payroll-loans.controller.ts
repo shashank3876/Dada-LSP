@@ -1,6 +1,7 @@
 import { Controller, Post, Body, UseGuards } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiBearerAuth, ApiCreatedResponse } from '@nestjs/swagger';
 import { PayrollLoansService } from './payroll-loans.service';
+import { ApplyPayrollLoanDto, CalculateEmiDto } from '../../common/dto/request-dtos';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 
@@ -13,17 +14,17 @@ export class PayrollLoansController {
 
   @Post('calculate-emi')
   @ApiOperation({ summary: 'Calculate reducing balance EMI' })
-  calculateEmi(
-    @Body() body: { principalPaise: number; annualInterestRatePercent: number; tenureMonths: number },
-  ) {
+  @ApiCreatedResponse({ description: 'EMI calculation breakdown in paise' })
+  calculateEmi(@Body() body: CalculateEmiDto) {
     return this.service.calculateEmi(body);
   }
 
   @Post('apply')
   @ApiOperation({ summary: 'Submit payroll personal loan application' })
+  @ApiCreatedResponse({ description: 'Payroll loan application submitted' })
   apply(
     @CurrentUser() user: any,
-    @Body() body: { requestedAmountPaise: number; tenureMonths: number; purpose: string; employeeId?: string },
+    @Body() body: ApplyPayrollLoanDto,
   ) {
     // Multi-tenant security: Employees can only submit for themselves
     let targetEmployeeId = user.employeeId;

@@ -1,6 +1,7 @@
 import { Controller, Post, Body, UseGuards } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiBearerAuth, ApiCreatedResponse } from '@nestjs/swagger';
 import { EwaService } from './ewa.service';
+import { ApplyEwaDto } from '../../common/dto/request-dtos';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 
@@ -13,9 +14,10 @@ export class EwaController {
 
   @Post('apply')
   @ApiOperation({ summary: 'Submit EWA withdrawal request' })
+  @ApiCreatedResponse({ description: 'EWA application submitted and routed to NBFC' })
   apply(
     @CurrentUser() user: any,
-    @Body() body: { requestedAmountPaise: number; employeeId?: string },
+    @Body() body: ApplyEwaDto,
   ) {
     // Multi-tenant security: Employees can only submit for themselves
     let targetEmployeeId = user.employeeId;
