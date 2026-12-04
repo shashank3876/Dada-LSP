@@ -79,7 +79,7 @@ export default function AboutPage() {
               src="/images/happy-employee.jpg"
               alt="Salaried Indian employee accessing earned wages with confidence"
               fill
-              className="object-cover group-hover:scale-105 transition-transform duration-500"
+              className="object-cover object-[center_22%] group-hover:scale-105 transition-transform duration-500"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-slate-950/15 to-transparent" />
             <div className="absolute bottom-3 left-3.5 right-3.5 text-left">
@@ -493,12 +493,12 @@ export default function AboutPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
           {/* Employer Dashboard */}
           <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
-            <div className="relative h-48 w-full">
+            <div className="relative h-56 w-full">
               <Image
-                src="/images/hr-leader.jpg"
-                alt="Corporate HR leader managing employee financial wellness dashboard"
+                src="/images/corporate-office-team.jpg"
+                alt="Corporate HR and leadership team managing employee financial wellness dashboard"
                 fill
-                className="object-cover object-top"
+                className="object-cover object-center"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-slate-950/65 via-transparent to-transparent" />
               <span className="absolute bottom-3 left-4 px-2.5 py-1 rounded-full bg-white/95 text-slate-900 text-[11px] font-bold shadow-xs">
@@ -538,12 +538,12 @@ export default function AboutPage() {
 
           {/* Employee Self-Service Portal */}
           <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
-            <div className="relative h-48 w-full">
+            <div className="relative h-56 w-full">
               <Image
-                src="/images/indian-professional.jpg"
-                alt="Salaried employee using MintBridge mobile and web portal"
+                src="/images/corporate-employees-office.jpg"
+                alt="Salaried employees using MintBridge mobile and web portal in the office"
                 fill
-                className="object-cover object-top"
+                className="object-cover object-center"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-slate-950/65 via-transparent to-transparent" />
               <span className="absolute bottom-3 left-4 px-2.5 py-1 rounded-full bg-white/95 text-slate-900 text-[11px] font-bold shadow-xs">
