@@ -93,14 +93,14 @@ export default function Navbar() {
         </Link>
 
         {/* Desktop Navigation (Strictly Single Line, whitespace-nowrap) */}
-        <nav className="hidden lg:flex items-center justify-center gap-0.5 xl:gap-1.5 shrink-0">
+        <nav className="hidden lg:flex items-center justify-center gap-0 xl:gap-0 shrink-0">
           {links.map((link) => {
             const isActive = pathname === link.href;
             return (
               <Link
                 key={link.href}
                 href={link.href}
-                className={`inline-flex items-center justify-center h-8 whitespace-nowrap px-2 lg:px-2.5 xl:px-3 rounded-lg text-[11px] lg:text-xs font-semibold leading-none transition-all shrink-0 border ${
+                className={`inline-flex items-center justify-center h-8 whitespace-nowrap px-1.5 lg:px-2 xl:px-2.5 rounded-lg text-[11px] lg:text-xs font-semibold leading-none transition-all shrink-0 border ${
                   isActive
                     ? 'text-amber-950 font-bold bg-amber-100/90 border-amber-300 shadow-2xs'
                     : 'text-slate-700 hover:text-dada-950 hover:bg-slate-100/90 border-transparent'
