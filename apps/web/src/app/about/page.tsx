@@ -57,6 +57,52 @@ export default function AboutPage() {
           <strong>MintBridge</strong> is an enterprise <strong>B2B2C Financial Inclusion &amp; Wellness Platform</strong> developed and operated by <strong>Dada Advisory Services LLP</strong>. In institutional partnership with RBI-regulated Non-Banking Financial Companies (NBFCs), we eliminate workplace financial stress through instant earned wage access, flexible salary advances, health and nutrition consultations, and banker-led financial literacy—with zero cost and zero balance-sheet risk to employers.
         </p>
 
+        {/* Real People & Workplace Trust Strip */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4">
+          <div className="relative h-48 sm:h-56 rounded-2xl overflow-hidden border border-slate-200 shadow-sm group">
+            <Image
+              src="/images/corporate-team-meeting.jpg"
+              alt="Corporate leadership and HR teams partnering with MintBridge"
+              fill
+              className="object-cover group-hover:scale-105 transition-transform duration-500"
+              priority
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-slate-950/15 to-transparent" />
+            <div className="absolute bottom-3 left-3.5 right-3.5 text-left">
+              <div className="text-xs font-bold text-white">Enterprise HR Partnerships</div>
+              <div className="text-[11px] text-slate-200">Zero-cost financial wellness for Indian teams</div>
+            </div>
+          </div>
+
+          <div className="relative h-48 sm:h-56 rounded-2xl overflow-hidden border border-slate-200 shadow-sm group">
+            <Image
+              src="/images/happy-employee.jpg"
+              alt="Salaried Indian employee accessing earned wages with confidence"
+              fill
+              className="object-cover group-hover:scale-105 transition-transform duration-500"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-slate-950/15 to-transparent" />
+            <div className="absolute bottom-3 left-3.5 right-3.5 text-left">
+              <div className="text-xs font-bold text-white">Stress-Free Workforce</div>
+              <div className="text-[11px] text-slate-200">Instant access to earned salary when life happens</div>
+            </div>
+          </div>
+
+          <div className="relative h-48 sm:h-56 rounded-2xl overflow-hidden border border-slate-200 shadow-sm group">
+            <Image
+              src="/images/team-collaboration.jpg"
+              alt="Workplace financial wellness and banker-led advisory collaboration"
+              fill
+              className="object-cover group-hover:scale-105 transition-transform duration-500"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-slate-950/15 to-transparent" />
+            <div className="absolute bottom-3 left-3.5 right-3.5 text-left">
+              <div className="text-xs font-bold text-white">Human-First Advisory</div>
+              <div className="text-[11px] text-slate-200">Backed by ex-bankers &amp; RBI-regulated NBFCs</div>
+            </div>
+          </div>
+        </div>
+
         {/* 4 Track Record Proof Points */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-6 text-left">
           <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-xs hover:border-amber-400 transition-all">
@@ -446,65 +492,93 @@ export default function AboutPage() {
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
           {/* Employer Dashboard */}
-          <div className="bg-white p-7 rounded-2xl border border-slate-200 space-y-4 shadow-xs">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-700 flex items-center justify-center font-bold">
-                <Laptop className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="font-extrabold text-lg text-dada-950">Employer Admin Dashboard</h3>
-                <p className="text-xs text-slate-500">Complete governance &amp; real-time control</p>
-              </div>
+          <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+            <div className="relative h-48 w-full">
+              <Image
+                src="/images/hr-leader.jpg"
+                alt="Corporate HR leader managing employee financial wellness dashboard"
+                fill
+                className="object-cover object-top"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-slate-950/65 via-transparent to-transparent" />
+              <span className="absolute bottom-3 left-4 px-2.5 py-1 rounded-full bg-white/95 text-slate-900 text-[11px] font-bold shadow-xs">
+                Built for HR &amp; Payroll Leaders
+              </span>
             </div>
-            <ul className="text-xs text-slate-700 space-y-2.5 pt-2">
-              <li className="flex items-start gap-2">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                <span><strong>Roster Management:</strong> Bulk import employee rosters with automated role-based access controls.</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                <span><strong>Advance Tracking &amp; MIS:</strong> Filterable live statements and exportable payroll reconciliation reports.</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                <span><strong>Smart Account Mapping:</strong> Automated salary deduction carve-out before payroll cutoff for zero defaults.</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                <span><strong>Enterprise Security:</strong> Full audit logs, SOC2-aligned encryption, and strict data privacy.</span>
-              </li>
-            </ul>
+            <div className="p-7 space-y-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-700 flex items-center justify-center font-bold">
+                  <Laptop className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-extrabold text-lg text-dada-950">Employer Admin Dashboard</h3>
+                  <p className="text-xs text-slate-500">Complete governance &amp; real-time control</p>
+                </div>
+              </div>
+              <ul className="text-xs text-slate-700 space-y-2.5 pt-2">
+                <li className="flex items-start gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                  <span><strong>Roster Management:</strong> Bulk import employee rosters with automated role-based access controls.</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                  <span><strong>Advance Tracking &amp; MIS:</strong> Filterable live statements and exportable payroll reconciliation reports.</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                  <span><strong>Smart Account Mapping:</strong> Automated salary deduction carve-out before payroll cutoff for zero defaults.</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                  <span><strong>Enterprise Security:</strong> Full audit logs, SOC2-aligned encryption, and strict data privacy.</span>
+                </li>
+              </ul>
+            </div>
           </div>
 
           {/* Employee Self-Service Portal */}
-          <div className="bg-white p-7 rounded-2xl border border-slate-200 space-y-4 shadow-xs">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center font-bold">
-                <Zap className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="font-extrabold text-lg text-dada-950">Employee Web &amp; Mobile Portal</h3>
-                <p className="text-xs text-slate-500">Intuitive self-service putting liquidity at fingertips</p>
-              </div>
+          <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+            <div className="relative h-48 w-full">
+              <Image
+                src="/images/indian-professional.jpg"
+                alt="Salaried employee using MintBridge mobile and web portal"
+                fill
+                className="object-cover object-top"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-slate-950/65 via-transparent to-transparent" />
+              <span className="absolute bottom-3 left-4 px-2.5 py-1 rounded-full bg-white/95 text-slate-900 text-[11px] font-bold shadow-xs">
+                Built for Salaried Employees
+              </span>
             </div>
-            <ul className="text-xs text-slate-700 space-y-2.5 pt-2">
-              <li className="flex items-start gap-2">
-                <CheckCircle2 className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                <span><strong>Unified Product Access:</strong> Apply for Earned Wage Access, Fast Pay, and Custom Advances in seconds.</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <CheckCircle2 className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                <span><strong>Self-Service Management:</strong> View accrued wages, track repayment schedules, or foreclose anytime.</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <CheckCircle2 className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                <span><strong>In-App DigiLocker KYC:</strong> Instant, paperless verification with zero manual branch visits.</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <CheckCircle2 className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                <span><strong>Financial Toolkit:</strong> Integrated CIBIL credit score checker, EMI calculator, and Financial Learning Center.</span>
-              </li>
-            </ul>
+            <div className="p-7 space-y-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center font-bold">
+                  <Zap className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-extrabold text-lg text-dada-950">Employee Web &amp; Mobile Portal</h3>
+                  <p className="text-xs text-slate-500">Intuitive self-service putting liquidity at fingertips</p>
+                </div>
+              </div>
+              <ul className="text-xs text-slate-700 space-y-2.5 pt-2">
+                <li className="flex items-start gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                  <span><strong>Unified Product Access:</strong> Apply for Earned Wage Access, Fast Pay, and Custom Advances in seconds.</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                  <span><strong>Self-Service Management:</strong> View accrued wages, track repayment schedules, or foreclose anytime.</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                  <span><strong>In-App DigiLocker KYC:</strong> Instant, paperless verification with zero manual branch visits.</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                  <span><strong>Financial Toolkit:</strong> Integrated CIBIL credit score checker, EMI calculator, and Financial Learning Center.</span>
+                </li>
+              </ul>
+            </div>
           </div>
         </div>
       </div>
