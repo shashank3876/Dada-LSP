@@ -5,9 +5,9 @@ const prisma = new PrismaClient();
 const PASSWORD = 'DadaTest@2026';
 
 const people = [
-  { code: 'TC-3101', first: 'Dada', last: 'Tester One', email: 'dadatest1@yopmail.com', phone: '+919820012002' },
-  { code: 'TC-3102', first: 'Dada', last: 'Tester Two', email: 'dadatest2@yopmail.com', phone: '+919820012003' },
-  { code: 'TC-3103', first: 'Dada', last: 'Tester Three', email: 'dadatest3@yopmail.com', phone: '+919820012004' },
+  { code: 'TC-3104', first: 'Dada', last: 'Tester Four', email: 'dadatest4@yopmail.com', phone: '+919820012005' },
+  { code: 'TC-3105', first: 'Dada', last: 'Tester Five', email: 'dadatest5@yopmail.com', phone: '+919820012006' },
+  { code: 'TC-3106', first: 'Dada', last: 'Tester Six', email: 'dadatest6@yopmail.com', phone: '+919820012007' },
 ];
 
 async function main() {
