@@ -1,0 +1,119 @@
+name: CD
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target deployment environment
+        type: choice
+        default: staging
+        options:
+          - staging
+          - production
+      run_migrations:
+        description: Run Prisma database migrations (prisma migrate deploy)
+        type: boolean
+        default: true
+      deploy_railway:
+        description: Trigger Railway CLI deploy (leave false if using Railway GitHub auto-deploy)
+        type: boolean
+        default: false
+
+concurrency:
+  group: cd-${{ github.event.inputs.environment || 'staging' }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  migrate:
+    name: Database Migrations
+    runs-on: ubuntu-latest
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.run_migrations) ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')
+    environment: ${{ github.event.inputs.environment || 'staging' }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Check DATABASE_URL secret
+        id: check_db
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::DATABASE_URL secret is not set for this environment — skipping prisma migrate deploy."
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup pnpm
+        if: steps.check_db.outputs.configured == 'true'
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        if: steps.check_db.outputs.configured == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        if: steps.check_db.outputs.configured == 'true'
+        run: pnpm install --frozen-lockfile
+
+      - name: Run Prisma migrations
+        if: steps.check_db.outputs.configured == 'true'
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: pnpm --filter "@dada/database" exec prisma migrate deploy
+
+  deploy-railway:
+    name: Deploy to Railway
+    needs: migrate
+    runs-on: ubuntu-latest
+    if: >-
+      !failure() && !cancelled() &&
+      ((github.event_name == 'workflow_dispatch' && inputs.deploy_railway) ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'))
+    environment: ${{ github.event.inputs.environment || 'staging' }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Check RAILWAY_TOKEN secret
+        id: check_railway
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+        run: |
+          if [ -z "$RAILWAY_TOKEN" ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::RAILWAY_TOKEN secret is not set — relying on Railway's native GitHub auto-deploy."
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Deploy API service via Railway CLI
+        if: steps.check_railway.outputs.configured == 'true'
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+        run: npx --yes @railway/cli up --detach --service api
+
+      - name: Deploy Worker service via Railway CLI
+        if: steps.check_railway.outputs.configured == 'true' && vars.RAILWAY_DEPLOY_WORKER == 'true'
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+        run: npx --yes @railway/cli up --detach --service worker
