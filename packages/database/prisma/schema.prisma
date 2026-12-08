@@ -70,6 +70,8 @@ model Employee {
   aadhaarMasked         String?            // e.g. XXXX-XXXX-9012
   dateOfBirth           String?
   gender                String?
+  pincode               String?            // 6-digit current residence PIN code (required by InCred PL_OMNI)
+  residenceType         String?            // Optional InCred residence enum (e.g. RENTED_SELF_ALONE, OWNED_SELF_SPOUSE)
   department            String?
   designation           String?
   dateOfJoining         DateTime
@@ -250,6 +252,9 @@ model LoanApplication {
   disbursementIfsc      String?
   rejectionReason       String?
   nbfcApplicationRef    String?
+  nbfcCustomerId        String?
+  nbfcOfferRequestId    String?
+  nbfcOfferJson         String?
   kfsDocumentId         String?
   kfsAcceptedAt         DateTime?
   agreementDocumentId   String?

@@ -4,10 +4,18 @@ import {
   NotFoundException,
   UnauthorizedException,
   ForbiddenException,
+  Optional,
 } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma.service';
 import { ApplicationStatus, canTransitionApplication } from '@dada/contracts';
 import * as crypto from 'crypto';
+import { IncredNbfcAdapter } from './providers/incred-nbfc.adapter';
+import {
+  IncredGender,
+  IncredResidenceType,
+  IncredSubmitAndPollResult,
+  IncredWebhookPayload,
+} from './providers/incred.types';
 
 const APPLICATION_STATE_RANKS: Record<string, number> = {
   DRAFT: 0,
@@ -32,7 +40,10 @@ const APPLICATION_STATE_RANKS: Record<string, number> = {
 
 @Injectable()
 export class NbfcService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    @Optional() private incredAdapter?: IncredNbfcAdapter,
+  ) {}
 
   async getPartners() {
     return this.prisma.nBFCPartner.findMany({
@@ -386,5 +397,476 @@ export class NbfcService {
     };
 
     return this.processWebhook(webhookPayload);
+  }
+
+  // ===========================================================================
+  // InCred Personal Loans (PL_OMNI) — Offer API Journey v3.2 Integration
+  // ===========================================================================
+
+  private getIncredAdapter(): IncredNbfcAdapter {
+    if (!this.incredAdapter) {
+      this.incredAdapter = new IncredNbfcAdapter();
+    }
+    return this.incredAdapter;
+  }
+
+  /**
+   * Submits a MintBridge PAYROLL_LOAN application through InCred's Offer API Journey:
+   *  1. Optional hashed Dedupe check (SHA-256 mobile + PAN)
+   *  2. Initiate Application (API 2) -> stores APPLICATION_ID & CUSTOMER_ID
+   *  3. Request Equifax Bureau Offer (API 3) -> stores REQUEST_ID & ConsentRecord
+   *  4. Poll Offer Status (API 4: 5s, 10s, 15s) -> updates LoanApplication & generates Login Link
+   */
+  async submitToIncred(
+    applicationId: string,
+    input: {
+      unmaskedPan: string;
+      pincode?: string;
+      residenceType?: IncredResidenceType;
+      bureauConsentGranted: boolean;
+      bureauConsentAt?: string;
+      skipDedupe?: boolean;
+    },
+  ): Promise<IncredSubmitAndPollResult> {
+    const adapter = this.getIncredAdapter();
+
+    const app = await this.prisma.loanApplication.findUnique({
+      where: { id: applicationId },
+      include: {
+        employee: {
+          include: {
+            user: true,
+            salaryRecords: { orderBy: [{ year: 'desc' }, { month: 'desc' }], take: 1 },
+          },
+        },
+      },
+    });
+
+    if (!app) {
+      throw new NotFoundException(`Application ${applicationId} not found.`);
+    }
+    if (app.productType !== 'PAYROLL_LOAN') {
+      throw new BadRequestException(
+        'InCred PL_OMNI only supports PAYROLL_LOAN products. EWA applications must route to an EWA-enabled NBFC.',
+      );
+    }
+
+    const emp = app.employee;
+    const pincode = input.pincode || emp.pincode;
+    if (!pincode) {
+      throw new BadRequestException(
+        'Residential 6-digit pincode is required on the employee profile or request payload for InCred.',
+      );
+    }
+    if (!emp.dateOfBirth) {
+      throw new BadRequestException('Employee date of birth is required for InCred.');
+    }
+
+    const latestSalaryPaise = emp.salaryRecords?.[0]?.monthlyNetPaise || 0;
+    const netMonthlySalaryInr = Math.round(latestSalaryPaise / 100);
+    if (netMonthlySalaryInr <= 0) {
+      throw new BadRequestException('Active net monthly salary record is required for InCred.');
+    }
+
+    const genderRaw = (emp.gender || 'M').trim().toUpperCase();
+    const gender: IncredGender = genderRaw.startsWith('F') ? 'F' : 'M';
+
+    // Step 1: Privacy-preserving SHA-256 Dedupe pre-check
+    const dedupe = input.skipDedupe
+      ? { isAllowed: true }
+      : await adapter.checkDedupe({
+          mobile: emp.mobileNumber,
+          pan: input.unmaskedPan,
+          useHash: true,
+        });
+
+    if (!dedupe.isAllowed) {
+      await this.prisma.loanApplication.update({
+        where: { id: app.id },
+        data: {
+          status: ApplicationStatus.REJECTED,
+          rejectionReason:
+            dedupe.message ||
+            `InCred dedupe rejected${dedupe.allowedAfterDays ? ` (retry after ${dedupe.allowedAfterDays} days)` : ''}.`,
+          statusHistory: {
+            create: {
+              fromStatus: app.status,
+              toStatus: ApplicationStatus.REJECTED,
+              changedByRole: 'INCRED_API',
+              remarks: dedupe.message || 'Rejected at InCred Dedupe check.',
+            },
+          },
+        },
+      });
+      return { dedupe };
+    }
+
+    // Step 2: Initiate Application
+    const init = await adapter.initiateApplication({
+      mobile: emp.mobileNumber,
+      firstName: emp.firstName,
+      lastName: emp.lastName,
+      pan: input.unmaskedPan,
+      dob: emp.dateOfBirth,
+      gender,
+      partnerReference: app.applicationNumber,
+      employmentType: 'SALARIED',
+      netMonthlySalaryInr,
+      pincode,
+      residenceType: (input.residenceType || emp.residenceType) as IncredResidenceType | undefined,
+    });
+
+    const consentAt = input.bureauConsentAt ? new Date(input.bureauConsentAt) : new Date();
+
+    // Persist InCred IDs + explicit Equifax bureau consent record
+    const txOps: any[] = [
+      this.prisma.loanApplication.update({
+        where: { id: app.id },
+        data: {
+          nbfcApplicationRef: init.applicationId,
+          nbfcCustomerId: init.customerId,
+          status: ApplicationStatus.NBFC_REVIEW_PENDING,
+        },
+      }),
+    ];
+
+    if (emp.user?.id) {
+      txOps.push(
+        this.prisma.consentRecord.create({
+          data: {
+            userId: emp.user.id,
+            purpose: 'BUREAU_FETCH',
+            consentVersion: 'incred-equifax-v3.2',
+            timestamp: consentAt,
+          },
+        }),
+      );
+    }
+
+    await this.prisma.$transaction(txOps);
+
+    // Step 3: Trigger Offer API (Equifax bureau pull at InCred)
+    const offerRequest = await adapter.requestOffer({
+      applicationId: init.applicationId,
+      bureauConsentGranted: input.bureauConsentGranted,
+      bureauConsentAt: consentAt,
+    });
+
+    await this.prisma.loanApplication.update({
+      where: { id: app.id },
+      data: { nbfcOfferRequestId: offerRequest.requestId },
+    });
+
+    // Step 4: Poll Offer Status (5s, 10s, 15s)
+    const offerStatus = await adapter.pollOfferUntilSettled(
+      init.applicationId,
+      offerRequest.requestId,
+      {
+        sandboxHints: { pan: input.unmaskedPan, netMonthlySalaryInr },
+      },
+    );
+
+    let loginLink;
+    if (offerStatus.status === 'COMPLETED' && offerStatus.offers.length > 0) {
+      const primaryOffer =
+        offerStatus.offers.find((o) => o.TYPE === 'PREAPPROVED') || offerStatus.offers[0];
+      const approvedAmountPaise = Math.round(primaryOffer.LOAN_AMOUNT * 100);
+      const processingFeePaise = Math.round(
+        (approvedAmountPaise * (primaryOffer.PROCESSING_FEE || 0)) / 100,
+      );
+
+      await this.prisma.loanApplication.update({
+        where: { id: app.id },
+        data: {
+          status: ApplicationStatus.APPROVED,
+          approvedAmountPaise,
+          interestRatePercent: primaryOffer.LOAN_RATE,
+          tenureMonths: primaryOffer.LOAN_MAX_TENURE,
+          processingFeePaise,
+          nbfcOfferJson: JSON.stringify(offerStatus.offers),
+          statusHistory: {
+            create: {
+              fromStatus: ApplicationStatus.NBFC_REVIEW_PENDING,
+              toStatus: ApplicationStatus.APPROVED,
+              changedByRole: 'INCRED_API',
+              remarks: `InCred ${primaryOffer.TYPE} offer generated: ₹${primaryOffer.LOAN_AMOUNT} @ ${primaryOffer.LOAN_RATE}% up to ${primaryOffer.LOAN_MAX_TENURE}m.`,
+            },
+          },
+        },
+      });
+
+      loginLink = await adapter.generateLoginLink(init.applicationId);
+    } else if (offerStatus.status === 'REJECTED') {
+      await this.prisma.loanApplication.update({
+        where: { id: app.id },
+        data: {
+          status: ApplicationStatus.REJECTED,
+          rejectionReason: offerStatus.rejectReason || 'InCred Policy Reject',
+          statusHistory: {
+            create: {
+              fromStatus: ApplicationStatus.NBFC_REVIEW_PENDING,
+              toStatus: ApplicationStatus.REJECTED,
+              changedByRole: 'INCRED_API',
+              remarks: offerStatus.rejectReason || 'Rejected by InCred Offer API.',
+            },
+          },
+        },
+      });
+    }
+
+    return { dedupe, init, offerRequest, offerStatus, loginLink };
+  }
+
+  /**
+   * Generates a fresh 180-second InCred Web Journey SSO Login Link for an initiated application.
+   */
+  async getIncredLoginLink(applicationId: string) {
+    const app = await this.prisma.loanApplication.findUnique({
+      where: { id: applicationId },
+    });
+    if (!app) {
+      throw new NotFoundException(`Application ${applicationId} not found.`);
+    }
+    if (!app.nbfcApplicationRef) {
+      throw new BadRequestException(
+        'Application has not been initiated with InCred yet (missing nbfcApplicationRef).',
+      );
+    }
+
+    return this.getIncredAdapter().generateLoginLink(app.nbfcApplicationRef);
+  }
+
+  /**
+   * Processes InCred Application Events Webhook Callbacks (v3.2).
+   * Maps InCred uppercase payloads (`EVENT`, `STATUS`, `APPLICATION_ID`, `PARTNER_REFERENCE`)
+   * into MintBridge's LoanApplication lifecycle with idempotency and graceful unknown-event handling.
+   */
+  async processIncredWebhook(
+    payload: IncredWebhookPayload,
+    webhookToken?: string,
+    rawBodyString?: string,
+  ) {
+    const isProductionOrStaging =
+      process.env.NODE_ENV === 'production' || process.env.NODE_ENV === 'staging';
+    const configuredToken = process.env.INCRED_WEBHOOK_TOKEN;
+
+    if (configuredToken && (isProductionOrStaging || webhookToken)) {
+      const normalizedIncoming = (webhookToken || '').replace(/^Bearer\s+/i, '').trim();
+      if (!normalizedIncoming || normalizedIncoming !== configuredToken) {
+        throw new UnauthorizedException('Invalid InCred webhook authentication token.');
+      }
+    }
+
+    if (!payload?.APPLICATION_ID || !payload?.EVENT) {
+      throw new BadRequestException('Missing required APPLICATION_ID or EVENT in InCred webhook.');
+    }
+
+    const eventId = `INCRED_${payload.APPLICATION_ID}_${payload.EVENT}_${payload.TIMESTAMP || Date.now()}`;
+    const rawPayload = rawBodyString || JSON.stringify(payload);
+
+    // Idempotency deduplication
+    const existingIdempotency = await this.prisma.idempotencyRecord.findUnique({
+      where: { key: eventId },
+    });
+    if (existingIdempotency) {
+      return { status: 'IDEMPOTENT_IGNORED', eventId };
+    }
+
+    const existingWebhook = await this.prisma.webhookEvent.findUnique({
+      where: { eventId },
+    });
+    if (existingWebhook) {
+      return { status: 'IDEMPOTENT_IGNORED', eventId };
+    }
+
+    let webhookEvent: any;
+    try {
+      webhookEvent = await this.prisma.webhookEvent.create({
+        data: {
+          eventId,
+          source: 'INCRED',
+          eventType: payload.EVENT,
+          payloadJson: rawPayload,
+          status: 'PENDING',
+        },
+      });
+    } catch (err: any) {
+      if (err.code === 'P2002') {
+        return { status: 'IDEMPOTENT_IGNORED', eventId };
+      }
+      throw err;
+    }
+
+    try {
+      const app = await this.prisma.loanApplication.findFirst({
+        where: {
+          OR: [
+            { nbfcApplicationRef: payload.APPLICATION_ID },
+            ...(payload.PARTNER_REFERENCE
+              ? [{ applicationNumber: payload.PARTNER_REFERENCE }]
+              : []),
+          ],
+        },
+        include: { payrollLoanDetails: true, loan: true },
+      });
+
+      if (!app) {
+        throw new NotFoundException(
+          `No MintBridge application matched InCred APPLICATION_ID ${payload.APPLICATION_ID}.`,
+        );
+      }
+
+      const event = payload.EVENT;
+      const inrToPaise = (v?: string | number) =>
+        v !== undefined && v !== null && !isNaN(Number(v)) ? Math.round(Number(v) * 100) : undefined;
+
+      if (event === 'disbursalCompleteConfirmation') {
+        if (app.status === ApplicationStatus.DISBURSED || app.loan) {
+          return { status: 'DUPLICATE_IGNORED', eventId };
+        }
+
+        const principalPaise =
+          inrToPaise(payload.WITHDRAWN_AMOUNT) || app.approvedAmountPaise || app.requestedAmountPaise;
+        const roi = payload.ROI !== undefined ? Number(payload.ROI) : app.interestRatePercent || 0;
+        const tenure =
+          payload.TENURE !== undefined ? Number(payload.TENURE) : app.tenureMonths || 12;
+        const disbursedAt = payload.TIMESTAMP ? new Date(payload.TIMESTAMP) : new Date();
+        const monthlyEmiPaise =
+          app.monthlyEmiPaise || Math.round(principalPaise / Math.max(tenure, 1));
+        const totalRepayablePaise =
+          app.payrollLoanDetails?.totalRepaymentPaise || monthlyEmiPaise * tenure;
+
+        await this.prisma.$transaction(async (tx) => {
+          const loan = await tx.loan.create({
+            data: {
+              loanAccountNumber: `LN-INCRED-${Date.now().toString().slice(-6)}`,
+              applicationId: app.id,
+              employeeId: app.employeeId,
+              nbfcPartnerId: app.nbfcPartnerId || 'incred-finance-id',
+              productType: app.productType,
+              principalPaise,
+              interestRatePercent: roi,
+              tenureMonths: tenure,
+              monthlyEmiPaise,
+              totalRepayablePaise,
+              totalPaidPaise: 0,
+              outstandingPaise: totalRepayablePaise,
+              disbursementUtr: `INCRED-${payload.APPLICATION_ID}`,
+              disbursedAt,
+              status: 'ACTIVE',
+            },
+          });
+
+          await tx.loanApplication.update({
+            where: { id: app.id },
+            data: {
+              status: ApplicationStatus.DISBURSED,
+              approvedAmountPaise: principalPaise,
+              interestRatePercent: roi,
+              tenureMonths: tenure,
+              disbursedAt,
+              statusHistory: {
+                create: {
+                  fromStatus: app.status,
+                  toStatus: ApplicationStatus.DISBURSED,
+                  changedByRole: 'INCRED_WEBHOOK',
+                  remarks: `InCred disbursal confirmed (₹${principalPaise / 100} @ ${roi}% for ${tenure}m).`,
+                },
+              },
+            },
+          });
+
+          await tx.webhookEvent.update({
+            where: { id: webhookEvent.id },
+            data: { status: 'PROCESSED', processedAt: new Date() },
+          });
+
+          await tx.idempotencyRecord.create({
+            data: {
+              key: eventId,
+              operationName: `INCRED_WEBHOOK_${event}`,
+              responseJson: JSON.stringify({ status: 'PROCESSED', loanId: loan.id }),
+            },
+          });
+        });
+
+        return { status: 'PROCESSED', eventId, mappedStatus: ApplicationStatus.DISBURSED };
+      }
+
+      const eventStatusMap: Record<string, ApplicationStatus> = {
+        applicationCreated: ApplicationStatus.NBFC_REVIEW_PENDING,
+        firstLoginOnApp: ApplicationStatus.NBFC_REVIEW_PENDING,
+        loanAmountSelected: ApplicationStatus.OFFER_ACCEPTED,
+        incomeVerificationCompleted: ApplicationStatus.OFFER_ACCEPTED,
+        allVerificationsCompleted: ApplicationStatus.OFFER_ACCEPTED,
+        loanAgreementCompleted: ApplicationStatus.READY_FOR_DISBURSEMENT,
+        applicationRejected: ApplicationStatus.REJECTED,
+      };
+
+      const targetStatus = eventStatusMap[event];
+      if (!targetStatus) {
+        // Per InCred v3.2 Page 46: safely ignore unrecognized/revamped events
+        await this.prisma.webhookEvent.update({
+          where: { id: webhookEvent.id },
+          data: { status: 'PROCESSED', processedAt: new Date() },
+        });
+        return { status: 'IGNORED_UNKNOWN_EVENT', eventId, event };
+      }
+
+      const currentRank = (APPLICATION_STATE_RANKS as any)[app.status] ?? 0;
+      const targetRank = (APPLICATION_STATE_RANKS as any)[targetStatus] ?? 0;
+      const shouldUpdateStatus =
+        targetStatus === ApplicationStatus.REJECTED
+          ? app.status !== ApplicationStatus.DISBURSED
+          : targetRank > currentRank;
+
+      const updatedAmount = inrToPaise(payload.LOAN_AMOUNT);
+      const updatedRoi = payload.ROI !== undefined ? Number(payload.ROI) : undefined;
+
+      await this.prisma.loanApplication.update({
+        where: { id: app.id },
+        data: {
+          ...(shouldUpdateStatus ? { status: targetStatus } : {}),
+          ...(updatedAmount ? { approvedAmountPaise: updatedAmount } : {}),
+          ...(updatedRoi !== undefined && !isNaN(updatedRoi)
+            ? { interestRatePercent: updatedRoi }
+            : {}),
+          ...(targetStatus === ApplicationStatus.REJECTED
+            ? { rejectionReason: payload.REASON || 'Rejected by InCred credit policy.' }
+            : {}),
+          statusHistory: {
+            create: {
+              fromStatus: app.status,
+              toStatus: shouldUpdateStatus ? targetStatus : app.status,
+              changedByRole: 'INCRED_WEBHOOK',
+              remarks: `InCred event "${event}" received${payload.REASON ? ` (${payload.REASON})` : ''}.`,
+            },
+          },
+        },
+      });
+
+      await this.prisma.webhookEvent.update({
+        where: { id: webhookEvent.id },
+        data: { status: 'PROCESSED', processedAt: new Date() },
+      });
+
+      await this.prisma.idempotencyRecord.create({
+        data: {
+          key: eventId,
+          operationName: `INCRED_WEBHOOK_${event}`,
+          responseJson: JSON.stringify({ status: 'PROCESSED', applicationId: app.id }),
+        },
+      });
+
+      return { status: 'PROCESSED', eventId, mappedStatus: targetStatus };
+    } catch (err: any) {
+      if (webhookEvent?.id) {
+        await this.prisma.webhookEvent.update({
+          where: { id: webhookEvent.id },
+          data: { status: 'FAILED', errorMessage: err.message },
+        });
+      }
+      throw err;
+    }
   }
 }
