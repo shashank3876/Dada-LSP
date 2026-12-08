@@ -76,10 +76,10 @@ export default function AboutPage() {
 
           <div className="relative h-48 sm:h-56 rounded-2xl overflow-hidden border border-slate-200 shadow-sm group">
             <Image
-              src="/images/happy-employee.jpg"
-              alt="Salaried Indian employee accessing earned wages with confidence"
+              src="/images/stress-free-workforce.jpg"
+              alt="Salaried Indian employee accessing earned wages with confidence in a modern workspace"
               fill
-              className="object-cover object-[center_22%] group-hover:scale-105 transition-transform duration-500"
+              className="object-cover object-[center_20%] group-hover:scale-105 transition-transform duration-500"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-slate-950/15 to-transparent" />
             <div className="absolute bottom-3 left-3.5 right-3.5 text-left">
