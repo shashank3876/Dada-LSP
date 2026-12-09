@@ -1,5 +1,6 @@
 import {
   Injectable,
+  Logger,
   BadRequestException,
   NotFoundException,
   UnauthorizedException,
@@ -40,6 +41,8 @@ const APPLICATION_STATE_RANKS: Record<string, number> = {
 
 @Injectable()
 export class NbfcService {
+  private readonly logger = new Logger(NbfcService.name);
+
   constructor(
     private prisma: PrismaService,
     @Optional() private incredAdapter?: IncredNbfcAdapter,
@@ -636,24 +639,71 @@ export class NbfcService {
     return this.getIncredAdapter().generateLoginLink(app.nbfcApplicationRef);
   }
 
+  private static readonly DEFAULT_INCRED_ALLOWED_IPS = [
+    // InCred UAT webhook egress IPs
+    '15.207.200.115',
+    '15.207.227.252',
+    // InCred PROD webhook egress IPs
+    '13.235.39.209',
+    '3.7.124.167',
+    '15.207.82.103',
+    '3.7.234.152',
+    '3.108.128.212',
+    '35.154.99.0',
+  ];
+
+  private normalizeIp(ip?: string): string {
+    if (!ip) return '';
+    return ip
+      .trim()
+      .replace(/^::ffff:/i, '')
+      .replace(/\/32$/, '');
+  }
+
+  private getAllowedIncredWebhookIps(): Set<string> {
+    const rawEnv = process.env.INCRED_WEBHOOK_ALLOWED_IPS;
+    const entries = rawEnv
+      ? rawEnv.split(',').map((entry) => this.normalizeIp(entry)).filter(Boolean)
+      : NbfcService.DEFAULT_INCRED_ALLOWED_IPS;
+    return new Set(entries);
+  }
+
   /**
    * Processes InCred Application Events Webhook Callbacks (v3.2).
    * Maps InCred uppercase payloads (`EVENT`, `STATUS`, `APPLICATION_ID`, `PARTNER_REFERENCE`)
    * into MintBridge's LoanApplication lifecycle with idempotency and graceful unknown-event handling.
+   *
+   * Authentication:
+   *  - Primary (InCred UAT/PROD): Source IP whitelisting against `INCRED_WEBHOOK_ALLOWED_IPS`
+   *    (defaults to InCred's official UAT & PROD egress IPs).
+   *  - Fallback (manual / smoke testing): `x-incred-webhook-token` matching `INCRED_WEBHOOK_TOKEN`.
    */
   async processIncredWebhook(
     payload: IncredWebhookPayload,
     webhookToken?: string,
     rawBodyString?: string,
+    clientIp?: string,
   ) {
     const isProductionOrStaging =
       process.env.NODE_ENV === 'production' || process.env.NODE_ENV === 'staging';
     const configuredToken = process.env.INCRED_WEBHOOK_TOKEN;
+    const normalizedIp = this.normalizeIp(clientIp);
+    const allowedIps = this.getAllowedIncredWebhookIps();
+    const isAllowedIp = Boolean(normalizedIp) && allowedIps.has(normalizedIp);
 
-    if (configuredToken && (isProductionOrStaging || webhookToken)) {
-      const normalizedIncoming = (webhookToken || '').replace(/^Bearer\s+/i, '').trim();
-      if (!normalizedIncoming || normalizedIncoming !== configuredToken) {
-        throw new UnauthorizedException('Invalid InCred webhook authentication token.');
+    const normalizedIncomingToken = (webhookToken || '').replace(/^Bearer\s+/i, '').trim();
+    const hasValidToken = Boolean(
+      configuredToken && normalizedIncomingToken && normalizedIncomingToken === configuredToken,
+    );
+
+    if (!isAllowedIp && !hasValidToken) {
+      if (isProductionOrStaging || (configuredToken && Boolean(webhookToken))) {
+        this.logger.warn(
+          `Rejected InCred webhook from unauthorized IP "${normalizedIp || 'unknown'}" (tokenProvided=${Boolean(webhookToken)})`,
+        );
+        throw new UnauthorizedException(
+          'Unauthorized InCred webhook source IP or invalid authentication token.',
+        );
       }
     }
 

@@ -1,4 +1,5 @@
-import { Controller, Get, Post, Body, Headers, Param, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Body, Headers, Param, Req, UseGuards } from '@nestjs/common';
+import type { Request } from 'express';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiOkResponse, ApiCreatedResponse, ApiHeader } from '@nestjs/swagger';
 import { NbfcService } from './nbfc.service';
 import { NbfcWebhookPayloadDto, SimulateNbfcActionDto } from '../../common/dto/request-dtos';
@@ -32,14 +33,27 @@ export class NbfcController {
 
   @Post('webhooks/incred')
   @ApiOperation({ summary: 'InCred PL_OMNI Application Events Webhook receiver (v3.2)' })
-  @ApiHeader({ name: 'x-incred-webhook-token', required: false, description: 'Shared webhook token from InCred' })
+  @ApiHeader({ name: 'x-incred-webhook-token', required: false, description: 'Optional shared webhook token (fallback for non-whitelisted manual tests)' })
   @ApiCreatedResponse({ description: 'InCred webhook event processed or ignored via idempotency' })
   handleIncredWebhook(
     @Body() payload: IncredWebhookPayload,
+    @Req() req: Request,
     @Headers('x-incred-webhook-token') tokenHeader?: string,
     @Headers('authorization') authHeader?: string,
   ) {
-    return this.service.processIncredWebhook(payload, tokenHeader || authHeader);
+    const forwardedFor = req.headers['x-forwarded-for'];
+    const rawForwarded = Array.isArray(forwardedFor) ? forwardedFor[0] : forwardedFor;
+    const clientIp =
+      (rawForwarded ? rawForwarded.split(',')[0].trim() : undefined) ||
+      req.ip ||
+      req.socket?.remoteAddress;
+
+    return this.service.processIncredWebhook(
+      payload,
+      tokenHeader || authHeader,
+      undefined,
+      clientIp,
+    );
   }
 
   @Post('incred/applications/:applicationId/submit')

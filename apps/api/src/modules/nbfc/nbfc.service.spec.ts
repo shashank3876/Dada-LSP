@@ -224,4 +224,90 @@ describe('NbfcService - Webhook Security, Replay Windows & Idempotency', () => {
       process.env.NODE_ENV = originalEnv;
     }
   });
+
+  describe('InCred Webhook IP Allowlisting & Token Fallback', () => {
+    const sampleIncredPayload = {
+      APPLICATION_ID: 'INCRED-APP-1001',
+      PARTNER_REFERENCE: 'MBAPP1001',
+      EVENT: 'STATUS_UPDATE',
+      STATUS: 'IN_PROGRESS',
+      TIMESTAMP: 1765281600000,
+    };
+
+    beforeEach(() => {
+      mockPrisma.idempotencyRecord.findUnique.mockResolvedValue(null);
+      mockPrisma.webhookEvent.findUnique.mockResolvedValue(null);
+      mockPrisma.webhookEvent.create.mockResolvedValue({ id: 'wh-incred-1' });
+      mockPrisma.loanApplication.findFirst = jest.fn().mockResolvedValue({
+        id: 'app-incred-1',
+        applicationNumber: 'MBAPP1001',
+        status: ApplicationStatus.SENT_TO_NBFC,
+        requestedAmountPaise: 5000000,
+        payrollLoanDetails: null,
+        loan: null,
+      });
+      mockPrisma.applicationStatusHistory = { create: jest.fn() };
+    });
+
+    it('accepts InCred webhook from whitelisted UAT IP in production without token header', async () => {
+      const originalEnv = process.env.NODE_ENV;
+      const originalToken = process.env.INCRED_WEBHOOK_TOKEN;
+      process.env.NODE_ENV = 'production';
+      process.env.INCRED_WEBHOOK_TOKEN = 'secret-token';
+
+      try {
+        const result = await service.processIncredWebhook(
+          sampleIncredPayload,
+          undefined,
+          undefined,
+          '::ffff:15.207.200.115',
+        );
+        expect(result.status).toBe('IGNORED_UNKNOWN_EVENT');
+      } finally {
+        process.env.NODE_ENV = originalEnv;
+        process.env.INCRED_WEBHOOK_TOKEN = originalToken;
+      }
+    });
+
+    it('rejects InCred webhook from unauthorized IP in production when no valid token is sent', async () => {
+      const originalEnv = process.env.NODE_ENV;
+      const originalToken = process.env.INCRED_WEBHOOK_TOKEN;
+      process.env.NODE_ENV = 'production';
+      process.env.INCRED_WEBHOOK_TOKEN = 'secret-token';
+
+      try {
+        await expect(
+          service.processIncredWebhook(
+            sampleIncredPayload,
+            undefined,
+            undefined,
+            '203.0.113.50',
+          ),
+        ).rejects.toThrow(UnauthorizedException);
+      } finally {
+        process.env.NODE_ENV = originalEnv;
+        process.env.INCRED_WEBHOOK_TOKEN = originalToken;
+      }
+    });
+
+    it('accepts InCred webhook from non-whitelisted IP when valid fallback token is provided', async () => {
+      const originalEnv = process.env.NODE_ENV;
+      const originalToken = process.env.INCRED_WEBHOOK_TOKEN;
+      process.env.NODE_ENV = 'production';
+      process.env.INCRED_WEBHOOK_TOKEN = 'secret-token';
+
+      try {
+        const result = await service.processIncredWebhook(
+          sampleIncredPayload,
+          'secret-token',
+          undefined,
+          '203.0.113.50',
+        );
+        expect(result.status).toBe('IGNORED_UNKNOWN_EVENT');
+      } finally {
+        process.env.NODE_ENV = originalEnv;
+        process.env.INCRED_WEBHOOK_TOKEN = originalToken;
+      }
+    });
+  });
 });
