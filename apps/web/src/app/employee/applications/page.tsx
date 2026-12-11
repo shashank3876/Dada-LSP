@@ -258,7 +258,7 @@ export default function ApplicationsTrackerPage() {
                 </div>
 
                 {/* InCred PL_OMNI Live Offer & SSO Handoff */}
-                {app.productType === 'PAYROLL_LOAN' && app.nbfcApplicationRef && app.status !== 'REJECTED' && app.status !== 'DISBURSED' && (
+                {app.productType === 'PAYROLL_LOAN' && app.nbfcCustomerId && app.nbfcApplicationRef && app.status !== 'REJECTED' && app.status !== 'DISBURSED' && (
                   <div className="p-5 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-3 text-xs">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                       <div className="flex items-center gap-2 font-bold text-emerald-950 text-sm">
@@ -320,7 +320,7 @@ export default function ApplicationsTrackerPage() {
                 )}
 
                 {/* Resume InCred Submission if Payroll Loan was not yet sent to InCred */}
-                {app.productType === 'PAYROLL_LOAN' && !app.nbfcApplicationRef && app.status === 'SENT_TO_NBFC' && (
+                {app.productType === 'PAYROLL_LOAN' && !app.nbfcCustomerId && app.status === 'SENT_TO_NBFC' && (
                   <div className="p-5 rounded-xl bg-slate-50 border border-slate-200 space-y-3 text-xs">
                     <div className="flex items-center justify-between">
                       <div className="font-bold text-dada-950 flex items-center gap-2">

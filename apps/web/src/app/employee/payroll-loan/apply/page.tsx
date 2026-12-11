@@ -140,8 +140,12 @@ export default function PayrollLoanApplyPage() {
             purpose,
           }),
         });
-        appId = created.id;
-        appNumber = created.applicationNumber;
+        const createdApp = created?.application || created;
+        appId = createdApp?.id;
+        appNumber = createdApp?.applicationNumber;
+        if (!appId) {
+          throw new Error('Application created, but no application ID was returned.');
+        }
         setCreatedAppId(appId);
         setCreatedAppNumber(appNumber);
       }
