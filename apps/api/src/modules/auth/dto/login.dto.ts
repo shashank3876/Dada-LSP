@@ -1,5 +1,11 @@
-import { IsEmail, IsNotEmpty, IsString, MinLength } from 'class-validator';
+import { IsEmail, IsNotEmpty, IsString, Matches, MinLength } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
+
+export const STRONG_PASSWORD_REGEX =
+  /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9\s]).{8,}$/;
+
+export const STRONG_PASSWORD_MESSAGE =
+  'Password must be at least 8 characters and include at least one uppercase letter, one lowercase letter, one number, and one special character.';
 
 export class LoginDto {
   @ApiProperty({ example: 'admin@dadaadvisory.com' })
@@ -82,9 +88,22 @@ export class RegisterEmployeeDto {
   @IsNotEmpty()
   otp!: string;
 
-  @ApiProperty({ example: 'SecurePass@2026' })
+  @ApiProperty({
+    example: 'SecurePass@2026',
+    description:
+      'Minimum 8 characters with at least 1 uppercase, 1 lowercase, 1 number, and 1 special character',
+  })
   @IsString()
   @MinLength(8)
+  @Matches(STRONG_PASSWORD_REGEX, { message: STRONG_PASSWORD_MESSAGE })
   @IsNotEmpty()
   password!: string;
+
+  @ApiProperty({
+    example: 'SecurePass@2026',
+    description: 'Must match password exactly',
+  })
+  @IsString()
+  @IsNotEmpty()
+  confirmPassword!: string;
 }

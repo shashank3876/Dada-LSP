@@ -198,6 +198,7 @@ describe('Checkpoint 3 - Real User Journeys, Hardened State Machine & Compliance
           officialEmail: 'priya.s@techcorp.in',
           otp: '000000', // Wrong OTP
           password: 'SecurePassword@2026',
+          confirmPassword: 'SecurePassword@2026',
         }),
       ).rejects.toThrow(/Invalid registration OTP/);
     });
@@ -241,6 +242,7 @@ describe('Checkpoint 3 - Real User Journeys, Hardened State Machine & Compliance
         officialEmail: 'priya.s@techcorp.in',
         otp: '123456',
         password: 'SecurePassword@2026',
+        confirmPassword: 'SecurePassword@2026',
       });
 
       expect(res.accessToken).toBe('mock_jwt_token_checkpoint3');

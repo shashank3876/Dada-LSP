@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
-import { Lock, Mail, ArrowRight, UserCheck, Shield, KeyRound, AlertCircle, Building2, UserPlus, LogIn } from 'lucide-react';
+import { Lock, Mail, ArrowRight, UserCheck, Shield, KeyRound, AlertCircle, Building2, UserPlus, LogIn, Eye, EyeOff, Check, X } from 'lucide-react';
 import { apiRequest, setAuthToken } from '@/lib/api';
 
 export default function LoginPage() {
@@ -20,8 +20,22 @@ export default function LoginPage() {
   const [regEmpCode, setRegEmpCode] = useState('TC-1002');
   const [regEmail, setRegEmail] = useState('priya.s@techcorp.in');
   const [regOtp, setRegOtp] = useState('');
-  const [regPassword, setRegPassword] = useState('DadaDemo@2026');
+  const [regPassword, setRegPassword] = useState('');
+  const [regConfirmPassword, setRegConfirmPassword] = useState('');
+  const [showRegPassword, setShowRegPassword] = useState(false);
+  const [showRegConfirmPassword, setShowRegConfirmPassword] = useState(false);
   const [maskedPhone, setMaskedPhone] = useState<string | null>(null);
+
+  const passwordChecks = {
+    minLength: regPassword.length >= 8,
+    uppercase: /[A-Z]/.test(regPassword),
+    lowercase: /[a-z]/.test(regPassword),
+    number: /\d/.test(regPassword),
+    special: /[^A-Za-z0-9\s]/.test(regPassword),
+  };
+  const isRegPasswordStrong = Object.values(passwordChecks).every(Boolean);
+  const doRegPasswordsMatch =
+    regConfirmPassword.length > 0 && regPassword === regConfirmPassword;
   const [maskedEmail, setMaskedEmail] = useState<string | null>(null);
   const [resendCooldown, setResendCooldown] = useState(0);
 
@@ -150,9 +164,22 @@ export default function LoginPage() {
 
   const handleVerifyRegistration = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
     setError(null);
     setSuccessMsg(null);
+
+    if (!isRegPasswordStrong) {
+      setError(
+        'Password must be at least 8 characters and include an uppercase letter, lowercase letter, number, and special character.',
+      );
+      return;
+    }
+
+    if (regPassword !== regConfirmPassword) {
+      setError('Passwords do not match. Please confirm your password and try again.');
+      return;
+    }
+
+    setLoading(true);
 
     try {
       const res = await apiRequest('/auth/register-employee', {
@@ -163,6 +190,7 @@ export default function LoginPage() {
           officialEmail: regEmail,
           otp: regOtp,
           password: regPassword,
+          confirmPassword: regConfirmPassword,
         }),
       });
 
@@ -419,17 +447,99 @@ export default function LoginPage() {
                 Create Account Password
               </label>
               <div className="relative">
-                <KeyRound className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+                <KeyRound className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
                 <input
-                  type="password"
+                  type={showRegPassword ? 'text' : 'password'}
                   required
                   minLength={8}
                   value={regPassword}
                   onChange={(e) => setRegPassword(e.target.value)}
-                  placeholder="Minimum 8 characters"
-                  className="w-full pl-9 pr-4 py-2 rounded-lg border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  placeholder="Min 8 chars, A-Z, a-z, 0-9, !@#$"
+                  className="w-full pl-9 pr-9 py-2 rounded-lg border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowRegPassword((prev) => !prev)}
+                  aria-label={showRegPassword ? 'Hide password' : 'Show password'}
+                  className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600"
+                >
+                  {showRegPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
               </div>
+              <div className="mt-2 grid grid-cols-2 gap-x-2 gap-y-1 text-[10px]">
+                {[
+                  { ok: passwordChecks.minLength, label: 'At least 8 characters' },
+                  { ok: passwordChecks.uppercase, label: '1 uppercase letter (A-Z)' },
+                  { ok: passwordChecks.lowercase, label: '1 lowercase letter (a-z)' },
+                  { ok: passwordChecks.number, label: '1 number (0-9)' },
+                  { ok: passwordChecks.special, label: '1 special character (!@#$)' },
+                ].map((rule) => (
+                  <div
+                    key={rule.label}
+                    className={`flex items-center gap-1 ${
+                      rule.ok ? 'text-emerald-700 font-semibold' : 'text-slate-500'
+                    }`}
+                  >
+                    {rule.ok ? (
+                      <Check className="w-3 h-3 text-emerald-600 shrink-0" />
+                    ) : (
+                      <X className="w-3 h-3 text-slate-400 shrink-0" />
+                    )}
+                    <span>{rule.label}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                Confirm Password
+              </label>
+              <div className="relative">
+                <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                <input
+                  type={showRegConfirmPassword ? 'text' : 'password'}
+                  required
+                  minLength={8}
+                  value={regConfirmPassword}
+                  onChange={(e) => setRegConfirmPassword(e.target.value)}
+                  placeholder="Re-enter your password"
+                  className={`w-full pl-9 pr-9 py-2 rounded-lg border text-xs focus:outline-none focus:ring-2 ${
+                    regConfirmPassword.length === 0
+                      ? 'border-slate-300 focus:ring-emerald-500'
+                      : doRegPasswordsMatch
+                        ? 'border-emerald-400 focus:ring-emerald-500'
+                        : 'border-rose-400 focus:ring-rose-500'
+                  }`}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowRegConfirmPassword((prev) => !prev)}
+                  aria-label={showRegConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
+                  className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600"
+                >
+                  {showRegConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+              {regConfirmPassword.length > 0 && (
+                <div
+                  className={`mt-1 text-[10px] font-semibold flex items-center gap-1 ${
+                    doRegPasswordsMatch ? 'text-emerald-700' : 'text-rose-600'
+                  }`}
+                >
+                  {doRegPasswordsMatch ? (
+                    <>
+                      <Check className="w-3 h-3 text-emerald-600" />
+                      <span>Passwords match</span>
+                    </>
+                  ) : (
+                    <>
+                      <X className="w-3 h-3 text-rose-500" />
+                      <span>Passwords do not match</span>
+                    </>
+                  )}
+                </div>
+              )}
             </div>
 
             <button

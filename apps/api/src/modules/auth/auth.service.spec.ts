@@ -309,4 +309,32 @@ describe('AuthService - Hardening, Lockout & Password Reset', () => {
       expect(res.demoOtpHint).toBe('123456');
     });
   });
+
+  describe('registerEmployee - Password Strength & Confirmation', () => {
+    it('rejects weak password missing special character', async () => {
+      await expect(
+        service.registerEmployee({
+          organizationCode: 'TECHCORP',
+          employeeCode: 'TC-1002',
+          officialEmail: 'priya.s@techcorp.in',
+          otp: '123456',
+          password: 'Password123',
+          confirmPassword: 'Password123',
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('rejects when password and confirmPassword do not match', async () => {
+      await expect(
+        service.registerEmployee({
+          organizationCode: 'TECHCORP',
+          employeeCode: 'TC-1002',
+          officialEmail: 'priya.s@techcorp.in',
+          otp: '123456',
+          password: 'SecurePass@2026',
+          confirmPassword: 'DifferentPass@2026',
+        }),
+      ).rejects.toThrow('Passwords do not match');
+    });
+  });
 });

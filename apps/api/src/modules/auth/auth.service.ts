@@ -10,7 +10,16 @@ import * as bcrypt from 'bcryptjs';
 import * as crypto from 'crypto';
 import { PrismaService } from '../../common/prisma.service';
 import { InMemoryRateLimiter, DistributedRateLimiter } from '../../common/rate-limiter';
-import { LoginDto, OtpVerifyDto, ForgotPasswordDto, ResetPasswordDto, RegisterEmployeeDto, InitiateEmployeeRegistrationDto } from './dto/login.dto';
+import {
+  LoginDto,
+  OtpVerifyDto,
+  ForgotPasswordDto,
+  ResetPasswordDto,
+  RegisterEmployeeDto,
+  InitiateEmployeeRegistrationDto,
+  STRONG_PASSWORD_REGEX,
+  STRONG_PASSWORD_MESSAGE,
+} from './dto/login.dto';
 import { NotificationsService } from '../notifications/notifications.service';
 
 const MAX_FAILED_ATTEMPTS = 5;
@@ -429,6 +438,16 @@ export class AuthService {
   }
 
   async registerEmployee(dto: RegisterEmployeeDto) {
+    if (!dto.password || !STRONG_PASSWORD_REGEX.test(dto.password)) {
+      throw new BadRequestException(STRONG_PASSWORD_MESSAGE);
+    }
+
+    if (dto.password !== dto.confirmPassword) {
+      throw new BadRequestException(
+        'Passwords do not match. Please confirm your password and try again.',
+      );
+    }
+
     const org = await this.prisma.organization.findFirst({
       where: {
         code: {
