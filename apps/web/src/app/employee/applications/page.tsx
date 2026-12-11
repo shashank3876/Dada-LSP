@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { FileText, CheckCircle2, Clock, Landmark, AlertCircle, FileCheck, XCircle, ArrowRight, ShieldCheck } from 'lucide-react';
+import { FileText, CheckCircle2, Clock, Landmark, AlertCircle, FileCheck, XCircle, ArrowRight, ShieldCheck, ExternalLink, Loader2 } from 'lucide-react';
 import { apiRequest } from '@/lib/api';
 import { formatINR } from '@/lib/utils';
 
@@ -11,6 +11,11 @@ export default function ApplicationsTrackerPage() {
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [incredModalAppId, setIncredModalAppId] = useState<string | null>(null);
+  const [incredPan, setIncredPan] = useState('');
+  const [incredPincode, setIncredPincode] = useState('');
+  const [incredConsent, setIncredConsent] = useState(false);
 
   async function loadApps() {
     try {
@@ -30,6 +35,7 @@ export default function ApplicationsTrackerPage() {
   const handleTransition = async (appId: string, toStatus: string, remarks: string) => {
     setActionLoading(appId);
     setMessage(null);
+    setErrorMsg(null);
     try {
       await apiRequest(`/loan-applications/${appId}/transition`, {
         method: 'POST',
@@ -38,7 +44,77 @@ export default function ApplicationsTrackerPage() {
       setMessage(`Application successfully transitioned to ${toStatus}.`);
       await loadApps();
     } catch (e: any) {
-      alert(e.message || 'Transition failed');
+      setErrorMsg(e.message || 'Transition failed');
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleOpenIncredLoginLink = async (appId: string) => {
+    setActionLoading(appId);
+    setMessage(null);
+    setErrorMsg(null);
+    try {
+      const res = await apiRequest<{ url?: string; ttlSeconds?: number; rejectReason?: string }>(
+        `/nbfc/incred/applications/${appId}/login-link`,
+      );
+      if (res?.url) {
+        window.open(res.url, '_blank', 'noopener,noreferrer');
+        setMessage('Opened fresh InCred Web Journey SSO link in a new tab.');
+      } else {
+        setErrorMsg(res?.rejectReason || 'InCred offer is still being generated. Please try again in a few seconds.');
+      }
+    } catch (e: any) {
+      setErrorMsg(e.message || 'Unable to generate InCred SSO login link.');
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleSubmitToIncred = async (appId: string) => {
+    setErrorMsg(null);
+    setMessage(null);
+    const cleanPan = incredPan.trim().toUpperCase();
+    const cleanPincode = incredPincode.replace(/\D/g, '');
+    if (!/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(cleanPan)) {
+      setErrorMsg('Please enter a valid 10-character PAN.');
+      return;
+    }
+    if (!/^\d{6}$/.test(cleanPincode)) {
+      setErrorMsg('Please enter a valid 6-digit PIN code.');
+      return;
+    }
+    if (!incredConsent) {
+      setErrorMsg('Please grant Equifax credit bureau consent to proceed.');
+      return;
+    }
+
+    setActionLoading(appId);
+    try {
+      const res = await apiRequest(`/nbfc/incred/applications/${appId}/submit`, {
+        method: 'POST',
+        body: JSON.stringify({
+          unmaskedPan: cleanPan,
+          pincode: cleanPincode,
+          bureauConsentGranted: true,
+          bureauConsentAt: new Date().toISOString(),
+        }),
+      });
+      setIncredModalAppId(null);
+      setIncredPan('');
+      setIncredPincode('');
+      setIncredConsent(false);
+      await loadApps();
+
+      if (res?.loginLink?.url) {
+        setMessage('InCred offer generated! Click "Continue on InCred Web Journey" to complete KYC & disbursement.');
+      } else if (res?.offerStatus?.status === 'REJECTED' || res?.dedupe?.isAllowed === false) {
+        setErrorMsg(res?.dedupe?.message || res?.offerStatus?.rejectReason || 'Application rejected by InCred.');
+      } else {
+        setMessage('Submitted to InCred. Offer generation is in progress — refresh in a few seconds.');
+      }
+    } catch (e: any) {
+      setErrorMsg(e.message || 'InCred submission failed.');
     } finally {
       setActionLoading(null);
     }
@@ -59,6 +135,13 @@ export default function ApplicationsTrackerPage() {
         <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
           <span>{message}</span>
+        </div>
+      )}
+
+      {errorMsg && (
+        <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-xs flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+          <span>{errorMsg}</span>
         </div>
       )}
 
@@ -173,6 +256,142 @@ export default function ApplicationsTrackerPage() {
                     </div>
                   </div>
                 </div>
+
+                {/* InCred PL_OMNI Live Offer & SSO Handoff */}
+                {app.productType === 'PAYROLL_LOAN' && app.nbfcApplicationRef && app.status !== 'REJECTED' && app.status !== 'DISBURSED' && (
+                  <div className="p-5 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-3 text-xs">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 font-bold text-emerald-950 text-sm">
+                        <Landmark className="w-4 h-4 text-emerald-700" />
+                        <span>InCred Financial Services (PL_OMNI)</span>
+                      </div>
+                      <span className="text-[11px] text-emerald-800 font-mono">
+                        Ref: {app.nbfcApplicationRef}
+                      </span>
+                    </div>
+
+                    {(() => {
+                      let offers: any[] = [];
+                      try {
+                        offers = app.nbfcOfferJson ? JSON.parse(app.nbfcOfferJson) : [];
+                      } catch {
+                        offers = [];
+                      }
+                      if (!offers.length) {
+                        return (
+                          <p className="text-emerald-900 text-xs">
+                            Application initiated with InCred. If your offer is ready, launch the secure InCred Web Journey below.
+                          </p>
+                        );
+                      }
+                      return (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          {offers.map((o: any, idx: number) => (
+                            <div key={idx} className="p-3 bg-white rounded-lg border border-emerald-200 space-y-1">
+                              <div className="text-[10px] font-bold text-emerald-700 uppercase">{o.TYPE} OFFER</div>
+                              <div className="font-extrabold text-sm text-dada-950">
+                                Up to {formatINR(Number(o.LOAN_AMOUNT || 0) * 100)}
+                              </div>
+                              <div className="text-[11px] text-slate-600">
+                                {o.LOAN_RATE}% p.a. • Max {o.LOAN_MAX_TENURE}m • {o.PROCESSING_FEE}% PF
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      );
+                    })()}
+
+                    <div className="pt-1">
+                      <button
+                        type="button"
+                        onClick={() => handleOpenIncredLoginLink(app.id)}
+                        disabled={actionLoading === app.id}
+                        className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg text-xs flex items-center gap-2 shadow-sm disabled:opacity-50"
+                      >
+                        {actionLoading === app.id ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <ExternalLink className="w-4 h-4" />
+                        )}
+                        <span>Continue on InCred Web Journey (SSO)</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Resume InCred Submission if Payroll Loan was not yet sent to InCred */}
+                {app.productType === 'PAYROLL_LOAN' && !app.nbfcApplicationRef && app.status === 'SENT_TO_NBFC' && (
+                  <div className="p-5 rounded-xl bg-slate-50 border border-slate-200 space-y-3 text-xs">
+                    <div className="flex items-center justify-between">
+                      <div className="font-bold text-dada-950 flex items-center gap-2">
+                        <Landmark className="w-4 h-4 text-dada-900" />
+                        <span>Get Instant Offer from InCred NBFC</span>
+                      </div>
+                      {incredModalAppId !== app.id && (
+                        <button
+                          type="button"
+                          onClick={() => setIncredModalAppId(app.id)}
+                          className="px-3.5 py-2 bg-dada-900 hover:bg-dada-800 text-white font-bold rounded-lg text-xs"
+                        >
+                          Submit to InCred
+                        </button>
+                      )}
+                    </div>
+
+                    {incredModalAppId === app.id && (
+                      <div className="space-y-3 pt-2 border-t border-slate-200">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <input
+                            type="text"
+                            maxLength={10}
+                            placeholder="PAN (e.g. ABCDE1234F)"
+                            value={incredPan}
+                            onChange={(e) => setIncredPan(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
+                            className="p-2 rounded-lg border border-slate-300 text-xs font-mono uppercase bg-white"
+                          />
+                          <input
+                            type="text"
+                            maxLength={6}
+                            inputMode="numeric"
+                            placeholder="6-digit PIN Code (e.g. 400001)"
+                            value={incredPincode}
+                            onChange={(e) => setIncredPincode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                            className="p-2 rounded-lg border border-slate-300 text-xs font-mono bg-white"
+                          />
+                        </div>
+                        <label className="flex items-start gap-2 text-[11px] text-slate-700 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={incredConsent}
+                            onChange={(e) => setIncredConsent(e.target.checked)}
+                            className="mt-0.5 h-3.5 w-3.5"
+                          />
+                          <span>
+                            I authorize MintBridge (LSP) &amp; InCred Financial Services Ltd. to run dedupe and Equifax bureau checks.
+                          </span>
+                        </label>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleSubmitToIncred(app.id)}
+                            disabled={actionLoading === app.id || !incredConsent}
+                            className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg text-xs flex items-center gap-1.5 disabled:opacity-50"
+                          >
+                            {actionLoading === app.id && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                            <span>{actionLoading === app.id ? 'Fetching Offer (~20s)...' : 'Confirm & Fetch Offer'}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setIncredModalAppId(null)}
+                            className="px-3 py-2 bg-white border border-slate-300 text-slate-600 font-semibold rounded-lg text-xs"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 {/* Borrower Actions: KFS Acceptance & Cancellation */}
                 {app.status === 'APPROVED' && (

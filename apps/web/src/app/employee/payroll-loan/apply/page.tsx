@@ -1,21 +1,87 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { TrendingUp, ShieldCheck, AlertCircle, ArrowRight } from 'lucide-react';
+import Link from 'next/link';
+import {
+  ShieldCheck,
+  AlertCircle,
+  ArrowRight,
+  ExternalLink,
+  CheckCircle2,
+  XCircle,
+  Clock,
+  Loader2,
+  RefreshCw,
+  Landmark,
+} from 'lucide-react';
 import { apiRequest } from '@/lib/api';
 import { calculatePayrollLoanEmi } from '@dada/contracts';
 import { formatINR } from '@/lib/utils';
 
+interface IncredLoanOffer {
+  TYPE: 'PREAPPROVED' | 'BANKING' | string;
+  LOAN_AMOUNT: number;
+  LOAN_MAX_TENURE: number;
+  LOAN_RATE: number;
+  PROCESSING_FEE: number;
+}
+
+interface IncredSubmitResponse {
+  dedupe: { isAllowed: boolean; message?: string; allowedAfterDays?: number };
+  init?: { customerId: string; applicationId: string; partnerReference: string };
+  offerRequest?: { applicationId: string; requestId: string };
+  offerStatus?: {
+    applicationId: string;
+    requestId: string;
+    status: 'PENDING' | 'COMPLETED' | 'REJECTED' | 'ERROR';
+    offers: IncredLoanOffer[];
+    rejectReason?: string;
+    errorMessage?: string;
+  };
+  loginLink?: {
+    applicationId: string;
+    url?: string;
+    ttlSeconds?: number;
+    status?: string;
+    rejectReason?: string;
+  };
+}
+
+const RESIDENCE_OPTIONS = [
+  { value: '', label: 'Select Residence Type (Optional)' },
+  { value: 'OWNED_SELF_SPOUSE', label: 'Owned — Self / Spouse' },
+  { value: 'OWNED_BY_PARENTS', label: 'Owned — Parents' },
+  { value: 'OWNED_BY_FAMILY_MEMBER', label: 'Owned — Family Member' },
+  { value: 'RENTED_SELF_ALONE', label: 'Rented — Living Alone' },
+  { value: 'RENTED_SELF_WITH_FAMILY', label: 'Rented — With Family' },
+  { value: 'RENTED_WITH_FRIENDS_PL', label: 'Rented — With Friends' },
+  { value: 'RENTED_ACCOMMODATION_BY_EMPLOYER', label: 'Company Provided' },
+  { value: 'PAYING_GUEST_PL', label: 'Paying Guest (PG)' },
+  { value: 'HOSTEL_PL', label: 'Hostel' },
+];
+
 export default function PayrollLoanApplyPage() {
-  const router = useRouter();
   const [eligibility, setEligibility] = useState<any>(null);
   const [loanAmount, setLoanAmount] = useState(150000);
   const [tenure, setTenure] = useState(18);
   const [purpose, setPurpose] = useState('Home Renovation & Appliances');
+
+  // Production InCred PL_OMNI KYC & Bureau Consent fields
+  const [pan, setPan] = useState('');
+  const [pincode, setPincode] = useState('');
+  const [residenceType, setResidenceType] = useState('');
+  const [bureauConsent, setBureauConsent] = useState(false);
+
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [submitStage, setSubmitStage] = useState<string>('');
   const [error, setError] = useState<string | null>(null);
+
+  // Post-submit InCred decision state
+  const [createdAppId, setCreatedAppId] = useState<string | null>(null);
+  const [createdAppNumber, setCreatedAppNumber] = useState<string | null>(null);
+  const [incredResult, setIncredResult] = useState<IncredSubmitResponse | null>(null);
+  const [refreshingLink, setRefreshingLink] = useState(false);
 
   useEffect(() => {
     async function loadData() {
@@ -40,34 +106,313 @@ export default function PayrollLoanApplyPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSubmitting(true);
     setError(null);
 
+    const cleanPan = pan.trim().toUpperCase();
+    const cleanPincode = pincode.replace(/\D/g, '');
+
+    if (!/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(cleanPan)) {
+      setError('Please enter a valid 10-character PAN (e.g., ABCDE1234F).');
+      return;
+    }
+    if (!/^\d{6}$/.test(cleanPincode)) {
+      setError('Please enter a valid 6-digit residential PIN code.');
+      return;
+    }
+    if (!bureauConsent) {
+      setError('Explicit Equifax credit bureau consent is mandatory under RBI Digital Lending Guidelines.');
+      return;
+    }
+
+    setSubmitting(true);
+
     try {
-      await apiRequest('/payroll-loans/apply', {
-        method: 'POST',
-        body: JSON.stringify({
-          requestedAmountPaise: loanAmount * 100,
-          tenureMonths: tenure,
-          purpose,
-        }),
-      });
-      router.push('/employee/applications');
+      let appId = createdAppId;
+      let appNumber = createdAppNumber;
+
+      if (!appId) {
+        setSubmitStage('Creating MintBridge loan application...');
+        const created = await apiRequest('/payroll-loans/apply', {
+          method: 'POST',
+          body: JSON.stringify({
+            requestedAmountPaise: loanAmount * 100,
+            tenureMonths: tenure,
+            purpose,
+          }),
+        });
+        appId = created.id;
+        appNumber = created.applicationNumber;
+        setCreatedAppId(appId);
+        setCreatedAppNumber(appNumber);
+      }
+
+      setSubmitStage(
+        'Submitting to InCred NBFC: running dedupe, bureau pull & generating personalized offer (may take ~20s)...',
+      );
+      const incredRes = await apiRequest<IncredSubmitResponse>(
+        `/nbfc/incred/applications/${appId}/submit`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            unmaskedPan: cleanPan,
+            pincode: cleanPincode,
+            ...(residenceType ? { residenceType } : {}),
+            bureauConsentGranted: true,
+            bureauConsentAt: new Date().toISOString(),
+          }),
+        },
+      );
+
+      setIncredResult(incredRes);
+      setPan(''); // Clear raw PAN from client memory once transmitted
     } catch (err: any) {
-      setError(err.message || 'Loan submission failed');
+      setError(err.message || 'Loan submission to InCred failed');
     } finally {
       setSubmitting(false);
+      setSubmitStage('');
     }
   };
 
-  if (loading) return <div className="p-8 text-center text-sm">Checking loan eligibility...</div>;
+  const handleOpenIncredJourney = async () => {
+    if (!createdAppId) return;
+    setRefreshingLink(true);
+    setError(null);
+    try {
+      const link = await apiRequest<{ url?: string; ttlSeconds?: number; rejectReason?: string }>(
+        `/nbfc/incred/applications/${createdAppId}/login-link`,
+      );
+      if (link?.url) {
+        setIncredResult((prev) =>
+          prev
+            ? {
+                ...prev,
+                loginLink: {
+                  applicationId: prev.init?.applicationId || createdAppId,
+                  url: link.url,
+                  ttlSeconds: link.ttlSeconds,
+                },
+              }
+            : prev,
+        );
+        window.open(link.url, '_blank', 'noopener,noreferrer');
+      } else {
+        setError(link?.rejectReason || 'Offer is still being finalized. Please retry in a few seconds.');
+      }
+    } catch (err: any) {
+      setError(err.message || 'Unable to generate InCred SSO login link.');
+    } finally {
+      setRefreshingLink(false);
+    }
+  };
 
+  if (loading) {
+    return <div className="p-8 text-center text-sm text-slate-500">Checking loan eligibility...</div>;
+  }
+
+  // Stage 2: Instant InCred Decision & SSO Handoff Screen
+  if (incredResult) {
+    const isDedupeRejected = incredResult.dedupe && !incredResult.dedupe.isAllowed;
+    const offerStatus = incredResult.offerStatus?.status;
+    const offers = incredResult.offerStatus?.offers || [];
+    const isRejected = isDedupeRejected || offerStatus === 'REJECTED';
+    const isApproved = offerStatus === 'COMPLETED' && offers.length > 0;
+
+    return (
+      <div className="max-w-2xl mx-auto space-y-6">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-extrabold text-dada-950">Partner NBFC Offer Decision</h1>
+          <p className="text-xs text-slate-500">
+            Application <span className="font-semibold text-slate-700">{createdAppNumber}</span> •
+            Underwritten directly by <span className="font-semibold text-slate-700">InCred Financial Services Ltd.</span>
+          </p>
+        </div>
+
+        {error && (
+          <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-xs flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        {isApproved && (
+          <div className="bg-white p-8 rounded-2xl border border-emerald-200 shadow-sm space-y-6">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                <CheckCircle2 className="w-6 h-6" />
+              </div>
+              <div>
+                <h2 className="text-lg font-extrabold text-emerald-950">
+                  Congratulations! Your InCred Offer is Ready
+                </h2>
+                <p className="text-xs text-slate-600 mt-0.5">
+                  Complete KYC, Key Fact Statement (KFS) e-Sign, and mandate setup directly on InCred&apos;s
+                  secure web journey for direct bank disbursement.
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              {offers.map((offer, idx) => (
+                <div
+                  key={idx}
+                  className="p-5 rounded-xl bg-slate-50 border border-slate-200 space-y-3"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                      <Landmark className="w-3.5 h-3.5" />
+                      {offer.TYPE} OFFER
+                    </span>
+                    <span className="text-xs text-slate-500">
+                      InCred Ref: <span className="font-mono font-semibold">{incredResult.init?.applicationId}</span>
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-1">
+                    <div>
+                      <div className="text-[11px] text-slate-500">Max Sanction Amount</div>
+                      <div className="text-lg font-extrabold text-dada-950">
+                        {formatINR(offer.LOAN_AMOUNT * 100)}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[11px] text-slate-500">Interest Rate</div>
+                      <div className="text-base font-bold text-emerald-700">{offer.LOAN_RATE}% p.a.</div>
+                    </div>
+                    <div>
+                      <div className="text-[11px] text-slate-500">Max Tenure</div>
+                      <div className="text-base font-bold text-slate-900">{offer.LOAN_MAX_TENURE} Months</div>
+                    </div>
+                    <div>
+                      <div className="text-[11px] text-slate-500">Processing Fee</div>
+                      <div className="text-base font-bold text-slate-900">{offer.PROCESSING_FEE}%</div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-3 pt-2">
+              {incredResult.loginLink?.url ? (
+                <a
+                  href={incredResult.loginLink.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex-1 py-3.5 px-5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-sm transition-all shadow-md flex items-center justify-center gap-2"
+                >
+                  <span>Continue on InCred Web Journey</span>
+                  <ExternalLink className="w-4 h-4" />
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleOpenIncredJourney}
+                  disabled={refreshingLink}
+                  className="flex-1 py-3.5 px-5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-sm transition-all shadow-md flex items-center justify-center gap-2 disabled:opacity-50"
+                >
+                  {refreshingLink ? <Loader2 className="w-4 h-4 animate-spin" /> : <ExternalLink className="w-4 h-4" />}
+                  <span>Launch InCred Web Journey</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={handleOpenIncredJourney}
+                disabled={refreshingLink}
+                className="py-3.5 px-4 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 disabled:opacity-50"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${refreshingLink ? 'animate-spin' : ''}`} />
+                <span>Refresh SSO Link</span>
+              </button>
+            </div>
+
+            <div className="text-[11px] text-slate-500 flex items-center justify-between pt-2 border-t border-slate-100">
+              <span>Zero custody of funds — disbursement is made directly by InCred to your salary bank account.</span>
+              <Link href="/employee/applications" className="text-dada-900 font-bold hover:underline shrink-0 ml-3">
+                View My Applications →
+              </Link>
+            </div>
+          </div>
+        )}
+
+        {!isApproved && !isRejected && (
+          <div className="bg-white p-8 rounded-2xl border border-amber-200 shadow-sm space-y-5">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                <Clock className="w-6 h-6" />
+              </div>
+              <div>
+                <h2 className="text-lg font-extrabold text-amber-950">Offer Generation In Progress</h2>
+                <p className="text-xs text-slate-600 mt-1">
+                  InCred is still completing your credit bureau evaluation (Ref:{' '}
+                  <span className="font-mono font-semibold">{incredResult.init?.applicationId}</span>). You can
+                  retry launching the InCred journey in a few seconds or track status in My Applications.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={handleOpenIncredJourney}
+                disabled={refreshingLink}
+                className="px-5 py-2.5 bg-dada-900 hover:bg-dada-800 text-white font-bold rounded-xl text-xs flex items-center gap-2 disabled:opacity-50"
+              >
+                {refreshingLink ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
+                <span>Check & Open InCred Journey</span>
+              </button>
+              <Link
+                href="/employee/applications"
+                className="px-4 py-2.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold rounded-xl text-xs"
+              >
+                Go to My Applications
+              </Link>
+            </div>
+          </div>
+        )}
+
+        {isRejected && (
+          <div className="bg-white p-8 rounded-2xl border border-rose-200 shadow-sm space-y-5">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-full bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
+                <XCircle className="w-6 h-6" />
+              </div>
+              <div>
+                <h2 className="text-lg font-extrabold text-rose-950">Application Not Approved by Partner NBFC</h2>
+                <p className="text-xs text-rose-800 mt-1">
+                  Reason:{' '}
+                  <span className="font-semibold">
+                    {incredResult.dedupe?.message ||
+                      incredResult.offerStatus?.rejectReason ||
+                      'Did not meet current NBFC underwriting policy criteria.'}
+                  </span>
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-3">
+              <Link
+                href="/employee/applications"
+                className="px-5 py-2.5 bg-dada-900 hover:bg-dada-800 text-white font-bold rounded-xl text-xs"
+              >
+                View Application History
+              </Link>
+              <Link
+                href="/employee/ewa"
+                className="px-4 py-2.5 bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold rounded-xl text-xs"
+              >
+                Check Earned Wage Access (EWA)
+              </Link>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // Stage 1: Loan Application + NBFC Verification & Consent Form
   return (
     <div className="max-w-2xl mx-auto space-y-8">
       <div className="space-y-2">
         <h1 className="text-2xl font-extrabold text-dada-950">Apply for Corporate Payroll Loan</h1>
         <p className="text-xs text-slate-500">
-          Salary-linked personal loan with reducing balance EMI and automated payroll deduction.
+          Salary-linked personal loan underwritten directly by RBI-regulated partner NBFC (InCred Financial Services Ltd.).
         </p>
       </div>
 
@@ -92,6 +437,7 @@ export default function PayrollLoanApplyPage() {
             step="5000"
             value={loanAmount}
             onChange={(e) => setLoanAmount(Number(e.target.value))}
+            disabled={submitting}
             className="w-full h-2.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-emerald-600"
           />
           <div className="flex justify-between text-xs text-slate-400 font-medium">
@@ -110,6 +456,7 @@ export default function PayrollLoanApplyPage() {
               <button
                 key={t}
                 type="button"
+                disabled={submitting}
                 onClick={() => setTenure(t)}
                 className={`py-2.5 text-xs font-bold rounded-lg border transition-all ${
                   tenure === t
@@ -130,6 +477,7 @@ export default function PayrollLoanApplyPage() {
           </label>
           <select
             value={purpose}
+            disabled={submitting}
             onChange={(e) => setPurpose(e.target.value)}
             className="w-full p-2.5 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
           >
@@ -141,6 +489,65 @@ export default function PayrollLoanApplyPage() {
           </select>
         </div>
 
+        {/* NBFC Underwriting & KYC Verification Inputs */}
+        <div className="pt-4 border-t border-slate-100 space-y-4">
+          <div className="flex items-center gap-2 text-xs font-bold text-dada-950 uppercase tracking-wider">
+            <ShieldCheck className="w-4 h-4 text-emerald-600" />
+            <span>Instant NBFC Offer Verification (InCred PL_OMNI)</span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-slate-700">
+                PAN Number <span className="text-rose-500">*</span>
+              </label>
+              <input
+                type="text"
+                required
+                maxLength={10}
+                disabled={submitting}
+                placeholder="ABCDE1234F"
+                value={pan}
+                onChange={(e) => setPan(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
+                className="w-full p-2.5 rounded-lg border border-slate-300 text-sm font-mono uppercase focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-slate-700">
+                Current Residential PIN Code <span className="text-rose-500">*</span>
+              </label>
+              <input
+                type="text"
+                required
+                inputMode="numeric"
+                maxLength={6}
+                disabled={submitting}
+                placeholder="400001"
+                value={pincode}
+                onChange={(e) => setPincode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                className="w-full p-2.5 rounded-lg border border-slate-300 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="block text-xs font-semibold text-slate-700">Residence Type (Optional)</label>
+            <select
+              value={residenceType}
+              disabled={submitting}
+              onChange={(e) => setResidenceType(e.target.value)}
+              className="w-full p-2.5 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            >
+              {RESIDENCE_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
         {/* Real-time EMI Breakdown */}
         <div className="p-5 rounded-xl bg-slate-50 border border-slate-200 space-y-3 text-xs">
           <div className="flex justify-between font-bold text-sm text-dada-950">
@@ -148,7 +555,7 @@ export default function PayrollLoanApplyPage() {
             <span className="text-emerald-600 text-base">{formatINR(emiDetails.monthlyEmiPaise)}</span>
           </div>
           <div className="flex justify-between text-slate-600">
-            <span>Annual Interest Rate:</span>
+            <span>Indicative Annual Interest Rate:</span>
             <span className="font-semibold">{eligibility?.policy?.annualInterestRatePercent || 14.5}% p.a. (reducing)</span>
           </div>
           <div className="flex justify-between text-slate-600">
@@ -165,13 +572,46 @@ export default function PayrollLoanApplyPage() {
           </div>
         </div>
 
+        {/* Explicit RBI & Equifax Credit Bureau Consent */}
+        <label className="flex items-start gap-3 p-4 rounded-xl bg-blue-50/70 border border-blue-200 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={bureauConsent}
+            disabled={submitting}
+            onChange={(e) => setBureauConsent(e.target.checked)}
+            className="mt-0.5 h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+          />
+          <span className="text-[11px] leading-relaxed text-slate-700">
+            <strong>Credit Bureau &amp; LSP Consent (RBI Digital Lending Guidelines):</strong> I hereby
+            authorize MintBridge (Dada Advisory Services LLP, acting strictly as an LSP) and its RBI-regulated
+            partner NBFC <strong>InCred Financial Services Ltd.</strong> to perform dedupe checks, fetch my
+            credit report from Equifax/credit bureaus, and generate a personalized loan offer.
+          </span>
+        </label>
+
+        {submitting && submitStage && (
+          <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs flex items-center gap-3">
+            <Loader2 className="w-4 h-4 animate-spin text-emerald-700 shrink-0" />
+            <span>{submitStage}</span>
+          </div>
+        )}
+
         <button
           type="submit"
-          disabled={submitting}
+          disabled={submitting || !bureauConsent}
           className="w-full py-3.5 bg-dada-900 hover:bg-dada-800 text-white font-bold rounded-xl text-sm transition-all shadow-md flex items-center justify-center gap-2 disabled:opacity-50"
         >
-          {submitting ? <span>Forwarding to NBFC...</span> : <span>Submit Loan Application</span>}
-          <ArrowRight className="w-4 h-4" />
+          {submitting ? (
+            <>
+              <Loader2 className="w-4 h-4 animate-spin" />
+              <span>Fetching Live Offer from InCred...</span>
+            </>
+          ) : (
+            <>
+              <span>Submit &amp; Check Instant Offer with InCred</span>
+              <ArrowRight className="w-4 h-4" />
+            </>
+          )}
         </button>
       </form>
     </div>
