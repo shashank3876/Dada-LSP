@@ -292,7 +292,7 @@ export class IncredNbfcAdapter {
       ],
       ADDRESS: [
         {
-          PINCODE: cleanPincode,
+          PINCODE: Number(cleanPincode),
           ...(input.residenceType ? { RESIDENCE_TYPE: input.residenceType } : {}),
         },
       ],
@@ -467,8 +467,8 @@ export class IncredNbfcAdapter {
   }
 
   /**
-   * Polls Offer Status up to `maxAttempts` (default 3) at `intervalMs` (default 5000ms),
-   * matching InCred's recommendation (5s, 10s, 15s).
+   * Polls Offer Status up to `maxAttempts` (default 6) at `intervalMs` (default 5000ms),
+   * covering up to 30 seconds for live bureau/offer generation before falling back to webhooks.
    */
   async pollOfferUntilSettled(
     applicationId: string,
@@ -479,7 +479,7 @@ export class IncredNbfcAdapter {
       sandboxHints?: { pan?: string; netMonthlySalaryInr?: number };
     },
   ): Promise<IncredOfferStatusResult> {
-    const maxAttempts = options?.maxAttempts ?? 3;
+    const maxAttempts = options?.maxAttempts ?? 6;
     const intervalMs = options?.intervalMs ?? (this.isLiveMode ? 5000 : 0);
 
     let lastResult: IncredOfferStatusResult = {
