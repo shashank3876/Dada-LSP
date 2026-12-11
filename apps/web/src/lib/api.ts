@@ -13,6 +13,7 @@ export function getAuthToken(): string | null {
 export function setAuthToken(token: string) {
   if (typeof window !== 'undefined') {
     localStorage.setItem('dada_auth_token', token);
+    window.dispatchEvent(new Event('dada-auth-changed'));
   }
 }
 
@@ -20,6 +21,7 @@ export function clearAuthToken() {
   if (typeof window !== 'undefined') {
     localStorage.removeItem('dada_auth_token');
     localStorage.removeItem('dada_user_profile');
+    window.dispatchEvent(new Event('dada-auth-changed'));
   }
 }
 

@@ -17,6 +17,10 @@ import {
 import { apiRequest } from '@/lib/api';
 import { calculatePayrollLoanEmi } from '@dada/contracts';
 import { formatINR } from '@/lib/utils';
+import {
+  IncredLifecycleStepper,
+  buildIncredStepsFromResult,
+} from '@/components/incred/IncredLifecycleStepper';
 
 interface IncredLoanOffer {
   TYPE: 'PREAPPROVED' | 'BANKING' | string;
@@ -75,6 +79,7 @@ export default function PayrollLoanApplyPage() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [submitStage, setSubmitStage] = useState<string>('');
+  const [activeStepIndex, setActiveStepIndex] = useState<number>(0);
   const [error, setError] = useState<string | null>(null);
 
   // Post-submit InCred decision state
@@ -125,13 +130,16 @@ export default function PayrollLoanApplyPage() {
     }
 
     setSubmitting(true);
+    setActiveStepIndex(0);
+
+    let progressTimers: ReturnType<typeof setTimeout>[] = [];
 
     try {
       let appId = createdAppId;
       let appNumber = createdAppNumber;
 
       if (!appId) {
-        setSubmitStage('Creating MintBridge loan application...');
+        setSubmitStage('Step 1/6: Creating MintBridge loan application...');
         const created = await apiRequest('/payroll-loans/apply', {
           method: 'POST',
           body: JSON.stringify({
@@ -150,9 +158,24 @@ export default function PayrollLoanApplyPage() {
         setCreatedAppNumber(appNumber);
       }
 
-      setSubmitStage(
-        'Submitting to InCred NBFC: running dedupe, bureau pull & generating personalized offer (may take ~20s)...',
-      );
+      // Advance UI lifecycle indicator through backend InCred API stages while the server orchestrates them
+      setActiveStepIndex(1);
+      setSubmitStage('Step 2/6: Running InCred SHA-256 Dedupe check...');
+      progressTimers = [
+        setTimeout(() => {
+          setActiveStepIndex(2);
+          setSubmitStage('Step 3/6: Initiating application with InCred PL_OMNI...');
+        }, 1800),
+        setTimeout(() => {
+          setActiveStepIndex(3);
+          setSubmitStage('Step 4/6: Triggering Equifax credit bureau pull & offer request...');
+        }, 4000),
+        setTimeout(() => {
+          setActiveStepIndex(4);
+          setSubmitStage('Step 5/6: Polling InCred underwriting engine for personalized offer (~15-20s)...');
+        }, 6500),
+      ];
+
       const incredRes = await apiRequest<IncredSubmitResponse>(
         `/nbfc/incred/applications/${appId}/submit`,
         {
@@ -172,6 +195,7 @@ export default function PayrollLoanApplyPage() {
     } catch (err: any) {
       setError(err.message || 'Loan submission to InCred failed');
     } finally {
+      progressTimers.forEach((t) => clearTimeout(t));
       setSubmitting(false);
       setSubmitStage('');
     }
@@ -406,6 +430,15 @@ export default function PayrollLoanApplyPage() {
             </div>
           </div>
         )}
+
+        {/* Full InCred Backend API Lifecycle Summary */}
+        <IncredLifecycleStepper
+          steps={buildIncredStepsFromResult({
+            createdAppNumber,
+            incredResult,
+          })}
+          title="InCred API Execution Lifecycle"
+        />
       </div>
     );
   }
@@ -593,10 +626,22 @@ export default function PayrollLoanApplyPage() {
           </span>
         </label>
 
-        {submitting && submitStage && (
-          <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs flex items-center gap-3">
-            <Loader2 className="w-4 h-4 animate-spin text-emerald-700 shrink-0" />
-            <span>{submitStage}</span>
+        {submitting && (
+          <div className="space-y-3">
+            {submitStage && (
+              <div className="p-3.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-900 text-xs flex items-center gap-3">
+                <Loader2 className="w-4 h-4 animate-spin text-blue-700 shrink-0" />
+                <span className="font-semibold">{submitStage}</span>
+              </div>
+            )}
+            <IncredLifecycleStepper
+              steps={buildIncredStepsFromResult({
+                isSubmitting: true,
+                activeStepIndex,
+                createdAppNumber,
+              })}
+              title="Live InCred Backend API Progress"
+            />
           </div>
         )}
 

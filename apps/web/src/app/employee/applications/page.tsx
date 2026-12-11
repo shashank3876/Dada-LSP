@@ -2,12 +2,26 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { FileText, CheckCircle2, Clock, Landmark, AlertCircle, FileCheck, XCircle, ArrowRight, ShieldCheck, ExternalLink, Loader2 } from 'lucide-react';
+import { FileText, CheckCircle2, Clock, Landmark, AlertCircle, FileCheck, XCircle, ArrowRight, ShieldCheck, ExternalLink, Loader2, ChevronDown, ChevronUp } from 'lucide-react';
 import { apiRequest } from '@/lib/api';
 import { formatINR } from '@/lib/utils';
+import {
+  IncredLifecycleStepper,
+  buildIncredStepsFromApplication,
+} from '@/components/incred/IncredLifecycleStepper';
+
+const INACTIVE_STATUSES = new Set([
+  'REJECTED',
+  'REJECTED_BY_BORROWER',
+  'CANCELLED',
+  'CLOSED',
+  'EXPIRED',
+  'DISBURSED',
+]);
 
 export default function ApplicationsTrackerPage() {
   const [applications, setApplications] = useState<any[]>([]);
+  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -20,13 +34,46 @@ export default function ApplicationsTrackerPage() {
   async function loadApps() {
     try {
       const res = await apiRequest('/loan-applications');
-      setApplications(res || []);
+      const activeSorted = (res || [])
+        .filter((app: any) => !INACTIVE_STATUSES.has(app.status))
+        .sort(
+          (a: any, b: any) =>
+            new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+        );
+      setApplications(activeSorted);
+      setExpandedIds((prev) => {
+        // Keep existing user toggles; by default open only the most recent (top) application
+        if (Object.keys(prev).length > 0) return prev;
+        if (activeSorted.length > 0) {
+          return { [activeSorted[0].id]: true };
+        }
+        return {};
+      });
     } catch (err) {
       console.error(err);
     } finally {
       setLoading(false);
     }
   }
+
+  const toggleExpand = (appId: string) => {
+    setExpandedIds((prev) => ({ ...prev, [appId]: !prev[appId] }));
+  };
+
+  const allExpanded =
+    applications.length > 0 && applications.every((app) => Boolean(expandedIds[app.id]));
+
+  const toggleAll = () => {
+    if (allExpanded) {
+      setExpandedIds({});
+    } else {
+      const next: Record<string, boolean> = {};
+      applications.forEach((app) => {
+        next[app.id] = true;
+      });
+      setExpandedIds(next);
+    }
+  };
 
   useEffect(() => {
     loadApps();
@@ -123,12 +170,24 @@ export default function ApplicationsTrackerPage() {
   if (loading) return <div className="p-8 text-center text-sm font-semibold text-slate-500">Loading applications...</div>;
 
   return (
-    <div className="max-w-4xl mx-auto space-y-8">
-      <div className="space-y-2">
-        <h1 className="text-2xl font-extrabold text-dada-950">Loan Applications Tracker</h1>
-        <p className="text-xs text-slate-500">
-          Track end-to-end lifecycle from initial eligibility check to partner NBFC direct disbursement.
-        </p>
+    <div className="max-w-4xl mx-auto space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div className="space-y-1.5">
+          <h1 className="text-2xl font-extrabold text-dada-950">Active Loan Applications</h1>
+          <p className="text-xs text-slate-500">
+            Showing active in-progress applications (most recent first). Click Open / Close on any application to view details.
+          </p>
+        </div>
+        {applications.length > 1 && (
+          <button
+            type="button"
+            onClick={toggleAll}
+            className="self-start sm:self-auto px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center gap-1.5 shadow-sm transition-all"
+          >
+            {allExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+            <span>{allExpanded ? 'Collapse All' : 'Expand All'}</span>
+          </button>
+        )}
       </div>
 
       {message && (
@@ -150,9 +209,9 @@ export default function ApplicationsTrackerPage() {
           <div className="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
             <FileText className="w-6 h-6" />
           </div>
-          <h3 className="text-lg font-bold text-dada-950">No Applications Submitted</h3>
+          <h3 className="text-lg font-bold text-dada-950">No Active Applications</h3>
           <p className="text-xs text-slate-500 max-w-md mx-auto">
-            You haven't submitted any Earned Wage Access withdrawals or Corporate Payroll Loan applications yet.
+            You don&apos;t have any active Earned Wage Access or Corporate Payroll Loan applications in progress right now.
           </p>
           <div className="flex items-center justify-center gap-3 pt-2">
             <Link
@@ -170,8 +229,9 @@ export default function ApplicationsTrackerPage() {
           </div>
         </div>
       ) : (
-        <div className="space-y-6">
-          {applications.map((app) => {
+        <div className="space-y-4">
+          {applications.map((app, index) => {
+            const isExpanded = Boolean(expandedIds[app.id]);
             const isDisbursed = app.status === 'DISBURSED';
             const isApproved =
               app.status === 'APPROVED' ||
@@ -179,41 +239,76 @@ export default function ApplicationsTrackerPage() {
               app.status === 'ESIGN_PENDING' ||
               app.status === 'DISBURSEMENT_PENDING' ||
               isDisbursed;
-            const isSent = app.status === 'SENT_TO_NBFC' || isApproved;
+            const isSent =
+              app.status === 'SENT_TO_NBFC' ||
+              app.status === 'NBFC_REVIEW_PENDING' ||
+              isApproved;
 
             return (
-              <div key={app.id} className="bg-white rounded-2xl border border-slate-200 p-6 md:p-8 shadow-sm space-y-6">
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+              <div key={app.id} className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div
+                  onClick={() => toggleExpand(app.id)}
+                  className={`p-5 md:px-6 flex flex-col md:flex-row md:items-center justify-between gap-4 cursor-pointer hover:bg-slate-50/70 transition-colors ${
+                    isExpanded ? 'border-b border-slate-100' : ''
+                  }`}
+                >
                   <div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-extrabold text-lg text-dada-950">{app.applicationNumber}</span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-extrabold text-base md:text-lg text-dada-950">{app.applicationNumber}</span>
                       <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-800">
                         {app.productType === 'EWA' ? 'Earned Wage Access' : 'Payroll Loan'}
                       </span>
+                      {index === 0 && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">
+                          Most Recent
+                        </span>
+                      )}
                     </div>
                     <div className="text-xs text-slate-500 mt-1">
-                      Submitted on: {new Date(app.createdAt).toLocaleDateString('en-IN')} • Underwriter:{' '}
+                      Submitted on: {new Date(app.createdAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })} • Underwriter:{' '}
                       {app.nbfcPartner?.name || 'ABC Finance Limited'}
                     </div>
                   </div>
 
-                  <div className="text-right">
-                    <div className="text-2xl font-extrabold text-dada-950">
-                      {formatINR(app.requestedAmountPaise)}
+                  <div className="flex items-center justify-between md:justify-end gap-4">
+                    <div className="text-left md:text-right">
+                      <div className="text-xl md:text-2xl font-extrabold text-dada-950">
+                        {formatINR(app.requestedAmountPaise)}
+                      </div>
+                      <div
+                        className={`text-xs font-bold mt-0.5 ${
+                          app.status === 'DISBURSED' || app.status === 'APPROVED'
+                            ? 'text-emerald-600'
+                            : app.status === 'REJECTED' || app.status === 'CANCELLED'
+                            ? 'text-rose-600'
+                            : 'text-blue-600'
+                        }`}
+                      >
+                        {app.status.replace(/_/g, ' ')}
+                      </div>
                     </div>
-                    <div
-                      className={`text-xs font-bold mt-0.5 ${
-                        app.status === 'DISBURSED'
-                          ? 'text-emerald-600'
-                          : app.status === 'REJECTED' || app.status === 'CANCELLED'
-                          ? 'text-rose-600'
-                          : 'text-blue-600'
-                      }`}
+
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleExpand(app.id);
+                      }}
+                      aria-expanded={isExpanded}
+                      className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 flex items-center gap-1 shrink-0 transition-all"
                     >
-                      {app.status.replace(/_/g, ' ')}
-                    </div>
+                      <span>{isExpanded ? 'Close' : 'Open'}</span>
+                      {isExpanded ? (
+                        <ChevronUp className="w-3.5 h-3.5" />
+                      ) : (
+                        <ChevronDown className="w-3.5 h-3.5" />
+                      )}
+                    </button>
                   </div>
                 </div>
+
+                {isExpanded && (
+                <div className="p-6 md:p-8 space-y-6">
 
                 {/* State Machine Stepper */}
                 <div className="py-2">
@@ -256,6 +351,15 @@ export default function ApplicationsTrackerPage() {
                     </div>
                   </div>
                 </div>
+
+                {/* InCred PL_OMNI Backend API Lifecycle (for all Payroll Loans) */}
+                {app.productType === 'PAYROLL_LOAN' && (
+                  <IncredLifecycleStepper
+                    steps={buildIncredStepsFromApplication(app)}
+                    title="InCred PL_OMNI API Lifecycle"
+                    compact
+                  />
+                )}
 
                 {/* InCred PL_OMNI Live Offer & SSO Handoff */}
                 {app.productType === 'PAYROLL_LOAN' && app.nbfcCustomerId && app.nbfcApplicationRef && app.status !== 'REJECTED' && app.status !== 'DISBURSED' && (
@@ -493,6 +597,8 @@ export default function ApplicationsTrackerPage() {
                     ))}
                   </div>
                 </div>
+                </div>
+                )}
               </div>
             );
           })}

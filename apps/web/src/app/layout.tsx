@@ -1,8 +1,6 @@
 import './globals.css';
 import type { Metadata } from 'next';
-import Navbar from '@/components/layout/Navbar';
-import Footer from '@/components/layout/Footer';
-import FloatingWhatsApp from '@/components/common/FloatingWhatsApp';
+import AppShell from '@/components/layout/AppShell';
 
 export const metadata: Metadata = {
   title: 'MintBridge | A Digital Lending Platform by Dada Advisory Services LLP',
@@ -29,10 +27,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className="min-h-screen flex flex-col justify-between">
-        <Navbar />
-        <main className="flex-grow">{children}</main>
-        <Footer />
-        <FloatingWhatsApp />
+        <AppShell>{children}</AppShell>
       </body>
     </html>
   );
