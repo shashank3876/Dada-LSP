@@ -3,8 +3,13 @@ import {
   NotFoundException,
   BadRequestException,
   ForbiddenException,
+  Optional,
 } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma.service';
+import {
+  NotificationsService,
+  NotificationType,
+} from '../notifications/notifications.service';
 import {
   ApplicationStatus,
   canTransitionApplication,
@@ -12,7 +17,10 @@ import {
 
 @Injectable()
 export class LoanApplicationsService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    @Optional() private notificationsService?: NotificationsService,
+  ) {}
 
   async findAll(
     options: { productType?: string; status?: string; employeeId?: string; organizationId?: string },
@@ -294,7 +302,95 @@ export class LoanApplicationsService {
       });
     });
 
-    return updated;
+    if (this.notificationsService) {
+      const amountPaise = app.approvedAmountPaise || app.requestedAmountPaise;
+      const amountInr = Math.round(amountPaise / 100).toLocaleString('en-IN');
+      const productLabel = app.productType === 'EWA' ? 'EWA withdrawal' : 'Payroll Loan';
+
+      const stepMap: Partial<
+        Record<
+          ApplicationStatus,
+          { title: string; message: string; type: NotificationType; stepLabel: string; linkUrl?: string }
+        >
+      > = {
+        [ApplicationStatus.SUBMITTED]: {
+          title: 'Application Submitted',
+          message: `Your ${productLabel} application (${app.applicationNumber}) for ₹${amountInr} has been submitted.`,
+          type: 'INFO',
+          stepLabel: 'Submitted',
+        },
+        [ApplicationStatus.APPROVED]: {
+          title: 'Loan Application Approved!',
+          message: `Great news! Your ${productLabel} application (${app.applicationNumber}) for ₹${amountInr} has been approved. Please review and accept your Key Fact Statement (KFS).`,
+          type: 'SUCCESS',
+          stepLabel: 'Approved',
+        },
+        [ApplicationStatus.OFFER_ACCEPTED]: {
+          title: 'Key Fact Statement (KFS) Accepted',
+          message: `You have accepted the KFS & loan offer for ${app.applicationNumber} (₹${amountInr}). Proceed to e-Sign and mandate setup.`,
+          type: 'SUCCESS',
+          stepLabel: 'Offer Accepted',
+        },
+        [ApplicationStatus.ESIGN_PENDING]: {
+          title: 'Action Required: e-Sign Agreement',
+          message: `Your loan agreement for ${app.applicationNumber} is ready. Please complete digital e-Sign to move closer to disbursement.`,
+          type: 'WARNING',
+          stepLabel: 'e-Sign Pending',
+        },
+        [ApplicationStatus.MANDATE_PENDING]: {
+          title: 'Action Required: e-NACH Mandate Setup',
+          message: `Please complete the e-NACH repayment mandate for ${app.applicationNumber} so funds can be released to your salary account.`,
+          type: 'WARNING',
+          stepLabel: 'Mandate Pending',
+        },
+        [ApplicationStatus.READY_FOR_DISBURSEMENT]: {
+          title: 'Ready for Disbursement',
+          message: `All verifications and documents for ${app.applicationNumber} are complete. Your loan is queued for disbursement.`,
+          type: 'SUCCESS',
+          stepLabel: 'Ready for Disbursement',
+        },
+        [ApplicationStatus.DISBURSEMENT_PENDING]: {
+          title: 'Disbursement Initiated',
+          message: `Disbursement of ₹${amountInr} for ${app.applicationNumber} has been initiated to your verified salary bank account.`,
+          type: 'INFO',
+          stepLabel: 'Disbursement Pending',
+        },
+        [ApplicationStatus.DISBURSED]: {
+          title: 'Loan Disbursed!',
+          message: `₹${amountInr} for application ${app.applicationNumber} has been disbursed directly to your salary bank account.`,
+          type: 'SUCCESS',
+          stepLabel: 'Disbursed',
+          linkUrl: '/employee/loans',
+        },
+        [ApplicationStatus.REJECTED]: {
+          title: 'Loan Application Declined',
+          message: `Your ${productLabel} application (${app.applicationNumber}) could not be approved.${remarks ? ` Reason: ${remarks}` : ''}`,
+          type: 'ALERT',
+          stepLabel: 'Declined',
+        },
+        [ApplicationStatus.CANCELLED]: {
+          title: 'Loan Application Cancelled',
+          message: `Your ${productLabel} application (${app.applicationNumber}) has been cancelled.`,
+          type: 'WARNING',
+          stepLabel: 'Cancelled',
+        },
+      };
+
+      const cfg = stepMap[toStatus];
+      if (cfg) {
+        await this.notificationsService.notifyEmployeeLoanStep({
+          employeeId: app.employeeId,
+          title: cfg.title,
+          message: cfg.message,
+          type: cfg.type,
+          linkUrl: cfg.linkUrl || '/employee/applications',
+          applicationNumber: app.applicationNumber,
+          productType: app.productType,
+          stepLabel: cfg.stepLabel,
+          amountPaise,
+        });
+      }
+    }
 
     return updated;
   }

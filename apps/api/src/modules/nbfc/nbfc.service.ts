@@ -12,6 +12,10 @@ import { ApplicationStatus, canTransitionApplication } from '@dada/contracts';
 import * as crypto from 'crypto';
 import { IncredNbfcAdapter } from './providers/incred-nbfc.adapter';
 import {
+  NotificationsService,
+  NotificationType,
+} from '../notifications/notifications.service';
+import {
   IncredGender,
   IncredResidenceType,
   IncredSubmitAndPollResult,
@@ -46,6 +50,7 @@ export class NbfcService {
   constructor(
     private prisma: PrismaService,
     @Optional() private incredAdapter?: IncredNbfcAdapter,
+    @Optional() private notificationsService?: NotificationsService,
   ) {}
 
   async getPartners() {
@@ -132,9 +137,8 @@ export class NbfcService {
 
       const secret =
         partner?.webhookSecret ||
-        process.env.ABC_NBFC_WEBHOOK_SECRET ||
-        process.env.APEX_NBFC_WEBHOOK_SECRET ||
-        'abc_webhook_mock_secret_key_2026';
+        process.env.INCRED_WEBHOOK_TOKEN ||
+        'incred_webhook_secret_token_2026';
 
       const isValid = this.verifyHmacSignature(rawPayload, signature, secret);
       if (!isValid) {
@@ -163,7 +167,7 @@ export class NbfcService {
       webhookEvent = await this.prisma.webhookEvent.create({
         data: {
           eventId,
-          source: payload.source || 'ABC_FINANCE',
+          source: payload.source || 'INCRED_FINANCE',
           eventType: payload.eventType,
           payloadJson: rawPayload,
           signature,
@@ -224,11 +228,12 @@ export class NbfcService {
       }
 
       if (eventType === 'APPLICATION_APPROVED') {
+        const approvedPaise = data?.approvedAmountPaise || app.requestedAmountPaise;
         await this.prisma.loanApplication.update({
           where: { id: applicationId },
           data: {
             status: ApplicationStatus.APPROVED,
-            approvedAmountPaise: data?.approvedAmountPaise || app.requestedAmountPaise,
+            approvedAmountPaise: approvedPaise,
             statusHistory: {
               create: {
                 fromStatus: app.status,
@@ -239,12 +244,27 @@ export class NbfcService {
             },
           },
         });
+        if (this.notificationsService) {
+          const amountInr = Math.round(approvedPaise / 100).toLocaleString('en-IN');
+          await this.notificationsService.notifyEmployeeLoanStep({
+            employeeId: app.employeeId,
+            title: 'Loan Application Approved!',
+            message: `Your ${app.productType === 'EWA' ? 'EWA withdrawal' : 'Payroll Loan'} (${app.applicationNumber}) for ₹${amountInr} has been approved by our NBFC partner. Review your Key Fact Statement (KFS) to proceed.`,
+            type: 'SUCCESS',
+            linkUrl: '/employee/applications',
+            applicationNumber: app.applicationNumber,
+            productType: app.productType,
+            stepLabel: 'Approved by NBFC',
+            amountPaise: approvedPaise,
+          });
+        }
       } else if (eventType === 'APPLICATION_REJECTED') {
+        const reason = data?.rejectionReason || 'Underwriting criteria not met.';
         await this.prisma.loanApplication.update({
           where: { id: applicationId },
           data: {
             status: ApplicationStatus.REJECTED,
-            rejectionReason: data?.rejectionReason || 'Underwriting criteria not met.',
+            rejectionReason: reason,
             statusHistory: {
               create: {
                 fromStatus: app.status,
@@ -255,6 +275,19 @@ export class NbfcService {
             },
           },
         });
+        if (this.notificationsService) {
+          await this.notificationsService.notifyEmployeeLoanStep({
+            employeeId: app.employeeId,
+            title: 'Loan Application Declined',
+            message: `Your ${app.productType === 'EWA' ? 'EWA withdrawal' : 'Payroll Loan'} (${app.applicationNumber}) was not approved by the NBFC partner. Reason: ${reason}`,
+            type: 'ALERT',
+            linkUrl: '/employee/applications',
+            applicationNumber: app.applicationNumber,
+            productType: app.productType,
+            stepLabel: 'Declined',
+            amountPaise: app.requestedAmountPaise,
+          });
+        }
       } else if (eventType === 'DISBURSEMENT_CONFIRMED') {
         const utr = data?.utrNumber || `CMS${Date.now()}`;
         const disbursedDate = new Date();
@@ -266,7 +299,7 @@ export class NbfcService {
               loanAccountNumber: `LN-${app.productType}-${Date.now().toString().slice(-6)}`,
               applicationId: app.id,
               employeeId: app.employeeId,
-              nbfcPartnerId: app.nbfcPartnerId || 'abc-finance-id',
+              nbfcPartnerId: app.nbfcPartnerId || 'incred-finance-id',
               productType: app.productType,
               principalPaise: app.approvedAmountPaise || app.requestedAmountPaise,
               interestRatePercent: app.interestRatePercent || 0,
@@ -334,6 +367,22 @@ export class NbfcService {
           });
         });
 
+        if (this.notificationsService) {
+          const disbursedPaise = app.approvedAmountPaise || app.requestedAmountPaise;
+          const amountInr = Math.round(disbursedPaise / 100).toLocaleString('en-IN');
+          await this.notificationsService.notifyEmployeeLoanStep({
+            employeeId: app.employeeId,
+            title: 'Funds Disbursed to Your Bank Account!',
+            message: `₹${amountInr} for application ${app.applicationNumber} has been credited directly to your salary bank account (UTR: ${utr}).`,
+            type: 'SUCCESS',
+            linkUrl: '/employee/loans',
+            applicationNumber: app.applicationNumber,
+            productType: app.productType,
+            stepLabel: 'Disbursed',
+            amountPaise: disbursedPaise,
+          });
+        }
+
         return { status: 'PROCESSED', eventId };
       }
 
@@ -388,7 +437,7 @@ export class NbfcService {
 
     const webhookPayload = {
       eventId: `SIM_${Date.now()}`,
-      source: app.nbfcPartner?.code || 'ABC_FINANCE',
+      source: app.nbfcPartner?.code || 'INCRED_FINANCE',
       eventType: eventMap[data.action],
       applicationId: app.id,
       timestamp: new Date().toISOString(),
@@ -484,13 +533,14 @@ export class NbfcService {
         });
 
     if (!dedupe.isAllowed) {
+      const dedupeReason =
+        dedupe.message ||
+        `InCred dedupe rejected${dedupe.allowedAfterDays ? ` (retry after ${dedupe.allowedAfterDays} days)` : ''}.`;
       await this.prisma.loanApplication.update({
         where: { id: app.id },
         data: {
           status: ApplicationStatus.REJECTED,
-          rejectionReason:
-            dedupe.message ||
-            `InCred dedupe rejected${dedupe.allowedAfterDays ? ` (retry after ${dedupe.allowedAfterDays} days)` : ''}.`,
+          rejectionReason: dedupeReason,
           statusHistory: {
             create: {
               fromStatus: app.status,
@@ -501,6 +551,19 @@ export class NbfcService {
           },
         },
       });
+      if (this.notificationsService) {
+        await this.notificationsService.notifyEmployeeLoanStep({
+          employeeId: app.employeeId,
+          title: 'Loan Application Not Eligible',
+          message: `Your application (${app.applicationNumber}) could not proceed after partner eligibility check: ${dedupeReason}`,
+          type: 'ALERT',
+          linkUrl: '/employee/applications',
+          applicationNumber: app.applicationNumber,
+          productType: app.productType,
+          stepLabel: 'Eligibility Check',
+          amountPaise: app.requestedAmountPaise,
+        });
+      }
       return { dedupe };
     }
 
@@ -560,6 +623,20 @@ export class NbfcService {
       data: { nbfcOfferRequestId: offerRequest.requestId },
     });
 
+    if (this.notificationsService) {
+      await this.notificationsService.notifyEmployeeLoanStep({
+        employeeId: app.employeeId,
+        title: 'Credit Assessment Initiated',
+        message: `Your application (${app.applicationNumber}) has been registered with InCred Financial Services and your Equifax credit bureau check is now underway.`,
+        type: 'INFO',
+        linkUrl: '/employee/applications',
+        applicationNumber: app.applicationNumber,
+        productType: app.productType,
+        stepLabel: 'Bureau Check Underway',
+        amountPaise: app.requestedAmountPaise,
+      });
+    }
+
     // Step 4: Poll Offer Status (5s, 10s, 15s)
     const offerStatus = await adapter.pollOfferUntilSettled(
       init.applicationId,
@@ -599,12 +676,28 @@ export class NbfcService {
       });
 
       loginLink = await adapter.generateLoginLink(init.applicationId);
+
+      if (this.notificationsService) {
+        const offerAmtInr = Math.round(primaryOffer.LOAN_AMOUNT).toLocaleString('en-IN');
+        await this.notificationsService.notifyEmployeeLoanStep({
+          employeeId: app.employeeId,
+          title: 'InCred Loan Offer Approved!',
+          message: `Great news! InCred has approved an offer of ₹${offerAmtInr} at ${primaryOffer.LOAN_RATE}% p.a. for up to ${primaryOffer.LOAN_MAX_TENURE} months on application ${app.applicationNumber}. Continue to complete KYC, e-Sign & disbursement.`,
+          type: 'SUCCESS',
+          linkUrl: '/employee/applications',
+          applicationNumber: app.applicationNumber,
+          productType: app.productType,
+          stepLabel: 'Offer Approved',
+          amountPaise: approvedAmountPaise,
+        });
+      }
     } else if (offerStatus.status === 'REJECTED') {
+      const rejectReason = offerStatus.rejectReason || 'InCred Policy Reject';
       await this.prisma.loanApplication.update({
         where: { id: app.id },
         data: {
           status: ApplicationStatus.REJECTED,
-          rejectionReason: offerStatus.rejectReason || 'InCred Policy Reject',
+          rejectionReason: rejectReason,
           statusHistory: {
             create: {
               fromStatus: ApplicationStatus.NBFC_REVIEW_PENDING,
@@ -615,6 +708,19 @@ export class NbfcService {
           },
         },
       });
+      if (this.notificationsService) {
+        await this.notificationsService.notifyEmployeeLoanStep({
+          employeeId: app.employeeId,
+          title: 'Loan Application Declined by InCred',
+          message: `Your loan application (${app.applicationNumber}) was not approved during credit underwriting: ${rejectReason}`,
+          type: 'ALERT',
+          linkUrl: '/employee/applications',
+          applicationNumber: app.applicationNumber,
+          productType: app.productType,
+          stepLabel: 'Declined',
+          amountPaise: app.requestedAmountPaise,
+        });
+      }
     }
 
     return { dedupe, init, offerRequest, offerStatus, loginLink };
@@ -840,6 +946,21 @@ export class NbfcService {
           });
         });
 
+        if (this.notificationsService) {
+          const amountInr = Math.round(principalPaise / 100).toLocaleString('en-IN');
+          await this.notificationsService.notifyEmployeeLoanStep({
+            employeeId: app.employeeId,
+            title: 'Loan Disbursed by InCred!',
+            message: `₹${amountInr} (${roi}% p.a. for ${tenure} months) for application ${app.applicationNumber} has been disbursed to your bank account by InCred Financial Services.`,
+            type: 'SUCCESS',
+            linkUrl: '/employee/loans',
+            applicationNumber: app.applicationNumber,
+            productType: app.productType,
+            stepLabel: 'Disbursed',
+            amountPaise: principalPaise,
+          });
+        }
+
         return { status: 'PROCESSED', eventId, mappedStatus: ApplicationStatus.DISBURSED };
       }
 
@@ -907,6 +1028,73 @@ export class NbfcService {
           responseJson: JSON.stringify({ status: 'PROCESSED', applicationId: app.id }),
         },
       });
+
+      if (this.notificationsService) {
+        const effectivePaise = updatedAmount || app.approvedAmountPaise || app.requestedAmountPaise;
+        const amountInr = Math.round(effectivePaise / 100).toLocaleString('en-IN');
+        const incredEventNotifications: Record<
+          string,
+          { title: string; message: string; type: NotificationType; stepLabel: string }
+        > = {
+          applicationCreated: {
+            title: 'InCred Application Registered',
+            message: `Your application (${app.applicationNumber}) has been registered with InCred Financial Services.`,
+            type: 'INFO',
+            stepLabel: 'Registered',
+          },
+          firstLoginOnApp: {
+            title: 'InCred Portal Journey Started',
+            message: `You have started your digital KYC and loan journey on InCred for application ${app.applicationNumber}.`,
+            type: 'INFO',
+            stepLabel: 'Journey Started',
+          },
+          loanAmountSelected: {
+            title: 'Loan Offer & Amount Selected',
+            message: `You have selected ₹${amountInr} on InCred for application ${app.applicationNumber}. Complete remaining verifications to proceed.`,
+            type: 'INFO',
+            stepLabel: 'Amount Selected',
+          },
+          incomeVerificationCompleted: {
+            title: 'Income Verification Completed',
+            message: `Your income verification for application ${app.applicationNumber} has been completed successfully.`,
+            type: 'SUCCESS',
+            stepLabel: 'Income Verified',
+          },
+          allVerificationsCompleted: {
+            title: 'All KYC & Verifications Completed',
+            message: `All KYC and background verifications for application ${app.applicationNumber} are complete. Proceed to sign your loan agreement.`,
+            type: 'SUCCESS',
+            stepLabel: 'KYC Verified',
+          },
+          loanAgreementCompleted: {
+            title: 'Loan Agreement Signed — Ready for Disbursement',
+            message: `Your loan agreement for ${app.applicationNumber} (₹${amountInr}) is signed and ready for disbursement!`,
+            type: 'SUCCESS',
+            stepLabel: 'Agreement Signed',
+          },
+          applicationRejected: {
+            title: 'Loan Application Declined by InCred',
+            message: `Your loan application (${app.applicationNumber}) was declined by InCred.${payload.REASON ? ` Reason: ${payload.REASON}` : ''}`,
+            type: 'ALERT',
+            stepLabel: 'Declined',
+          },
+        };
+
+        const notif = incredEventNotifications[event];
+        if (notif) {
+          await this.notificationsService.notifyEmployeeLoanStep({
+            employeeId: app.employeeId,
+            title: notif.title,
+            message: notif.message,
+            type: notif.type,
+            linkUrl: '/employee/applications',
+            applicationNumber: app.applicationNumber,
+            productType: app.productType,
+            stepLabel: notif.stepLabel,
+            amountPaise: effectivePaise,
+          });
+        }
+      }
 
       return { status: 'PROCESSED', eventId, mappedStatus: targetStatus };
     } catch (err: any) {

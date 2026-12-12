@@ -1,4 +1,19 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
+import { PrismaService } from '../../common/prisma.service';
+
+export type NotificationType = 'INFO' | 'SUCCESS' | 'WARNING' | 'ALERT';
+
+export interface LoanStepNotificationParams {
+  employeeId: string;
+  title: string;
+  message: string;
+  type?: NotificationType;
+  linkUrl?: string;
+  applicationNumber?: string;
+  productType?: string;
+  stepLabel?: string;
+  amountPaise?: number;
+}
 
 export interface OtpDeliveryResult {
   success: boolean;
@@ -17,6 +32,8 @@ export interface DualOtpDeliveryResult {
 @Injectable()
 export class NotificationsService {
   private readonly logger = new Logger(NotificationsService.name);
+
+  constructor(@Optional() private readonly prisma?: PrismaService) {}
 
   // MSG91 Configuration
   private readonly msg91AuthKey = process.env.MSG91_AUTH_KEY;
@@ -250,5 +267,258 @@ export class NotificationsService {
       emailResult,
       smsResult,
     };
+  }
+
+  /**
+   * Sends a branded Loan Lifecycle Update email via Resend (or simulated fallback)
+   */
+  async sendLoanStepEmail(params: {
+    email: string;
+    recipientName: string;
+    organizationName?: string;
+    title: string;
+    message: string;
+    type?: NotificationType;
+    applicationNumber?: string;
+    productType?: string;
+    stepLabel?: string;
+    amountPaise?: number;
+  }): Promise<OtpDeliveryResult> {
+    const {
+      email,
+      recipientName,
+      organizationName = 'MintBridge Corporate Partner',
+      title,
+      message,
+      type = 'INFO',
+      applicationNumber,
+      productType,
+      stepLabel,
+      amountPaise,
+    } = params;
+
+    const badgeColors: Record<NotificationType, { bg: string; border: string; text: string }> = {
+      SUCCESS: { bg: '#ecfdf5', border: '#a7f3d0', text: '#047857' },
+      WARNING: { bg: '#fffbeb', border: '#fde68a', text: '#b45309' },
+      ALERT: { bg: '#fef2f2', border: '#fecaca', text: '#b91c1c' },
+      INFO: { bg: '#eff6ff', border: '#bfdbfe', text: '#1d4ed8' },
+    };
+    const badge = badgeColors[type] || badgeColors.INFO;
+    const formattedAmount =
+      amountPaise && amountPaise > 0
+        ? `₹${Math.round(amountPaise / 100).toLocaleString('en-IN')}`
+        : null;
+    const productLabel =
+      productType === 'EWA'
+        ? 'Earned Wage Access (EWA)'
+        : productType === 'PAYROLL_LOAN'
+        ? 'Corporate Payroll Loan'
+        : 'Loan Facility';
+
+    if (this.resendApiKey) {
+      try {
+        const sandboxOwnerEmail = 'shashank3876gusain@gmail.com';
+        const isSandbox = this.emailFrom.includes('resend.dev');
+        const targetEmail = isSandbox ? sandboxOwnerEmail : email;
+
+        const htmlBody = `
+          <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 560px; margin: 0 auto; padding: 32px 24px; background-color: #f8fafc; border-radius: 16px; border: 1px solid #e2e8f0;">
+            <div style="text-align: center; margin-bottom: 24px;">
+              <h2 style="color: #0f172a; margin: 0 0 6px 0; font-size: 22px; font-weight: 800;">MintBridge by Dada Advisory</h2>
+              <p style="color: #64748b; font-size: 13px; margin: 0;">Employee Financial Wellness Portal • ${organizationName}</p>
+            </div>
+            <div style="background-color: #ffffff; padding: 28px 24px; border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05); border: 1px solid #e2e8f0;">
+              <div style="margin-bottom: 16px;">
+                <span style="display: inline-block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; padding: 4px 10px; border-radius: 9999px; background-color: ${badge.bg}; border: 1px solid ${badge.border}; color: ${badge.text};">
+                  ${stepLabel || productLabel}
+                </span>
+              </div>
+              <h3 style="color: #0f172a; font-size: 18px; font-weight: 800; margin: 0 0 12px 0;">${title}</h3>
+              <p style="color: #334155; font-size: 14px; margin: 0 0 14px 0; line-height: 1.6;">Hello <strong>${recipientName}</strong>,</p>
+              <p style="color: #334155; font-size: 14px; margin: 0 0 20px 0; line-height: 1.6;">${message}</p>
+              ${
+                applicationNumber || formattedAmount
+                  ? `<div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px 16px; margin-bottom: 20px; font-size: 13px; color: #334155;">
+                      ${applicationNumber ? `<div style="margin-bottom: 4px;"><strong>Application Ref:</strong> ${applicationNumber}</div>` : ''}
+                      <div style="margin-bottom: 4px;"><strong>Product:</strong> ${productLabel}</div>
+                      ${formattedAmount ? `<div><strong>Amount:</strong> ${formattedAmount}</div>` : ''}
+                    </div>`
+                  : ''
+              }
+              <p style="color: #64748b; font-size: 12px; line-height: 1.5; margin: 0;">Log in to your MintBridge Employee Portal to view full status details and next steps.</p>
+            </div>
+            <div style="text-align: center; margin-top: 24px;">
+              <p style="color: #94a3b8; font-size: 11px; margin: 0;">© 2026 Dada Advisory Services LLP • RBI Digital Lending Compliant LSP</p>
+            </div>
+          </div>
+        `;
+
+        const subject =
+          isSandbox && email !== sandboxOwnerEmail
+            ? `${title}${applicationNumber ? ` (${applicationNumber})` : ''} — for ${recipientName} (${email})`
+            : `${title}${applicationNumber ? ` (${applicationNumber})` : ''} — MintBridge`;
+
+        const response = await fetch('https://api.resend.com/emails', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${this.resendApiKey}`,
+          },
+          body: JSON.stringify({
+            from: this.emailFrom,
+            to: [targetEmail],
+            subject,
+            html: htmlBody,
+          }),
+        });
+
+        const data = (await response.json().catch(() => ({}))) as any;
+
+        if (!response.ok) {
+          const errMsg = data?.message || `HTTP ${response.status} from Resend`;
+          this.logger.error(`Loan step email failed for ${email}: ${errMsg}`);
+          return {
+            success: false,
+            channel: 'EMAIL',
+            recipient: email,
+            simulated: false,
+            error: errMsg,
+          };
+        }
+
+        this.logger.log(`Loan step email sent via Resend to ${targetEmail} (${title})`);
+        return {
+          success: true,
+          channel: 'EMAIL',
+          messageId: data?.id,
+          recipient: email,
+          simulated: false,
+        };
+      } catch (err: any) {
+        this.logger.error(`Error sending loan step email: ${err.message}`);
+        return {
+          success: false,
+          channel: 'EMAIL',
+          recipient: email,
+          simulated: false,
+          error: err.message,
+        };
+      }
+    } else {
+      this.logger.log(
+        `✉️ [LOAN EMAIL SIMULATION] To: ${email} | Title: ${title} | App: ${applicationNumber || 'N/A'} | ${message}`,
+      );
+      return {
+        success: true,
+        channel: 'EMAIL_SIMULATED',
+        messageId: `loan_email_sim_${Date.now()}`,
+        recipient: email,
+        simulated: true,
+      };
+    }
+  }
+
+  /**
+   * Persists an in-app Notification for the employee AND dispatches a step Email.
+   * Never throws — safe to invoke from any loan lifecycle transition or NBFC webhook.
+   */
+  async notifyEmployeeLoanStep(params: LoanStepNotificationParams): Promise<void> {
+    if (!this.prisma) return;
+
+    try {
+      const employee = await this.prisma.employee.findUnique({
+        where: { id: params.employeeId },
+        include: {
+          user: { select: { id: true, email: true, fullName: true } },
+          organization: { select: { name: true } },
+        },
+      });
+
+      if (!employee) {
+        this.logger.warn(`Skipping loan notification: employee ${params.employeeId} not found.`);
+        return;
+      }
+
+      const recipientEmail = employee.user?.email || employee.officialEmail;
+      const recipientName =
+        employee.user?.fullName || `${employee.firstName} ${employee.lastName}`.trim();
+
+      // 1. In-app Notification (if employee has a portal User account)
+      if (employee.user?.id && this.prisma.notification?.create) {
+        await this.prisma.notification.create({
+          data: {
+            userId: employee.user.id,
+            title: params.title,
+            message: params.message,
+            type: params.type || 'INFO',
+            linkUrl: params.linkUrl || '/employee/applications',
+          },
+        });
+      }
+
+      // 2. Email Notification via Resend
+      if (recipientEmail) {
+        await this.sendLoanStepEmail({
+          email: recipientEmail,
+          recipientName,
+          organizationName: employee.organization?.name,
+          title: params.title,
+          message: params.message,
+          type: params.type,
+          applicationNumber: params.applicationNumber,
+          productType: params.productType,
+          stepLabel: params.stepLabel,
+          amountPaise: params.amountPaise,
+        });
+      }
+    } catch (err: any) {
+      this.logger.error(
+        `Failed to dispatch loan step notification for employee ${params.employeeId}: ${err.message}`,
+      );
+    }
+  }
+
+  /**
+   * Fetches recent in-app notifications + unread count for the logged-in user
+   */
+  async getForUser(userId: string, limit = 30) {
+    if (!this.prisma) {
+      return { notifications: [], unreadCount: 0 };
+    }
+
+    const [notifications, unreadCount] = await Promise.all([
+      this.prisma.notification.findMany({
+        where: { userId },
+        orderBy: { createdAt: 'desc' },
+        take: Math.min(Math.max(limit, 1), 100),
+      }),
+      this.prisma.notification.count({
+        where: { userId, isRead: false },
+      }),
+    ]);
+
+    return { notifications, unreadCount };
+  }
+
+  async markAsRead(userId: string, notificationId: string) {
+    if (!this.prisma) return { updated: 0 };
+
+    const result = await this.prisma.notification.updateMany({
+      where: { id: notificationId, userId },
+      data: { isRead: true },
+    });
+
+    return { updated: result.count };
+  }
+
+  async markAllAsRead(userId: string) {
+    if (!this.prisma) return { updated: 0 };
+
+    const result = await this.prisma.notification.updateMany({
+      where: { userId, isRead: false },
+      data: { isRead: true },
+    });
+
+    return { updated: result.count };
   }
 }

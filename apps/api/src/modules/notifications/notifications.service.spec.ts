@@ -185,4 +185,60 @@ describe('NotificationsService - Dual OTP (MSG91 SMS + Resend Email)', () => {
       expect(result.smsResult).toBeUndefined();
     });
   });
+
+  describe('Loan Lifecycle Step Notifications (In-App + Email)', () => {
+    it('persists in-app notification and dispatches simulated email for employee loan step', async () => {
+      const mockPrisma: any = {
+        employee: {
+          findUnique: jest.fn().mockResolvedValue({
+            id: 'emp-1',
+            firstName: 'Vikram',
+            lastName: 'Joshi',
+            officialEmail: 'vikram.j@techcorp.in',
+            user: { id: 'user-1', email: 'vikram.j@techcorp.in', fullName: 'Vikram Joshi' },
+            organization: { name: 'TechCorp Solutions' },
+          }),
+        },
+        notification: {
+          create: jest.fn().mockResolvedValue({ id: 'notif-1' }),
+          findMany: jest.fn().mockResolvedValue([{ id: 'notif-1', title: 'Loan Approved', isRead: false }]),
+          count: jest.fn().mockResolvedValue(1),
+          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        },
+      };
+
+      const notifService = new NotificationsService(mockPrisma);
+
+      await notifService.notifyEmployeeLoanStep({
+        employeeId: 'emp-1',
+        title: 'InCred Loan Offer Approved!',
+        message: 'Your offer of ₹1,00,000 is ready.',
+        type: 'SUCCESS',
+        linkUrl: '/employee/applications',
+        applicationNumber: 'DADA-PL-123456',
+        productType: 'PAYROLL_LOAN',
+        stepLabel: 'Offer Approved',
+        amountPaise: 10000000,
+      });
+
+      expect(mockPrisma.notification.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          userId: 'user-1',
+          title: 'InCred Loan Offer Approved!',
+          type: 'SUCCESS',
+          linkUrl: '/employee/applications',
+        }),
+      });
+
+      const list = await notifService.getForUser('user-1');
+      expect(list.unreadCount).toBe(1);
+      expect(list.notifications).toHaveLength(1);
+
+      const marked = await notifService.markAsRead('user-1', 'notif-1');
+      expect(marked.updated).toBe(1);
+
+      const markedAll = await notifService.markAllAsRead('user-1');
+      expect(markedAll.updated).toBe(1);
+    });
+  });
 });

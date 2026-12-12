@@ -1,0 +1,202 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 787.4806666666668 2623.2000000000003" width="787.4806666666668" height="2623.2000000000003" style="--bg:#18181B;--fg:#F4F4F5;--line:#71717A;--muted:#A1A1AA;--surface:#27272A;--border:#3F3F46;background:var(--bg)">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap');
+  text { font-family: 'Inter', system-ui, sans-serif; }
+  svg {
+    /* Derived from --bg and --fg (overridable via --line, --accent, etc.) */
+    --_text:          var(--fg);
+    --_text-sec:      var(--muted, color-mix(in srgb, var(--fg) 60%, var(--bg)));
+    --_text-muted:    var(--muted, color-mix(in srgb, var(--fg) 40%, var(--bg)));
+    --_text-faint:    color-mix(in srgb, var(--fg) 25%, var(--bg));
+    --_line:          var(--line, color-mix(in srgb, var(--fg) 50%, var(--bg)));
+    --_arrow:         var(--accent, color-mix(in srgb, var(--fg) 85%, var(--bg)));
+    --_node-fill:     var(--surface, color-mix(in srgb, var(--fg) 3%, var(--bg)));
+    --_node-stroke:   var(--border, color-mix(in srgb, var(--fg) 20%, var(--bg)));
+    --_group-fill:    var(--bg);
+    --_group-hdr:     color-mix(in srgb, var(--fg) 5%, var(--bg));
+    --_inner-stroke:  color-mix(in srgb, var(--fg) 12%, var(--bg));
+    --_key-badge:     color-mix(in srgb, var(--fg) 10%, var(--bg));
+  }
+</style>
+<defs>
+  <marker id="arrowhead" markerWidth="8" markerHeight="5" refX="7" refY="2.5" orient="auto">
+    <polygon points="0 0, 8 2.5, 0 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+  <marker id="arrowhead-start" markerWidth="8" markerHeight="5" refX="1" refY="2.5" orient="auto-start-reverse">
+    <polygon points="8 0, 0 2.5, 8 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+</defs>
+<g class="subgraph" data-id="S1" data-label="1. Corporate &amp; HR Onboarding">
+  <rect x="361.09095833333345" y="40" width="331.07699999999994" height="300.5" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="361.09095833333345" y="40" width="331.07699999999994" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="373.09095833333345" y="54" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">1. Corporate &amp; HR Onboarding</text>
+</g>
+<g class="subgraph" data-id="S2" data-label="2. Employee Registration &amp; Auth">
+  <rect x="337.00845833333346" y="400.5" width="379.2419999999999" height="419.20000000000005" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="337.00845833333346" y="400.5" width="379.2419999999999" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="349.00845833333346" y="414.5" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">2. Employee Registration &amp; Auth</text>
+</g>
+<g class="subgraph" data-id="S3" data-label="3. Paperless KYC &amp; Encrypted Vault">
+  <rect x="119.70766666666677" y="879.7" width="627.773" height="588.6" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="119.70766666666677" y="879.7" width="627.773" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="131.70766666666677" y="893.7" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">3. Paperless KYC &amp; Encrypted Vault</text>
+</g>
+<g class="subgraph" data-id="S4" data-label="4. Cashflow &amp; In-House BRE Underwriting">
+  <rect x="82.45850000000007" y="1528.3000000000002" width="407.51174999999995" height="232.5" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="82.45850000000007" y="1528.3000000000002" width="407.51174999999995" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="94.45850000000007" y="1542.3000000000002" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">4. Cashflow &amp; In-House BRE Underwriting</text>
+</g>
+<g class="subgraph" data-id="S5" data-label="5. Loan Journey &amp; NBFC Partner APIs">
+  <rect x="40" y="1820.8000000000002" width="607.0249999999999" height="385" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="40" y="1820.8000000000002" width="607.0249999999999" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="52" y="1834.8000000000002" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">5. Loan Journey &amp; NBFC Partner APIs</text>
+</g>
+<g class="subgraph" data-id="S6" data-label="6. Repayment &amp; Reconciliation">
+  <rect x="290.3835" y="2265.8" width="344.4149999999999" height="317.40000000000003" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="290.3835" y="2265.8" width="344.4149999999999" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="302.3835" y="2279.8" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">6. Repayment &amp; Reconciliation</text>
+</g>
+<polyline class="edge" data-from="HR3" data-to="EMP1" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="526.6294583333334,324.5 526.6294583333334,444.5" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="JWT" data-to="K0" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="526.6294583333334,803.7 526.6294583333333,923.7" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="K4" data-to="AA" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="293.02666666666676,1452.3 293.02666666666676,1512.3000000000002 240.58700000000005,1512.3000000000002 240.58700000000005,1572.3000000000002" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="K4" data-to="BRE" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="293.02666666666676,1452.3 293.02666666666676,1512.3000000000002 316.65125,1512.3000000000002 316.65125,1674.1000000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="BRE" data-to="APP" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="316.65125000000006,1744.8000000000002 316.65124999999995,1864.8000000000002" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="DISB" data-to="PAY1" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="462.591,2189.8 462.591,2309.8" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="HR1" data-to="HR2" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="526.6294583333334,120.9 526.6294583333334,168.9" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="HR2" data-to="HR3" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="526.6294583333334,222.70000000000002 526.6294583333334,270.70000000000005" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="EMP1" data-to="OTP1" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="526.6294583333334,498.3 526.6294583333334,546.3" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="OTP1" data-to="EMP2" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="526.6294583333334,617 526.6294583333334,665" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="EMP2" data-to="JWT" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="526.6294583333334,718.8 526.6294583333334,766.8" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="K0" data-to="K1" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="526.6294583333333,977.5 526.6294583333334,1025.5" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="K1" data-to="K2" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="478.38879166666675,1096.2 478.38879166666675,1108.2 447.6012083333334,1108.2 447.6012083333334,1144.2" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="K2" data-to="K3" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="398.2490416666667,1214.9 398.2490416666667,1226.9 335.70983333333345,1226.9 335.70983333333345,1262.9" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="K3" data-to="K4" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="293.02666666666676,1333.6 293.02666666666676,1381.6" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="K1" data-to="VAULT" data-style="dotted" data-arrow-start="false" data-arrow-end="true" points="526.6294583333334,1096.2 526.6294583333334,1357.6 604.9131666666668,1357.6 604.9131666666668,1381.6" fill="none" stroke="var(--_line)" stroke-width="1" stroke-dasharray="4 4" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="K2" data-to="VAULT" data-style="dotted" data-arrow-start="false" data-arrow-end="true" points="447.60120833333343,1214.9 447.60120833333343,1357.6 604.9131666666668,1357.6 604.9131666666668,1381.6" fill="none" stroke="var(--_line)" stroke-width="1" stroke-dasharray="4 4" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="K3" data-to="VAULT" data-style="dotted" data-arrow-start="false" data-arrow-end="true" points="335.70983333333345,1333.6000000000001 335.70983333333345,1357.6 604.9131666666668,1357.6 604.9131666666668,1381.6" fill="none" stroke="var(--_line)" stroke-width="1" stroke-dasharray="4 4" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="AA" data-to="BRE" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="240.58700000000005,1626.1000000000001 240.58700000000005,1638.1000000000001 264.21158333333335,1638.1000000000001 264.21158333333335,1674.1000000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="APP" data-to="INCRED" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="353.65341666666666,1918.6000000000001 353.65341666666666,1930.6000000000001 462.591,1930.6000000000001 462.591,1966.6000000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="APP" data-to="OTHER_NBFC" data-style="dotted" data-arrow-start="false" data-arrow-end="true" points="279.6490833333333,1918.6000000000001 279.6490833333333,1930.6000000000001 170.7115,1930.6000000000001 170.7115,1966.6000000000001" fill="none" stroke="var(--_line)" stroke-width="1" stroke-dasharray="4 4" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="INCRED" data-to="DISB" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="462.591,2071.1000000000004 462.591,2119.1000000000004" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="PAY1" data-to="PAY2" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="462.591,2363.6000000000004 462.591,2411.6000000000004" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="PAY2" data-to="PAY3" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="462.591,2465.4 462.591,2513.4" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<g class="node" data-id="HR1" data-label="Corporate HR Portal" data-shape="rectangle">
+  <rect x="446.37445833333345" y="84" width="160.51" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="526.6294583333334" y="102.45" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Corporate HR Portal</text>
+</g>
+<g class="node" data-id="HR2" data-label="Configure Lending Policy
+(EWA Cap, Payroll Cutoff, Loan Limits)" data-shape="rectangle">
+  <rect x="396.7274583333335" y="168.9" width="259.80399999999986" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="526.6294583333334" y="195.8" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="526.6294583333334" dy="-3.9000000000000012">Configure Lending Policy</tspan><tspan x="526.6294583333334" dy="16.900000000000002">(EWA Cap, Payroll Cutoff, Loan Limits)</tspan></text>
+</g>
+<g class="node" data-id="HR3" data-label="Sync Employee Roster, Salary &amp; Attendance
+(HRMS API / CSV Upload)" data-shape="rectangle">
+  <rect x="377.09095833333345" y="270.70000000000005" width="299.07699999999994" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="526.6294583333334" y="297.6" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="526.6294583333334" dy="-3.9000000000000012">Sync Employee Roster, Salary &amp; Attendance</tspan><tspan x="526.6294583333334" dy="16.900000000000002">(HRMS API / CSV Upload)</tspan></text>
+</g>
+<g class="node" data-id="EMP1" data-label="Employee Enters Org Code,
+Employee ID &amp; Official Email" data-shape="rectangle">
+  <rect x="425.2559583333334" y="444.5" width="202.74699999999996" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="526.6294583333333" y="471.4" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="526.6294583333333" dy="-3.9000000000000012">Employee Enters Org Code,</tspan><tspan x="526.6294583333333" dy="16.900000000000002">Employee ID &amp; Official Email</tspan></text>
+</g>
+<g class="node" data-id="OTP1" data-label="Dispatch Verification OTP
+• Email: Resend API
+• Phone: MSG91 (or WhatsApp Cloud API / Email-only)" data-shape="rectangle">
+  <rect x="353.00845833333346" y="546.3" width="347.2419999999999" height="70.7" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="526.6294583333334" y="581.65" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="526.6294583333334" dy="-12.350000000000001">Dispatch Verification OTP</tspan><tspan x="526.6294583333334" dy="16.900000000000002">• Email: Resend API</tspan><tspan x="526.6294583333334" dy="16.900000000000002">• Phone: MSG91 (or WhatsApp Cloud API / Email-only)</tspan></text>
+</g>
+<g class="node" data-id="EMP2" data-label="Verify OTP + Set Strong Password
+&amp; Confirm Password" data-shape="rectangle">
+  <rect x="405.24895833333346" y="665" width="242.76099999999997" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="526.6294583333334" y="691.9" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="526.6294583333334" dy="-3.9000000000000012">Verify OTP + Set Strong Password</tspan><tspan x="526.6294583333334" dy="16.900000000000002">&amp; Confirm Password</tspan></text>
+</g>
+<g class="node" data-id="JWT" data-label="JWT Session Issued" data-shape="rectangle">
+  <rect x="444.52195833333343" y="766.8" width="164.21499999999997" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="526.6294583333334" y="785.25" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">JWT Session Issued</text>
+</g>
+<g class="node" data-id="K0" data-label="Step 0: Capture Explicit RBI DLG
+&amp; DPDP Consent (IP + UA)" data-shape="rectangle">
+  <rect x="412.65895833333343" y="923.7" width="227.94099999999995" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="526.6294583333334" y="950.6" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="526.6294583333334" dy="-3.9000000000000012">Step 0: Capture Explicit RBI DLG</tspan><tspan x="526.6294583333334" dy="16.900000000000002">&amp; DPDP Consent (IP + UA)</tspan></text>
+</g>
+<g class="node" data-id="K1" data-label="Step 1: PAN Verification &amp; Aadhaar Seeding
+Primary: Setu KYC | Fallback: Karza
+(+ HMAC-SHA256 Blind Index Dedupe)" data-shape="rectangle">
+  <rect x="381.90745833333347" y="1025.5" width="289.44399999999996" height="70.7" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="526.6294583333334" y="1060.85" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="526.6294583333334" dy="-12.350000000000001">Step 1: PAN Verification &amp; Aadhaar Seeding</tspan><tspan x="526.6294583333334" dy="16.900000000000002">Primary: Setu KYC | Fallback: Karza</tspan><tspan x="526.6294583333334" dy="16.900000000000002">(+ HMAC-SHA256 Blind Index Dedupe)</tspan></text>
+</g>
+<g class="node" data-id="K2" data-label="Step 2: Aadhaar e-KYC (Zero Raw Aadhaar)
+MeitY DigiLocker OAuth 2.0 PKCE
+via Setu / Karza (UIDAI Signed XML)" data-shape="rectangle">
+  <rect x="299.54470833333346" y="1144.2" width="296.11299999999994" height="70.7" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="447.60120833333343" y="1179.55" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="447.60120833333343" dy="-12.350000000000001">Step 2: Aadhaar e-KYC (Zero Raw Aadhaar)</tspan><tspan x="447.60120833333343" dy="16.900000000000002">MeitY DigiLocker OAuth 2.0 PKCE</tspan><tspan x="447.60120833333343" dy="16.900000000000002">via Setu / Karza (UIDAI Signed XML)</tspan></text>
+</g>
+<g class="node" data-id="K3" data-label="Step 3: Live WebRTC Selfie
+Passive Liveness &amp; Face Match
+via Setu / Karza vs DigiLocker Photo" data-shape="rectangle">
+  <rect x="207.66033333333345" y="1262.9" width="256.09899999999993" height="70.7" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="335.70983333333345" y="1298.25" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="335.70983333333345" dy="-12.350000000000001">Step 3: Live WebRTC Selfie</tspan><tspan x="335.70983333333345" dy="16.900000000000002">Passive Liveness &amp; Face Match</tspan><tspan x="335.70983333333345" dy="16.900000000000002">via Setu / Karza vs DigiLocker Photo</tspan></text>
+</g>
+<g class="node" data-id="K4" data-label="Step 4: Salary Bank Verification
+IMPS Penny Drop / UPI ₹1 Reverse Penny Drop
+via Setu / Karza / RazorpayX BAV" data-shape="rectangle">
+  <rect x="135.70766666666677" y="1381.6" width="314.638" height="70.7" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="293.02666666666676" y="1416.9499999999998" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="293.02666666666676" dy="-12.350000000000001">Step 4: Salary Bank Verification</tspan><tspan x="293.02666666666676" dy="16.900000000000002">IMPS Penny Drop / UPI ₹1 Reverse Penny Drop</tspan><tspan x="293.02666666666676" dy="16.900000000000002">via Setu / Karza / RazorpayX BAV</tspan></text>
+</g>
+<g class="node" data-id="VAULT" data-label="Encrypted KYC Vault
+AWS S3 + AWS KMS (ap-south-1)
+AES-256-GCM Envelope Encryption" data-shape="rectangle">
+  <rect x="478.34566666666683" y="1381.6" width="253.13499999999993" height="70.7" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="604.9131666666668" y="1416.9499999999998" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="604.9131666666668" dy="-12.350000000000001">Encrypted KYC Vault</tspan><tspan x="604.9131666666668" dy="16.900000000000002">AWS S3 + AWS KMS (ap-south-1)</tspan><tspan x="604.9131666666668" dy="16.900000000000002">AES-256-GCM Envelope Encryption</tspan></text>
+</g>
+<g class="node" data-id="AA" data-label="RBI Account Aggregator (Optional / PL)
+Setu AA (FIU v2) — 6-Month Bank Cashflow" data-shape="rectangle">
+  <rect x="98.45850000000007" y="1572.3000000000002" width="284.25699999999995" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="240.58700000000005" y="1599.2000000000003" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="240.58700000000005" dy="-3.9000000000000012">RBI Account Aggregator (Optional / PL)</tspan><tspan x="240.58700000000005" dy="16.900000000000002">Setu AA (FIU v2) — 6-Month Bank Cashflow</tspan></text>
+</g>
+<g class="node" data-id="BRE" data-label="In-House BRE Engine
+(HRMS Tenure + Earned Wages + KYC Scores
++ AA Cashflow + FOIR + Corporate Policy)" data-shape="rectangle">
+  <rect x="159.33225000000004" y="1674.1000000000001" width="314.638" height="70.7" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="316.65125" y="1709.45" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="316.65125" dy="-12.350000000000001">In-House BRE Engine</tspan><tspan x="316.65125" dy="16.900000000000002">(HRMS Tenure + Earned Wages + KYC Scores</tspan><tspan x="316.65125" dy="16.900000000000002">+ AA Cashflow + FOIR + Corporate Policy)</tspan></text>
+</g>
+<g class="node" data-id="APP" data-label="Employee Applies for
+EWA or Payroll Personal Loan" data-shape="rectangle">
+  <rect x="205.64474999999996" y="1864.8000000000002" width="222.013" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="316.65124999999995" y="1891.7000000000003" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="316.65124999999995" dy="-3.9000000000000012">Employee Applies for</tspan><tspan x="316.65124999999995" dy="16.900000000000002">EWA or Payroll Personal Loan</tspan></text>
+</g>
+<g class="node" data-id="INCRED" data-label="InCred NBFC API (PL_OMNI v3.2)
+1. JWT Auth &amp; Dedupe
+2. Init Application &amp; Offer Request
+3. Offer Polling / IP-Whitelisted Webhooks
+4. InCred Hosted Link (KFS, e-Sign, e-NACH)" data-shape="rectangle">
+  <rect x="313.423" y="1966.6000000000001" width="298.33599999999996" height="104.50000000000001" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="462.591" y="2018.8500000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="462.591" dy="-29.250000000000004">InCred NBFC API (PL_OMNI v3.2)</tspan><tspan x="462.591" dy="16.900000000000002">1. JWT Auth &amp; Dedupe</tspan><tspan x="462.591" dy="16.900000000000002">2. Init Application &amp; Offer Request</tspan><tspan x="462.591" dy="16.900000000000002">3. Offer Polling / IP-Whitelisted Webhooks</tspan><tspan x="462.591" dy="16.900000000000002">4. InCred Hosted Link (KFS, e-Sign, e-NACH)</tspan></text>
+</g>
+<g class="node" data-id="OTHER_NBFC" data-label="Other NBFC Partners
+(Webhook Adapters: Apex / DMI)" data-shape="rectangle">
+  <rect x="56" y="1966.6000000000001" width="229.423" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="170.7115" y="1993.5000000000002" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="170.7115" dy="-3.9000000000000012">Other NBFC Partners</tspan><tspan x="170.7115" dy="16.900000000000002">(Webhook Adapters: Apex / DMI)</tspan></text>
+</g>
+<g class="node" data-id="DISB" data-label="Direct Bank-to-Bank Disbursal
+NBFC Escrow → Employee Verified Salary Account
+(Zero LSP Pool Account — RBI Compliant)" data-shape="rectangle">
+  <rect x="294.15700000000004" y="2119.1000000000004" width="336.8679999999999" height="70.7" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="462.591" y="2154.4500000000003" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="462.591" dy="-12.350000000000001">Direct Bank-to-Bank Disbursal</tspan><tspan x="462.591" dy="16.900000000000002">NBFC Escrow → Employee Verified Salary Account</tspan><tspan x="462.591" dy="16.900000000000002">(Zero LSP Pool Account — RBI Compliant)</tspan></text>
+</g>
+<g class="node" data-id="PAY1" data-label="Pre-Cutoff Payroll Deduction File
+Generated for Corporate HR" data-shape="rectangle">
+  <rect x="346.76800000000003" y="2309.8" width="231.64599999999996" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="462.591" y="2336.7000000000003" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="462.591" dy="-3.9000000000000012">Pre-Cutoff Payroll Deduction File</tspan><tspan x="462.591" dy="16.900000000000002">Generated for Corporate HR</tspan></text>
+</g>
+<g class="node" data-id="PAY2" data-label="HR Deducts EMI / EWA from Monthly Salary
+&amp; Remits Directly to Partner NBFC" data-shape="rectangle">
+  <rect x="316.75750000000005" y="2411.6000000000004" width="291.6669999999999" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="462.591" y="2438.5000000000005" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="462.591" dy="-3.9000000000000012">HR Deducts EMI / EWA from Monthly Salary</tspan><tspan x="462.591" dy="16.900000000000002">&amp; Remits Directly to Partner NBFC</tspan></text>
+</g>
+<g class="node" data-id="PAY3" data-label="Reconciliation Engine
+Updates Repayment Schedules &amp; Audit Ledger" data-shape="rectangle">
+  <rect x="306.3835" y="2513.4" width="312.4149999999999" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="462.591" y="2540.3" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="462.591" dy="-3.9000000000000012">Reconciliation Engine</tspan><tspan x="462.591" dy="16.900000000000002">Updates Repayment Schedules &amp; Audit Ledger</tspan></text>
+</g>
+</svg>

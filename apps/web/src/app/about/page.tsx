@@ -76,10 +76,10 @@ export default function AboutPage() {
 
           <div className="relative h-48 sm:h-56 rounded-2xl overflow-hidden border border-slate-200 shadow-sm group">
             <Image
-              src="/images/stress-free-workforce.jpg"
-              alt="Salaried Indian employee accessing earned wages with confidence in a modern workspace"
+              src="/images/stress-free-indian-workforce.jpg"
+              alt="Relaxed Indian corporate colleagues smiling over coffee and laptops in a sunlit modern office"
               fill
-              className="object-cover object-[center_20%] group-hover:scale-105 transition-transform duration-500"
+              className="object-cover object-[center_25%] group-hover:scale-105 transition-transform duration-500"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-slate-950/15 to-transparent" />
             <div className="absolute bottom-3 left-3.5 right-3.5 text-left">
@@ -90,10 +90,10 @@ export default function AboutPage() {
 
           <div className="relative h-48 sm:h-56 rounded-2xl overflow-hidden border border-slate-200 shadow-sm group">
             <Image
-              src="/images/team-collaboration.jpg"
-              alt="Workplace financial wellness and banker-led advisory collaboration"
+              src="/images/human-first-financial-advisory.jpg"
+              alt="Senior Indian financial advisor guiding a salaried employee one-on-one with a notebook and tablet"
               fill
-              className="object-cover group-hover:scale-105 transition-transform duration-500"
+              className="object-cover object-[center_20%] group-hover:scale-105 transition-transform duration-500"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-slate-950/15 to-transparent" />
             <div className="absolute bottom-3 left-3.5 right-3.5 text-left">
@@ -540,10 +540,10 @@ export default function AboutPage() {
           <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
             <div className="relative h-56 w-full">
               <Image
-                src="/images/corporate-employees-office.jpg"
-                alt="Salaried employees using MintBridge mobile and web portal in the office"
+                src="/images/built-for-salaried-employees.jpg"
+                alt="Salaried Indian corporate employees smiling at their desks while using the MintBridge mobile and web portal"
                 fill
-                className="object-cover object-center"
+                className="object-cover object-[center_25%]"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-slate-950/65 via-transparent to-transparent" />
               <span className="absolute bottom-3 left-4 px-2.5 py-1 rounded-full bg-white/95 text-slate-900 text-[11px] font-bold shadow-xs">

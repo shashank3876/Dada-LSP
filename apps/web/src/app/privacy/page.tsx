@@ -45,7 +45,7 @@ export default function PrivacyPolicyPage() {
           <span>Summary of Borrower Data Rights</span>
         </div>
         <p className="leading-relaxed">
-          <strong>MintBridge</strong> is a digital lending platform operated by <strong>Dada Advisory Services LLP</strong>, functioning strictly as a <strong>Lending Service Provider (LSP)</strong>. We only collect data essential for identity verification (KYC), underwriting, and loan servicing through authorized partner NBFCs (ABC Finance Ltd & XYZ Finance Private Ltd). <strong>We never access your mobile phone contacts, photo gallery, call logs, or GPS locations.</strong> All data is stored within certified data centers in India.
+          <strong>MintBridge</strong> is a digital lending platform operated by <strong>Dada Advisory Services LLP</strong>, functioning strictly as a <strong>Lending Service Provider (LSP)</strong>. We only collect data essential for identity verification (KYC), underwriting, and loan servicing through our authorized partner NBFC (InCred Financial Services Ltd). <strong>We never access your mobile phone contacts, photo gallery, call logs, or GPS locations.</strong> All data is stored within certified data centers in India.
         </p>
       </div>
 
@@ -131,7 +131,7 @@ export default function PrivacyPolicyPage() {
           </p>
           <ul className="list-disc pl-5 space-y-1 text-xs text-slate-600">
             <li>
-              <strong>Partner NBFCs:</strong> ABC Finance Ltd and XYZ Finance Private Ltd for sanctioning, loan contract generation, and escrow disbursals.
+              <strong>Partner NBFC:</strong> InCred Financial Services Ltd for sanctioning, loan contract generation, and escrow disbursals.
             </li>
             <li>
               <strong>Statutory & Regulatory Bodies:</strong> Reserve Bank of India (RBI), Credit Information Companies (CIBIL, Experian, CRIF High Mark), and UIDAI for statutory verification.

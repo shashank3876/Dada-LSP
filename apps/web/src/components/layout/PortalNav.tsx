@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import {
   LayoutDashboard,
   Zap,
@@ -14,16 +14,12 @@ import {
   Users,
   Calendar,
   DollarSign,
-  Settings,
   Landmark,
   Building2,
   FileCheck2,
-  LogOut,
-  Bell,
   Sliders,
   RefreshCw,
 } from 'lucide-react';
-import { clearAuthToken } from '@/lib/api';
 
 interface PortalNavProps {
   portalType: 'EMPLOYEE' | 'HR' | 'ADMIN';
@@ -31,22 +27,6 @@ interface PortalNavProps {
 
 export default function PortalNav({ portalType }: PortalNavProps) {
   const pathname = usePathname();
-  const router = useRouter();
-  const [userProfile, setUserProfile] = useState<any>(null);
-
-  useEffect(() => {
-    const raw = localStorage.getItem('dada_user_profile');
-    if (raw) {
-      try {
-        setUserProfile(JSON.parse(raw));
-      } catch (e) {}
-    }
-  }, []);
-
-  const handleLogout = () => {
-    clearAuthToken();
-    router.push('/login');
-  };
 
   const employeeLinks = [
     { name: 'Dashboard', href: '/employee/dashboard', icon: LayoutDashboard },
@@ -98,7 +78,7 @@ export default function PortalNav({ portalType }: PortalNavProps) {
       : 'bg-purple-500/20 text-purple-400 border-purple-500/30';
 
   return (
-    <aside className="w-64 bg-dada-950 text-slate-300 flex flex-col justify-between border-r border-dada-800 shrink-0 min-h-screen">
+    <aside className="w-64 bg-dada-950 text-slate-300 flex flex-col border-r border-dada-800 shrink-0 min-h-screen">
       <div>
         {/* Portal Header */}
         <div className="p-5 border-b border-dada-800">
@@ -144,29 +124,6 @@ export default function PortalNav({ portalType }: PortalNavProps) {
             );
           })}
         </nav>
-      </div>
-
-      {/* User profile & Logout */}
-      <div className="p-4 border-t border-dada-800 space-y-3">
-        <div className="bg-dada-900/80 p-3 rounded-xl border border-dada-800 text-xs space-y-1">
-          <div className="font-bold text-white truncate">
-            {userProfile?.fullName || 'Logged In User'}
-          </div>
-          <div className="text-[10px] text-slate-400 truncate">{userProfile?.email}</div>
-          {userProfile?.organizationName && (
-            <div className="text-[10px] text-emerald-400 font-semibold truncate">
-              {userProfile.organizationName}
-            </div>
-          )}
-        </div>
-
-        <button
-          onClick={handleLogout}
-          className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-xs font-semibold text-slate-400 hover:text-rose-400 hover:bg-rose-950/30 transition-all border border-slate-800"
-        >
-          <LogOut className="w-3.5 h-3.5" />
-          <span>Sign Out</span>
-        </button>
       </div>
     </aside>
   );

@@ -13,6 +13,7 @@ export default function LoginPage() {
   // Login states
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('DadaDemo@2026');
+  const [showPassword, setShowPassword] = useState(false);
 
   // Employee Registration states
   const [regStep, setRegStep] = useState<'IDENTIFY' | 'VERIFY_OTP'>('IDENTIFY');
@@ -63,24 +64,24 @@ export default function LoginPage() {
     },
     {
       role: 'NBFC_UNDERWRITER',
-      label: 'ABC Finance (Credit Underwriter)',
-      email: 'underwriter@abcfinance.in',
+      label: 'InCred Finance (Credit Underwriter)',
+      email: 'underwriter@incred.com',
       badge: 'NBFC Underwriter',
       badgeColor: 'bg-amber-100 text-amber-900 border border-amber-300',
       dest: '/admin/nbfc-partners',
     },
     {
       role: 'NBFC_OPERATIONS',
-      label: 'ABC Finance (Escrow Operations)',
-      email: 'escrow@abcfinance.in',
+      label: 'InCred Finance (Escrow Operations)',
+      email: 'escrow@incred.com',
       badge: 'NBFC Disbursal',
       badgeColor: 'bg-emerald-100 text-emerald-900 border border-emerald-300',
       dest: '/admin/nbfc-partners',
     },
     {
       role: 'NBFC_ADMIN',
-      label: 'XYZ Finance (Nodal Officer)',
-      email: 'nodal@xyzfinance.in',
+      label: 'InCred Finance (Nodal Officer)',
+      email: 'nodal@incred.com',
       badge: 'NBFC Compliance',
       badgeColor: 'bg-blue-100 text-blue-900 border border-blue-300',
       dest: '/admin/nbfc-partners',
@@ -322,12 +323,20 @@ export default function LoginPage() {
               <div className="relative">
                 <KeyRound className="w-4 h-4 text-slate-400 absolute left-3 top-3.5" />
                 <input
-                  type="password"
+                  type={showPassword ? 'text' : 'password'}
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full pl-9 pr-4 py-2.5 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="w-full pl-9 pr-10 py-2.5 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="absolute right-3 top-3 text-slate-400 hover:text-slate-600"
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
               </div>
             </div>
 

@@ -171,9 +171,8 @@ export default function Footer() {
                 <span className="block text-[10px] text-slate-500">LLPIN: {SITE_CONFIG.address.llpin}</span>
               </li>
               <li>
-                <span className="text-[11px] font-semibold text-slate-300 block">Institutional NBFCs:</span>
-                <span className="text-slate-200">ABC Finance Ltd</span>
-                <span className="block text-slate-200">XYZ Finance Private Ltd</span>
+                <span className="text-[11px] font-semibold text-slate-300 block">Institutional NBFC Partner:</span>
+                <span className="text-slate-200">InCred Financial Services Ltd</span>
               </li>
               <li className="pt-1">
                 <Link href="/faq" className="hover:text-orange-400 transition-colors block">
@@ -265,7 +264,7 @@ export default function Footer() {
           </p>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 text-[11px] text-slate-300 border-t border-slate-800/80">
             <div>
-              <strong>Partner NBFCs:</strong> ABC Finance Ltd (RBI Reg: B-14.02981), XYZ Finance Private Ltd (CoR: 14.00482).
+              <strong>Partner NBFC:</strong> InCred Financial Services Ltd (RBI Reg: N-13.02186).
             </div>
             <div>
               <strong>Loan Disbursal & Escrow:</strong> 100% of sanctioned loan proceeds are credited directly from the partner NBFC escrow account into the borrower’s verified salary bank account.

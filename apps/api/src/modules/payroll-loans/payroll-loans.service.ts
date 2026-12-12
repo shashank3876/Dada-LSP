@@ -8,6 +8,7 @@ import {
 import { PrismaService } from '../../common/prisma.service';
 import { EligibilityService } from '../eligibility/eligibility.service';
 import { BreService } from '../bre/bre.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import {
   calculatePayrollLoanEmi,
   ApplicationStatus,
@@ -21,6 +22,7 @@ export class PayrollLoansService {
     private prisma: PrismaService,
     private eligibilityService: EligibilityService,
     @Optional() private breService?: BreService,
+    @Optional() private notificationsService?: NotificationsService,
   ) {}
 
   calculateEmi(data: { principalPaise: number; annualInterestRatePercent: number; tenureMonths: number }) {
@@ -120,7 +122,7 @@ export class PayrollLoansService {
         monthlyEmiPaise: emiDetails.monthlyEmiPaise,
         disbursementAccountNo: bank?.accountNumber || 'XXXX-XXXX-4589',
         disbursementIfsc: bank?.ifscCode || 'HDFC0000123',
-        nbfcApplicationRef: `ABC-PL-${appNumber}`,
+        nbfcApplicationRef: `INCRED-PL-${appNumber}`,
         payrollLoanDetails: {
           create: {
             purpose: data.purpose,
@@ -156,6 +158,21 @@ export class PayrollLoansService {
             },
           }),
         },
+      });
+    }
+
+    if (this.notificationsService) {
+      const amountInr = Math.round(data.requestedAmountPaise / 100).toLocaleString('en-IN');
+      await this.notificationsService.notifyEmployeeLoanStep({
+        employeeId,
+        title: 'Payroll Loan Application Submitted',
+        message: `Your Corporate Payroll Loan application (${appNumber}) for ₹${amountInr} over ${data.tenureMonths} months has been created and forwarded for partner NBFC underwriting.`,
+        type: 'INFO',
+        linkUrl: '/employee/applications',
+        applicationNumber: appNumber,
+        productType: 'PAYROLL_LOAN',
+        stepLabel: 'Application Submitted',
+        amountPaise: data.requestedAmountPaise,
       });
     }
 

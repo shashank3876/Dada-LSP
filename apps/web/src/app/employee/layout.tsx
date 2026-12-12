@@ -3,6 +3,7 @@
 import React from 'react';
 import PortalNav from '@/components/layout/PortalNav';
 import HeaderUserMenu from '@/components/layout/HeaderUserMenu';
+import NotificationBell from '@/components/layout/NotificationBell';
 
 export default function EmployeeLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -18,6 +19,7 @@ export default function EmployeeLayout({ children }: { children: React.ReactNode
               <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
               <span className="text-xs font-bold text-slate-700">Digital KYC Verified</span>
             </div>
+            <NotificationBell />
             <HeaderUserMenu />
           </div>
         </header>

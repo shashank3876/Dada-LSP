@@ -88,10 +88,10 @@ async function main() {
   // 4. Create NBFC Partner
   const abcNbfc = await prisma.nBFCPartner.create({
     data: {
-      code: 'ABC_FINANCE',
-      name: 'ABC Finance Limited (NBFC-ICC)',
-      apiUrl: 'https://api.abcfinancenbfc.in/v2',
-      webhookSecret: 'abc_webhook_mock_secret_key_2026',
+      code: 'INCRED_FINANCE',
+      name: 'InCred Financial Services Ltd (NBFC)',
+      apiUrl: 'https://api-qa.nprod.incred.com',
+      webhookSecret: 'incred_webhook_secret_token_2026',
       supportedProducts: 'EWA,PAYROLL_LOAN',
       isActive: true,
     },
@@ -138,8 +138,8 @@ async function main() {
   // 7b. Create NBFC Partner Users with distinct functional roles
   await prisma.user.create({
     data: {
-      email: 'underwriter@abcfinance.in',
-      fullName: 'Sanjay Singhania (ABC Finance Underwriter)',
+      email: 'underwriter@incred.com',
+      fullName: 'Sanjay Singhania (InCred Finance Underwriter)',
       phoneNumber: '+919876543291',
       passwordHash: defaultPasswordHash,
       role: 'NBFC_UNDERWRITER',
@@ -149,8 +149,8 @@ async function main() {
 
   await prisma.user.create({
     data: {
-      email: 'escrow@abcfinance.in',
-      fullName: 'Pooja Mehta (ABC Finance Disbursal Desk)',
+      email: 'escrow@incred.com',
+      fullName: 'Pooja Mehta (InCred Finance Disbursal Desk)',
       phoneNumber: '+919876543292',
       passwordHash: defaultPasswordHash,
       role: 'NBFC_OPERATIONS',
@@ -160,8 +160,8 @@ async function main() {
 
   await prisma.user.create({
     data: {
-      email: 'nodal@xyzfinance.in',
-      fullName: 'Rajeev Verma (XYZ Finance Nodal Officer)',
+      email: 'nodal@incred.com',
+      fullName: 'Rajeev Verma (InCred Finance Nodal Officer)',
       phoneNumber: '+919876543293',
       passwordHash: defaultPasswordHash,
       role: 'NBFC_ADMIN',
@@ -404,7 +404,7 @@ async function main() {
       monthlyEmiPaise: 2000000,
       disbursementAccountNo: 'XXXX-XXXX-4589',
       disbursementIfsc: 'HDFC0000123',
-      nbfcApplicationRef: 'ABC-EWA-TC1001-9988',
+      nbfcApplicationRef: 'INCRED-EWA-TC1001-9988',
       eSignedAt: new Date('2026-11-10T10:30:00Z'),
       disbursedAt: new Date('2026-11-10T11:00:00Z'),
     },
@@ -426,9 +426,9 @@ async function main() {
   await prisma.applicationStatusHistory.createMany({
     data: [
       { applicationId: ewaApp.id, fromStatus: 'DRAFT', toStatus: 'SUBMITTED', changedByRole: 'EMPLOYEE', remarks: 'Employee submitted EWA request' },
-      { applicationId: ewaApp.id, fromStatus: 'SUBMITTED', toStatus: 'SENT_TO_NBFC', changedByRole: 'SYSTEM', remarks: 'Verified eligibility and dispatched to ABC Finance' },
-      { applicationId: ewaApp.id, fromStatus: 'SENT_TO_NBFC', toStatus: 'APPROVED', changedByRole: 'NBFC_WEBHOOK', remarks: 'ABC Finance automated underwrite approved' },
-      { applicationId: ewaApp.id, fromStatus: 'APPROVED', toStatus: 'DISBURSED', changedByRole: 'NBFC_WEBHOOK', remarks: 'ABC Finance UTR: CMS9876543210' },
+      { applicationId: ewaApp.id, fromStatus: 'SUBMITTED', toStatus: 'SENT_TO_NBFC', changedByRole: 'SYSTEM', remarks: 'Verified eligibility and dispatched to InCred Finance' },
+      { applicationId: ewaApp.id, fromStatus: 'SENT_TO_NBFC', toStatus: 'APPROVED', changedByRole: 'NBFC_WEBHOOK', remarks: 'InCred Finance automated underwrite approved' },
+      { applicationId: ewaApp.id, fromStatus: 'APPROVED', toStatus: 'DISBURSED', changedByRole: 'NBFC_WEBHOOK', remarks: 'InCred Finance UTR: CMS9876543210' },
     ],
   });
 
@@ -483,7 +483,7 @@ async function main() {
       monthlyEmiPaise: 1080400, // Rs 10,804
       disbursementAccountNo: 'XXXX-XXXX-4589',
       disbursementIfsc: 'HDFC0000123',
-      nbfcApplicationRef: 'ABC-PL-TC1004-7711',
+      nbfcApplicationRef: 'INCRED-PL-TC1004-7711',
       eSignedAt: new Date('2026-09-02T14:20:00Z'),
       disbursedAt: new Date('2026-09-03T09:15:00Z'),
     },
@@ -557,7 +557,7 @@ async function main() {
       monthlyEmiPaise: 1238000,
       disbursementAccountNo: 'XXXX-XXXX-4589',
       disbursementIfsc: 'HDFC0000123',
-      nbfcApplicationRef: 'ABC-PL-TC1002-3321',
+      nbfcApplicationRef: 'INCRED-PL-TC1002-3321',
     },
   });
 
@@ -576,7 +576,7 @@ async function main() {
   await prisma.applicationStatusHistory.createMany({
     data: [
       { applicationId: pendingLoanApp.id, fromStatus: 'DRAFT', toStatus: 'SUBMITTED', changedByRole: 'EMPLOYEE', remarks: 'Submitted by Priya Sharma' },
-      { applicationId: pendingLoanApp.id, fromStatus: 'SUBMITTED', toStatus: 'SENT_TO_NBFC', changedByRole: 'SYSTEM', remarks: 'Dispatched to ABC Finance' },
+      { applicationId: pendingLoanApp.id, fromStatus: 'SUBMITTED', toStatus: 'SENT_TO_NBFC', changedByRole: 'SYSTEM', remarks: 'Dispatched to InCred Finance' },
       { applicationId: pendingLoanApp.id, fromStatus: 'SENT_TO_NBFC', toStatus: 'APPROVED', changedByRole: 'NBFC_WEBHOOK', remarks: 'ABC approved loan offer' },
     ],
   });
@@ -620,7 +620,7 @@ async function main() {
       remittedAmountPaise: 3080400,
       remittanceDate: new Date('2026-10-31'),
       status: 'MATCHED',
-      notes: 'October 2026 payroll deduction remittance transferred directly to ABC Finance Escrow',
+      notes: 'October 2026 payroll deduction remittance transferred directly to InCred Finance Escrow',
     },
   });
 
@@ -662,7 +662,7 @@ async function main() {
       },
       {
         userId: adminUser.id,
-        title: 'ABC Finance Webhook Event',
+        title: 'InCred Finance Webhook Event',
         message: 'Disbursement webhook received and processed for loan LN-EWA-2026-0001 (₹20,000).',
         type: 'SUCCESS',
         linkUrl: '/admin/audit-logs',
@@ -679,7 +679,7 @@ async function main() {
         action: 'NBFC_INTEGRATION_CONFIGURED',
         resourceType: 'NBFC_PARTNER',
         resourceId: abcNbfc.id,
-        metadataJson: JSON.stringify({ partner: 'ABC Finance', products: ['EWA', 'PAYROLL_LOAN'] }),
+        metadataJson: JSON.stringify({ partner: 'InCred Finance', products: ['EWA', 'PAYROLL_LOAN'] }),
       },
       {
         organizationId: techCorp.id,

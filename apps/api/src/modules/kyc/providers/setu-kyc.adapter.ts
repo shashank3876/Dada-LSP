@@ -154,36 +154,80 @@ export class SetuKycAdapter implements KycProviderPort {
     accountNumber: string;
     ifscCode: string;
   }): Promise<PennyDropResult> {
-    // Support Cashfree BAV override if configured, otherwise Setu BAV
-    if (process.env.CASHFREE_BAV_CLIENT_ID && process.env.CASHFREE_BAV_CLIENT_SECRET) {
-      const cfUrl =
-        process.env.CASHFREE_BAV_BASE_URL || 'https://sandbox.cashfree.com/verification/bank-account/sync';
-      const cfRes = await fetch(cfUrl, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-client-id': process.env.CASHFREE_BAV_CLIENT_ID,
-          'x-client-secret': process.env.CASHFREE_BAV_CLIENT_SECRET,
+    // Support RazorpayX Fund Account Validation override if configured, otherwise Setu BAV
+    if (
+      process.env.RAZORPAY_KEY_ID &&
+      process.env.RAZORPAY_KEY_SECRET &&
+      process.env.RAZORPAYX_ACCOUNT_NUMBER
+    ) {
+      const rzpBaseUrl = (process.env.RAZORPAY_BASE_URL || 'https://api.razorpay.com/v1').replace(/\/$/, '');
+      const basicAuth = Buffer.from(
+        `${process.env.RAZORPAY_KEY_ID}:${process.env.RAZORPAY_KEY_SECRET}`,
+      ).toString('base64');
+      const rzpHeaders = {
+        'Content-Type': 'application/json',
+        Authorization: `Basic ${basicAuth}`,
+      };
+      const validationMode = (process.env.RAZORPAYX_BAV_MODE || 'optimized').toLowerCase();
+      const validationPayload: Record<string, any> = {
+        source_account_number: process.env.RAZORPAYX_ACCOUNT_NUMBER,
+        validation_type: validationMode,
+        fund_account: {
+          account_type: 'bank_account',
+          bank_account: {
+            ifsc: params.ifscCode.toUpperCase(),
+            account_number: params.accountNumber,
+          },
         },
-        body: JSON.stringify({
-          bank_account: params.accountNumber,
-          ifsc: params.ifscCode.toUpperCase(),
-        }),
-      });
-      if (!cfRes.ok) {
-        throw new BadGatewayException(`Cashfree BAV error: HTTP ${cfRes.status}`);
+        reference_id: `DADA_BAV_${Date.now()}`,
+      };
+      if (validationMode === 'penny_drop' || validationMode === 'optimized') {
+        validationPayload.amount = 100; // ₹1 in paise
+        validationPayload.currency = 'INR';
       }
-      const cfBody: any = await cfRes.json();
+
+      const createRes = await fetch(`${rzpBaseUrl}/fund_accounts/validations`, {
+        method: 'POST',
+        headers: rzpHeaders,
+        body: JSON.stringify(validationPayload),
+      });
+
+      if (!createRes.ok) {
+        const errBody = await createRes.text().catch(() => '');
+        throw new BadGatewayException(
+          `RazorpayX BAV error: HTTP ${createRes.status}${errBody ? ` — ${errBody.slice(0, 200)}` : ''}`,
+        );
+      }
+
+      let rzpBody: any = await createRes.json();
+
+      // Poll briefly if validation is still processing asynchronously
+      for (let attempt = 0; attempt < 5 && rzpBody?.status === 'created' && rzpBody?.id; attempt++) {
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        const pollRes = await fetch(`${rzpBaseUrl}/fund_accounts/validations/${rzpBody.id}`, {
+          method: 'GET',
+          headers: rzpHeaders,
+        });
+        if (pollRes.ok) {
+          rzpBody = await pollRes.json();
+        }
+      }
+
+      const results = rzpBody?.results || {};
+      const bankAccount = rzpBody?.fund_account?.bank_account || {};
+      const isActive =
+        rzpBody?.status === 'completed' &&
+        (results.account_status || '').toLowerCase() === 'active';
+
       return {
-        isActive: cfBody.account_status === 'VALID',
-        beneficiaryName: cfBody.name_at_bank || '',
-        bankName: cfBody.bank_name || params.ifscCode.slice(0, 4),
-        branchName: cfBody.branch,
+        isActive,
+        beneficiaryName: results.registered_name || bankAccount.name || '',
+        bankName: bankAccount.bank_name || params.ifscCode.slice(0, 4),
         ifscCode: params.ifscCode.toUpperCase(),
         maskedAccountNumber: maskAccountNumber(params.accountNumber),
-        utr: cfBody.utr || `CFBAV${Date.now()}`,
-        provider: 'CASHFREE_BAV',
-        providerRef: String(cfBody.reference_id || Date.now()),
+        utr: rzpBody?.utr || `RZPBAV${Date.now()}`,
+        provider: 'RAZORPAYX_BAV',
+        providerRef: String(rzpBody?.id || Date.now()),
       };
     }
 

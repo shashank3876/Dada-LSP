@@ -64,7 +64,6 @@ export const SITE_CONFIG = {
   
   // Regulatory Partners
   nbfcPartners: [
-    { name: 'ABC Finance Ltd', rbiReg: 'B-14.02981' },
-    { name: 'XYZ Finance Private Ltd', rbiReg: 'CoR: 14.00482' },
+    { name: 'InCred Financial Services Ltd', rbiReg: 'N-13.02186' },
   ],
 };

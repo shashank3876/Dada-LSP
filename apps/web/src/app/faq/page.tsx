@@ -8,7 +8,7 @@ export default function FaqPage() {
   const faqs = [
     {
       q: 'What is MintBridge, and is it an authorized lender?',
-      a: 'MintBridge is the enterprise digital lending platform operated by Dada Advisory Services LLP as a registered Lending Service Provider (LSP) under the regulatory framework of the Reserve Bank of India (RBI Digital Lending Guidelines, 2022). MintBridge does not lend from its own balance sheet and does not hold or pool borrower funds. All credit facilities, interest rate evaluations, and disbursements are executed directly by RBI-registered partner Non-Banking Financial Companies (NBFCs) like ABC Finance Ltd and XYZ Finance Private Ltd directly into the employee’s salary bank account.',
+      a: 'MintBridge is the enterprise digital lending platform operated by Dada Advisory Services LLP as a registered Lending Service Provider (LSP) under the regulatory framework of the Reserve Bank of India (RBI Digital Lending Guidelines, 2022). MintBridge does not lend from its own balance sheet and does not hold or pool borrower funds. All credit facilities, interest rate evaluations, and disbursements are executed directly by our RBI-registered partner Non-Banking Financial Company (NBFC), InCred Financial Services Ltd, directly into the employee’s salary bank account.',
     },
     {
       q: 'How does Earned Wage Access (EWA) differ from a Corporate Personal Loan?',

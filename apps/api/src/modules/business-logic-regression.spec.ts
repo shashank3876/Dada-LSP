@@ -323,7 +323,7 @@ describe('Checkpoint 2.1 — Comprehensive Business Logic Regression Test Suite 
 
     const delayedApprovalPayload = {
       eventId: 'EVT_OUT_OF_ORDER_APPROVE',
-      source: 'ABC_FINANCE',
+      source: 'INCRED_FINANCE',
       eventType: 'APPLICATION_APPROVED',
       applicationId: 'app-disbursed-99',
       timestamp: new Date().toISOString(),

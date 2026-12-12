@@ -9,7 +9,6 @@ export interface IncredLifecycleStep {
   id: string;
   title: string;
   subtitle: string;
-  apiTag: string;
   status: LifecycleStepStatus;
   detail?: string;
 }
@@ -38,42 +37,36 @@ export function buildIncredStepsFromResult(params: {
 }): IncredLifecycleStep[] {
   const { isSubmitting, activeStepIndex = 0, createdAppNumber, incredResult } = params;
 
-  const baseSteps: Array<{ id: string; title: string; subtitle: string; apiTag: string }> = [
+  const baseSteps: Array<{ id: string; title: string; subtitle: string }> = [
     {
       id: 'apply',
       title: 'MintBridge Application Created',
       subtitle: 'Employer policy, salary cap & internal BRE eligibility verified',
-      apiTag: 'POST /payroll-loans/apply',
     },
     {
       id: 'dedupe',
       title: 'InCred Privacy-Safe Dedupe Check',
       subtitle: 'SHA-256 hashed mobile & PAN checked for existing/recent loans',
-      apiTag: 'POST /v3/digital-partner/dedupe-match',
     },
     {
       id: 'init',
       title: 'InCred Application Initiated',
       subtitle: 'Borrower profile, salary & pincode registered with partner NBFC',
-      apiTag: 'POST /v3/digital-partner/application/init',
     },
     {
       id: 'offer_request',
       title: 'Equifax Bureau Pull & Offer Trigger',
       subtitle: 'Credit bureau report requested with explicit borrower consent',
-      apiTag: 'POST /v3/digital-partner/offer/request',
     },
     {
       id: 'offer_status',
       title: 'Underwriting & Offer Generation',
       subtitle: 'Polling InCred decision engine until personalized offer settles',
-      apiTag: 'POST /v3/digital-partner/offer/status',
     },
     {
       id: 'login_link',
       title: 'SSO Login Link & InCred Web Journey',
       subtitle: 'Secure handoff for InCred KYC, KFS e-Sign, mandate & disbursement',
-      apiTag: 'GET /v3/digital-partner/application/login-link',
     },
   ];
 
@@ -184,7 +177,6 @@ export function buildIncredStepsFromApplication(app: any): IncredLifecycleStep[]
       id: 'apply',
       title: 'MintBridge Application Created',
       subtitle: 'Policy & BRE verified',
-      apiTag: 'POST /payroll-loans/apply',
       status: 'completed',
       detail: app.applicationNumber,
     },
@@ -192,7 +184,6 @@ export function buildIncredStepsFromApplication(app: any): IncredLifecycleStep[]
       id: 'dedupe',
       title: 'InCred Dedupe Check',
       subtitle: 'SHA-256 mobile & PAN verification',
-      apiTag: 'dedupe-match',
       status: hasInit ? 'completed' : isRejected ? 'failed' : 'pending',
       detail: hasInit ? 'Passed' : isRejected ? app.rejectionReason : undefined,
     },
@@ -200,7 +191,6 @@ export function buildIncredStepsFromApplication(app: any): IncredLifecycleStep[]
       id: 'init',
       title: 'InCred Application Initiated',
       subtitle: 'Registered with InCred PL_OMNI',
-      apiTag: 'application/init',
       status: hasInit ? 'completed' : 'pending',
       detail: hasInit ? `App: ${app.nbfcApplicationRef} • Cust: ${app.nbfcCustomerId}` : undefined,
     },
@@ -208,7 +198,6 @@ export function buildIncredStepsFromApplication(app: any): IncredLifecycleStep[]
       id: 'offer_request',
       title: 'Equifax Bureau Pull Requested',
       subtitle: 'Offer generation triggered',
-      apiTag: 'offer/request',
       status: hasOfferReq || isApprovedOrBeyond ? 'completed' : hasInit ? 'in_progress' : 'pending',
       detail: hasOfferReq ? `Req: ${app.nbfcOfferRequestId}` : undefined,
     },
@@ -216,7 +205,6 @@ export function buildIncredStepsFromApplication(app: any): IncredLifecycleStep[]
       id: 'offer_status',
       title: 'Offer Decision',
       subtitle: 'Underwriting & pricing calculation',
-      apiTag: 'offer/status',
       status: isApprovedOrBeyond
         ? 'completed'
         : isRejected && hasInit
@@ -238,7 +226,6 @@ export function buildIncredStepsFromApplication(app: any): IncredLifecycleStep[]
       id: 'login_link',
       title: 'InCred Web Journey & Webhooks',
       subtitle: 'KYC, KFS e-Sign, e-NACH & direct disbursement',
-      apiTag: 'login-link + webhooks',
       status: isDisbursed ? 'completed' : isApprovedOrBeyond ? 'in_progress' : 'pending',
       detail: isDisbursed
         ? 'Loan disbursed by InCred'
@@ -251,7 +238,7 @@ export function buildIncredStepsFromApplication(app: any): IncredLifecycleStep[]
 
 export function IncredLifecycleStepper({
   steps,
-  title = 'InCred PL_OMNI Backend API Lifecycle',
+  title = 'InCred Application Lifecycle',
   compact = false,
 }: IncredLifecycleStepperProps) {
   return (
@@ -312,9 +299,6 @@ export function IncredLifecycleStepper({
                     }`}
                   >
                     {index + 1}. {step.title}
-                  </span>
-                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-500">
-                    {step.apiTag}
                   </span>
                 </div>
 

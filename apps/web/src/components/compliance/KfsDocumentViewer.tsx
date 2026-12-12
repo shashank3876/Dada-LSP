@@ -152,8 +152,8 @@ export default function KfsDocumentViewer() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3 p-3.5 bg-slate-50 rounded-xl border border-slate-200 text-xs">
             <div>
               <span className="text-slate-400 block text-[9px] uppercase font-bold">1. Regulated Entity (Lender)</span>
-              <span className="font-bold text-slate-900">ABC Finance Ltd</span>
-              <span className="text-[10px] text-slate-500 block">RBI Reg No: B-14.02981</span>
+              <span className="font-bold text-slate-900">InCred Financial Services Ltd</span>
+              <span className="text-[10px] text-slate-500 block">RBI Reg No: N-13.02186</span>
             </div>
             <div>
               <span className="text-slate-400 block text-[9px] uppercase font-bold">2. Lending Service Provider (LSP)</span>

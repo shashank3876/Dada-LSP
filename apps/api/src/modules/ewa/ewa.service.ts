@@ -8,6 +8,7 @@ import {
 import { PrismaService } from '../../common/prisma.service';
 import { EligibilityService } from '../eligibility/eligibility.service';
 import { BreService } from '../bre/bre.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { ApplicationStatus, BreDecisionOutcome, ProductType } from '@dada/contracts';
 
 @Injectable()
@@ -16,6 +17,7 @@ export class EwaService {
     private prisma: PrismaService,
     private eligibilityService: EligibilityService,
     @Optional() private breService?: BreService,
+    @Optional() private notificationsService?: NotificationsService,
   ) {}
 
   async apply(employeeId: string, requestedAmountPaise: number, user?: any) {
@@ -109,7 +111,7 @@ export class EwaService {
         monthlyEmiPaise: requestedAmountPaise,
         disbursementAccountNo: bank.accountNumber,
         disbursementIfsc: bank.ifscCode,
-        nbfcApplicationRef: `ABC-EWA-${appNumber}`,
+        nbfcApplicationRef: `INCRED-EWA-${appNumber}`,
         ewaDetails: {
           create: {
             salaryCycleMonth: 11,
@@ -146,6 +148,21 @@ export class EwaService {
             },
           }),
         },
+      });
+    }
+
+    if (this.notificationsService) {
+      const amountInr = Math.round(requestedAmountPaise / 100).toLocaleString('en-IN');
+      await this.notificationsService.notifyEmployeeLoanStep({
+        employeeId,
+        title: 'EWA Withdrawal Submitted',
+        message: `Your Earned Wage Access request (${appNumber}) for ₹${amountInr} has been submitted and forwarded to our NBFC partner for approval.`,
+        type: 'INFO',
+        linkUrl: '/employee/applications',
+        applicationNumber: appNumber,
+        productType: 'EWA',
+        stepLabel: 'Application Submitted',
+        amountPaise: requestedAmountPaise,
       });
     }
 

@@ -32,7 +32,7 @@ export default function Navbar() {
             <span className="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
             <span className="text-slate-200 font-semibold"><span className="text-amber-400 font-bold">MintBridge</span> • RBI Regulated Digital Lending (DLG) Platform</span>
             <span className="hidden md:inline text-slate-500">•</span>
-            <span className="hidden md:inline text-slate-400">Partner NBFCs: ABC Finance Ltd | XYZ Finance</span>
+            <span className="hidden md:inline text-slate-400">Partner NBFC: InCred Financial Services Ltd</span>
           </div>
           <div className="flex items-center gap-3 sm:gap-4 text-slate-300">
             <a

@@ -55,7 +55,7 @@ export default function HomePage() {
               </h1>
 
               <p className="text-base md:text-lg text-slate-700 leading-relaxed max-w-2xl">
-                <strong className="text-amber-700 font-extrabold">MintBridge</strong> is an enterprise financial wellness platform powered by <strong>Dada Advisory Services LLP</strong> (registered LSP). In partnership with RBI-regulated NBFCs <strong>ABC Finance Ltd</strong> and <strong>XYZ Finance Private Ltd</strong>, we deliver instant Earned Wage Access and low-cost credit with zero balance-sheet liability for employers.
+                <strong className="text-amber-700 font-extrabold">MintBridge</strong> is an enterprise financial wellness platform powered by <strong>Dada Advisory Services LLP</strong> (registered LSP). In partnership with RBI-regulated NBFC <strong>InCred Financial Services Ltd</strong>, we deliver instant Earned Wage Access and low-cost credit with zero balance-sheet liability for employers.
               </p>
 
               {/* Quick Feature Chips */}
@@ -197,7 +197,7 @@ export default function HomePage() {
               stage: 'Stage 3',
               title: 'Lender Routing & Disbursal',
               step: 'Regulated Escrow Disbursal',
-              software: 'ABC Finance & XYZ Finance LOS',
+              software: 'InCred Finance LOS',
               sub: 'RBI-mandated Direct Disbursal',
               desc: 'Direct-to-bank IMPS transfer from registered NBFC escrow accounts directly to the employee salary bank account.',
               icon: Landmark,
@@ -393,7 +393,7 @@ export default function HomePage() {
                 <div>
                   <h3 className="font-bold text-sm text-slate-900">0% Balance Sheet Liability</h3>
                   <p className="text-xs text-slate-600 mt-0.5">
-                    All disbursements are financed directly by RBI-registered NBFC partners <strong>ABC Finance Ltd</strong> and <strong>XYZ Finance Private Ltd</strong>.
+                    All disbursements are financed directly by our RBI-registered NBFC partner <strong>InCred Financial Services Ltd</strong>.
                   </p>
                 </div>
               </div>
@@ -637,7 +637,7 @@ export default function HomePage() {
               Empower Your Workforce with Ethical Credit
             </h3>
             <p className="text-xs md:text-sm text-slate-400 leading-relaxed">
-              Zero balance-sheet liability for employers. Pre-built API connectors for Darwinbox, Keka, greytHR, and SAP SuccessFactors. Reduce employee attrition and eliminate predatory payday loans. Partner NBFCs: <strong>ABC Finance Ltd</strong> and <strong>XYZ Finance Private Ltd</strong>.
+              Zero balance-sheet liability for employers. Pre-built API connectors for Darwinbox, Keka, greytHR, and SAP SuccessFactors. Reduce employee attrition and eliminate predatory payday loans. Partner NBFC: <strong>InCred Financial Services Ltd</strong>.
             </p>
             <div className="pt-2 flex flex-wrap gap-4 text-xs font-semibold text-slate-300">
               <span className="flex items-center gap-1.5">

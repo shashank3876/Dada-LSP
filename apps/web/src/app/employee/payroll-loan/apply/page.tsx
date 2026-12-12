@@ -431,13 +431,13 @@ export default function PayrollLoanApplyPage() {
           </div>
         )}
 
-        {/* Full InCred Backend API Lifecycle Summary */}
+        {/* Full InCred Application Lifecycle Summary */}
         <IncredLifecycleStepper
           steps={buildIncredStepsFromResult({
             createdAppNumber,
             incredResult,
           })}
-          title="InCred API Execution Lifecycle"
+          title="InCred Application Lifecycle"
         />
       </div>
     );
@@ -640,7 +640,7 @@ export default function PayrollLoanApplyPage() {
                 activeStepIndex,
                 createdAppNumber,
               })}
-              title="Live InCred Backend API Progress"
+              title="Live Application Progress"
             />
           </div>
         )}

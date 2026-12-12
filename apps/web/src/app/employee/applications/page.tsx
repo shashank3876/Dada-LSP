@@ -266,7 +266,7 @@ export default function ApplicationsTrackerPage() {
                     </div>
                     <div className="text-xs text-slate-500 mt-1">
                       Submitted on: {new Date(app.createdAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })} • Underwriter:{' '}
-                      {app.nbfcPartner?.name || 'ABC Finance Limited'}
+                      {app.nbfcPartner?.name || 'InCred Financial Services Ltd'}
                     </div>
                   </div>
 
@@ -352,11 +352,11 @@ export default function ApplicationsTrackerPage() {
                   </div>
                 </div>
 
-                {/* InCred PL_OMNI Backend API Lifecycle (for all Payroll Loans) */}
+                {/* InCred Application Lifecycle (for all Payroll Loans) */}
                 {app.productType === 'PAYROLL_LOAN' && (
                   <IncredLifecycleStepper
                     steps={buildIncredStepsFromApplication(app)}
-                    title="InCred PL_OMNI API Lifecycle"
+                    title="InCred Application Lifecycle"
                     compact
                   />
                 )}

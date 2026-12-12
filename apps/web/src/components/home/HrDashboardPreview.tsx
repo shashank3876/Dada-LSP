@@ -193,7 +193,7 @@ export default function HrDashboardPreview() {
           <div className="p-3.5 rounded-xl bg-slate-800/80 border border-slate-700">
             <span className="text-[10px] text-slate-400 uppercase font-bold block">NBFC Escrow Remittance</span>
             <span className="text-lg font-black text-blue-400 font-mono mt-0.5 block">Automated</span>
-            <span className="text-[10px] text-slate-400">ABC Finance Escrow</span>
+            <span className="text-[10px] text-slate-400">InCred Finance Escrow</span>
           </div>
         </div>
 

@@ -80,11 +80,11 @@ This model optimizes for the **lowest sustainable monthly operating cost** while
 | **PAN Verification** | ₹1.20 | ₹1.80 | ₹2.50 | Setu *(Fallback: Karza)* | Cache blind-indexed verified PANs (`panBlindIndex`) so repeat checks cost ₹0. |
 | **DigiLocker e-Aadhaar** | ₹2.00 | ₹3.50 | ₹5.00 | Setu *(Fallback: Karza)* | Single OAuth session per employee; never re-pull unless NBFC mandates re-KYC. |
 | **Face Liveness + Match** | ₹1.35 | ₹1.35 | ₹2.00 | **AWS Rekognition (`ap-south-1`)** | **$0.015/check (~₹1.35)** vs ₹4–₹6 via bundled KYC TSPs; keeps biometrics in Mumbai. |
-| **Bank Account Verification** | ₹1.50 | ₹2.00 | ₹3.00 | Setu / Cashfree | Default to **UPI Reverse Penny Drop (₹1.50–₹2.00)** over IMPS Penny Drop (₹2.50–₹4.00). |
+| **Bank Account Verification** | ₹1.50 | ₹2.00 | ₹3.00 | Setu / RazorpayX | Default to **UPI Reverse Penny Drop / Pennyless (₹1.50–₹2.00)** over IMPS Penny Drop (₹2.50–₹4.00). |
 | **RBI Account Aggregator (AA)** | ₹5.88 | ₹8.00 | ₹9.60 | Setu AA / Finvu | Trigger AA **only** for Payroll Loans (never EWA) and **only after** basic BRE knockouts pass. |
 | **Credit Bureau Soft Pull** | ₹0* | ₹0* | ₹30.00 | Partner NBFC Contract | Use Partner NBFC's existing bureau contract under RBI LSP rules (*₹15–₹30 if pass-through*). |
 | **Aadhaar eSign (KFS)** | ₹25.00 | ₹25.00 | ₹35.00 | Leegality / Digio | Leegality Basic has **₹0 license fee** and flat ₹25/signatory pay-as-you-go. |
-| **e-NACH / UPI Autopay Mandate** | ₹5.00 | ₹10.00 | ₹15.00 | Digio / Razorpay / Cashfree | Prefer **UPI Autopay** where NBFC allows — faster activation and lower setup cost. |
+| **e-NACH / UPI Autopay Mandate** | ₹5.00 | ₹10.00 | ₹15.00 | Digio / Razorpay | Prefer **UPI Autopay** where NBFC allows — faster activation and lower setup cost. |
 | **SMS OTP (India DLT)** | ₹0.18 | ₹0.22 | ₹0.25 | MSG91 | Use Email OTP as primary for desktop web flows; SMS OTP for mobile & critical alerts. |
 | **Transactional Email** | ₹0 | ₹0 / ₹50 | ₹1,750 | Resend → AWS SES (`ap-south-1`) | Resend Free up to 3,000/mo; switch to **AWS SES Mumbai (~₹35–₹50/mo)** beyond 3,000/mo. |
 
@@ -122,9 +122,9 @@ This model optimizes for the **lowest sustainable monthly operating cost** while
 | :--- | :--- | :--- |
 | **PAN / DigiLocker KYC** | Setu *(Fallback: Karza)* | Cashfree Verification Suite, Signzy, Surepass, IDfy, API Setu (MeitY direct) |
 | **Face Liveness & Match** | AWS Rekognition (`ap-south-1`) | HyperVerge, Setu/Karza bundled, Signzy, IDfy |
-| **Bank Verification** | Setu / Cashfree (UPI RPD) | RazorpayX Verification, Decentro, Signzy |
+| **Bank Verification** | Setu / RazorpayX BAV | Decentro, Signzy |
 | **Account Aggregator** | Setu AA | Finvu, OneMoney, Anumati (Perfios), Saafe, CAMSfinserv |
 | **Aadhaar eSign & KFS** | Leegality / Digio | SignDesk, Zoop.one, eMudhra, Protean |
-| **e-NACH / UPI Autopay** | Digio / Razorpay / Cashfree | Decentro, LotusPay, PayU |
+| **e-NACH / UPI Autopay** | Digio / Razorpay | Decentro, LotusPay, PayU |
 | **Email & SMS** | Resend → AWS SES (`ap-south-1`); MSG91 | Zoho ZeptoMail, Postmark; 2Factor.in, Gupshup, Kaleyra |
 | **HRMS Connectors** | Keka / Darwinbox / greytHR / CSV-SFTP | Knit (unified Indian HRMS API), Zoho People, Frappe HR |

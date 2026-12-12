@@ -285,7 +285,7 @@ export class NbfcWebhookPayloadDto {
   @IsString()
   eventId?: string;
 
-  @ApiPropertyOptional({ example: 'XYZ_FINANCE' })
+  @ApiPropertyOptional({ example: 'INCRED_FINANCE' })
   @IsOptional()
   @IsString()
   source?: string;
