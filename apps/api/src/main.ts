@@ -5,6 +5,8 @@ dotenv.config();
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe, Logger } from '@nestjs/common';
 import { AppModule } from './app.module';
+import { PrismaService } from './common/prisma.service';
+import { DistributedRateLimiter, PrismaRateLimiterStore } from './common/rate-limiter';
 import { AllExceptionsFilter } from './common/filters/http-exception.filter';
 import {
   setupSwagger,
@@ -16,6 +18,15 @@ import {
 async function bootstrap() {
   const logger = new Logger('MintBridgeAPI');
   const app = await NestFactory.create(AppModule);
+
+  // Configure durable rate-limit store (Redis when REDIS_URL is provisioned; Postgres otherwise)
+  if (!process.env.REDIS_URL) {
+    const prisma = app.get(PrismaService);
+    DistributedRateLimiter.setStore(new PrismaRateLimiterStore(prisma));
+    logger.log('🔐 DistributedRateLimiter using durable PostgreSQL store (set REDIS_URL to switch to Redis).');
+  } else {
+    logger.log('🔐 REDIS_URL detected; configure RedisRateLimiterStore client for multi-replica Redis rate limiting.');
+  }
 
   app.enableCors({
     origin: '*',

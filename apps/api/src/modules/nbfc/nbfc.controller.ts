@@ -1,11 +1,25 @@
 import { Controller, Get, Post, Body, Headers, Param, Req, UseGuards } from '@nestjs/common';
 import type { Request } from 'express';
-import { ApiTags, ApiOperation, ApiBearerAuth, ApiOkResponse, ApiCreatedResponse, ApiHeader } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiBearerAuth,
+  ApiOkResponse,
+  ApiCreatedResponse,
+  ApiHeader,
+  ApiBody,
+} from '@nestjs/swagger';
 import { NbfcService } from './nbfc.service';
-import { NbfcWebhookPayloadDto, SimulateNbfcActionDto } from '../../common/dto/request-dtos';
+import {
+  NbfcWebhookPayloadDto,
+  SimulateNbfcActionDto,
+  IncredSubmitDto,
+  IncredWebhookPayloadDto,
+} from '../../common/dto/request-dtos';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { Roles } from '../../common/decorators/roles.decorator';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { UserRole } from '@dada/contracts';
 import { IncredResidenceType, IncredWebhookPayload } from './providers/incred.types';
 
@@ -28,12 +42,16 @@ export class NbfcController {
   @ApiHeader({ name: 'x-nbfc-signature', required: false, description: 'HMAC-SHA256 webhook signature' })
   @ApiCreatedResponse({ description: 'Webhook processed or ignored via idempotency' })
   handleWebhook(@Body() payload: NbfcWebhookPayloadDto, @Headers('x-nbfc-signature') signature?: string) {
+    if (process.env.NBFC_WEBHOOK_ASYNC === 'true') {
+      return this.service.ingestWebhookAsync(payload, signature);
+    }
     return this.service.processWebhook(payload, signature);
   }
 
   @Post('webhooks/incred')
   @ApiOperation({ summary: 'InCred PL_OMNI Application Events Webhook receiver (v3.2)' })
   @ApiHeader({ name: 'x-incred-webhook-token', required: false, description: 'Optional shared webhook token (fallback for non-whitelisted manual tests)' })
+  @ApiBody({ type: IncredWebhookPayloadDto })
   @ApiCreatedResponse({ description: 'InCred webhook event processed or ignored via idempotency' })
   handleIncredWebhook(
     @Body() payload: IncredWebhookPayload,
@@ -48,6 +66,15 @@ export class NbfcController {
       req.ip ||
       req.socket?.remoteAddress;
 
+    if (process.env.NBFC_WEBHOOK_ASYNC === 'true') {
+      return this.service.ingestIncredWebhookAsync(
+        payload,
+        tokenHeader || authHeader,
+        undefined,
+        clientIp,
+      );
+    }
+
     return this.service.processIncredWebhook(
       payload,
       tokenHeader || authHeader,
@@ -60,20 +87,41 @@ export class NbfcController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Submit a PAYROLL_LOAN application through InCred Offer API Journey (v3.2)' })
+  @ApiBody({ type: IncredSubmitDto })
   @ApiCreatedResponse({ description: 'InCred offer journey result with optional SSO login link' })
   submitToIncred(
     @Param('applicationId') applicationId: string,
-    @Body()
-    body: {
-      unmaskedPan: string;
-      pincode?: string;
-      residenceType?: IncredResidenceType;
-      bureauConsentGranted: boolean;
-      bureauConsentAt?: string;
-      skipDedupe?: boolean;
-    },
+    @Body() body: IncredSubmitDto,
   ) {
-    return this.service.submitToIncred(applicationId, body);
+    return this.service.submitToIncred(applicationId, {
+      ...body,
+      residenceType: body.residenceType as IncredResidenceType | undefined,
+    });
+  }
+
+  @Post('incred/applications/:applicationId/submit-async')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Enqueue a PAYROLL_LOAN application for durable async InCred Offer API processing' })
+  @ApiBody({ type: IncredSubmitDto })
+  @ApiCreatedResponse({ description: 'InCred background job enqueued' })
+  submitToIncredAsync(
+    @Param('applicationId') applicationId: string,
+    @Body() body: IncredSubmitDto,
+  ) {
+    return this.service.enqueueIncredSubmit(applicationId, {
+      ...body,
+      residenceType: body.residenceType as IncredResidenceType | undefined,
+    });
+  }
+
+  @Get('incred/applications/:applicationId/status')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Get live InCred application and background queue status' })
+  @ApiOkResponse({ description: 'Current InCred application & job status' })
+  getIncredStatus(@Param('applicationId') applicationId: string, @CurrentUser() user: any) {
+    return this.service.getIncredSubmitStatus(applicationId, user);
   }
 
   @Get('incred/applications/:applicationId/login-link')

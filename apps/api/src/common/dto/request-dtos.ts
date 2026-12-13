@@ -381,3 +381,63 @@ export class ResolveExceptionDto {
   @IsNotEmpty()
   notes!: string;
 }
+
+export class IncredSubmitDto {
+  @ApiProperty({ example: 'ABCDE1234F' })
+  @IsString()
+  @IsNotEmpty()
+  unmaskedPan!: string;
+
+  @ApiPropertyOptional({ example: '400079' })
+  @IsOptional()
+  @IsString()
+  pincode?: string;
+
+  @ApiPropertyOptional({ example: 'RENTED_SELF_ALONE' })
+  @IsOptional()
+  @IsString()
+  residenceType?: string;
+
+  @ApiProperty({ example: true })
+  @IsBoolean()
+  bureauConsentGranted!: boolean;
+
+  @ApiPropertyOptional({ example: '2026-12-14T00:00:00.000Z' })
+  @IsOptional()
+  @IsString()
+  bureauConsentAt?: string;
+
+  @ApiPropertyOptional({ example: false })
+  @IsOptional()
+  @IsBoolean()
+  skipDedupe?: boolean;
+}
+
+export class IncredWebhookPayloadDto {
+  @ApiProperty({ example: '1998472996971072A' })
+  @Allow()
+  APPLICATION_ID!: string;
+
+  @ApiProperty({ example: 'loanAgreementCompleted' })
+  @Allow()
+  EVENT!: string;
+
+  @ApiPropertyOptional({ example: 'INPROGRESS' })
+  @Allow()
+  STATUS?: string;
+
+  @ApiPropertyOptional({ example: 'DADA-PL-742316' })
+  @Allow()
+  PARTNER_REFERENCE?: string;
+
+  @ApiPropertyOptional({ example: 1712315691598 })
+  @Allow()
+  TIMESTAMP?: number | string;
+}
+
+export class EmptyActionDto {
+  @ApiPropertyOptional({ example: 'Triggered via portal or admin console' })
+  @IsOptional()
+  @Allow()
+  reason?: string;
+}

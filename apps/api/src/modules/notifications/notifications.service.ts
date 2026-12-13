@@ -1,5 +1,7 @@
-import { Injectable, Logger, Optional } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit, Optional } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma.service';
+import { OutboxQueueService } from '../queue/outbox-queue.service';
+import { API_OUTBOX_TOPICS } from '../queue/queue.constants';
 
 export type NotificationType = 'INFO' | 'SUCCESS' | 'WARNING' | 'ALERT';
 
@@ -30,10 +32,36 @@ export interface DualOtpDeliveryResult {
 }
 
 @Injectable()
-export class NotificationsService {
+export class NotificationsService implements OnModuleInit {
   private readonly logger = new Logger(NotificationsService.name);
 
-  constructor(@Optional() private readonly prisma?: PrismaService) {}
+  constructor(
+    @Optional() private readonly prisma?: PrismaService,
+    @Optional() private readonly outboxQueue?: OutboxQueueService,
+  ) {}
+
+  onModuleInit() {
+    if (!this.outboxQueue) return;
+
+    this.outboxQueue.registerHandler(API_OUTBOX_TOPICS.NOTIFICATION_LOAN_STEP, async (data) => {
+      const res = await this.sendLoanStepEmail({
+        email: String(data.email),
+        recipientName: String(data.recipientName || 'Valued Employee'),
+        organizationName: data.organizationName,
+        title: String(data.title),
+        message: String(data.message),
+        type: data.type,
+        applicationNumber: data.applicationNumber,
+        productType: data.productType,
+        stepLabel: data.stepLabel,
+        amountPaise: data.amountPaise,
+      });
+
+      if (!res.success) {
+        throw new Error(res.error || 'Loan step email delivery failed');
+      }
+    });
+  }
 
   // MSG91 Configuration
   private readonly msg91AuthKey = process.env.MSG91_AUTH_KEY;
@@ -456,9 +484,9 @@ export class NotificationsService {
         });
       }
 
-      // 2. Email Notification via Resend
+      // 2. Email Notification via durable Outbox Queue (fallback to direct Resend in unit tests)
       if (recipientEmail) {
-        await this.sendLoanStepEmail({
+        const emailPayload = {
           email: recipientEmail,
           recipientName,
           organizationName: employee.organization?.name,
@@ -469,7 +497,25 @@ export class NotificationsService {
           productType: params.productType,
           stepLabel: params.stepLabel,
           amountPaise: params.amountPaise,
-        });
+        };
+
+        if (this.outboxQueue && this.prisma?.outboxEvent) {
+          await this.outboxQueue.enqueue(
+            API_OUTBOX_TOPICS.NOTIFICATION_LOAN_STEP,
+            emailPayload,
+          );
+        } else if (this.prisma?.outboxEvent?.create) {
+          await this.prisma.outboxEvent.create({
+            data: {
+              topic: API_OUTBOX_TOPICS.NOTIFICATION_LOAN_STEP,
+              payloadJson: JSON.stringify({ data: emailPayload }),
+              status: 'PENDING',
+              retryCount: 0,
+            },
+          });
+        } else {
+          await this.sendLoanStepEmail(emailPayload);
+        }
       }
     } catch (err: any) {
       this.logger.error(

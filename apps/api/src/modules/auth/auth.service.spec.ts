@@ -2,7 +2,7 @@ import { AuthService } from './auth.service';
 import { PrismaService } from '../../common/prisma.service';
 import { JwtService } from '@nestjs/jwt';
 import { UnauthorizedException, BadRequestException, HttpException } from '@nestjs/common';
-import { InMemoryRateLimiter } from '../../common/rate-limiter';
+import { InMemoryRateLimiter, DistributedRateLimiter } from '../../common/rate-limiter';
 import * as bcrypt from 'bcryptjs';
 import * as crypto from 'crypto';
 
@@ -17,8 +17,9 @@ describe('AuthService - Hardening, Lockout & Password Reset', () => {
     hashedPassword = await bcrypt.hash('CorrectPass@123', 10);
   });
 
-  beforeEach(() => {
+  beforeEach(async () => {
     InMemoryRateLimiter.clear();
+    await DistributedRateLimiter.clear();
     mockPrisma = {
       user: {
         findUnique: jest.fn(),

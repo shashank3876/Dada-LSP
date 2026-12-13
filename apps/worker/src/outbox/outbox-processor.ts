@@ -1,4 +1,11 @@
-import { OutboxStatus, OutboxTopic, DEFAULT_RETRY_POLICY, RetryPolicyConfig, OutboxPayloadWrapper } from '../types';
+import {
+  OutboxStatus,
+  OutboxTopic,
+  API_OWNED_OUTBOX_TOPICS,
+  DEFAULT_RETRY_POLICY,
+  RetryPolicyConfig,
+  OutboxPayloadWrapper,
+} from '../types';
 
 export function computeBackoffDelayMs(
   retryCount: number,
@@ -92,6 +99,11 @@ export class OutboxProcessor {
     let skippedLease = 0;
 
     for (const event of events) {
+      // Never swallow API-owned topics (InCred submit, loan step emails, webhook retries)
+      if (API_OWNED_OUTBOX_TOPICS.has(event.topic)) {
+        continue;
+      }
+
       // 1. Atomic Claim with lease
       const claimResult = await this.claimEvent(event.id);
       if (!claimResult.claimed) {

@@ -310,4 +310,167 @@ describe('NbfcService - Webhook Security, Replay Windows & Idempotency', () => {
       }
     });
   });
+
+  describe('Step-Resumable InCred Submit & Async Enqueue', () => {
+    it('skips dedupe and initiateApplication when nbfcCustomerId & nbfcApplicationRef already exist', async () => {
+      const mockAdapter: any = {
+        checkDedupe: jest.fn(),
+        initiateApplication: jest.fn(),
+        requestOffer: jest.fn().mockResolvedValue({
+          applicationId: 'INCRED-APP-77',
+          requestId: 'REQ-88',
+        }),
+        pollOfferUntilSettled: jest.fn().mockResolvedValue({
+          applicationId: 'INCRED-APP-77',
+          requestId: 'REQ-88',
+          status: 'COMPLETED',
+          offers: [
+            {
+              TYPE: 'PREAPPROVED',
+              LOAN_AMOUNT: 150000,
+              LOAN_MAX_TENURE: 18,
+              LOAN_RATE: 14.5,
+              PROCESSING_FEE: 1.5,
+            },
+          ],
+        }),
+        generateLoginLink: jest.fn().mockResolvedValue({
+          applicationId: 'INCRED-APP-77',
+          url: 'https://incred.example/sso',
+          ttlSeconds: 180,
+        }),
+      };
+
+      mockPrisma.loanApplication.findUnique.mockResolvedValueOnce({
+        id: 'app-resume-1',
+        applicationNumber: 'DADA-PL-777',
+        productType: 'PAYROLL_LOAN',
+        status: ApplicationStatus.NBFC_REVIEW_PENDING,
+        nbfcApplicationRef: 'INCRED-APP-77',
+        nbfcCustomerId: 'INCRED-CUST-77',
+        nbfcOfferRequestId: null,
+        requestedAmountPaise: 15000000,
+        employeeId: 'emp-1',
+        employee: {
+          firstName: 'Vikram',
+          lastName: 'Joshi',
+          mobileNumber: '+919820011001',
+          dateOfBirth: '1992-05-15',
+          pincode: '400079',
+          gender: 'M',
+          user: { id: 'user-1' },
+          salaryRecords: [{ monthlyNetPaise: 8500000 }],
+        },
+      });
+      mockPrisma.loanApplication.update.mockResolvedValue({});
+
+      const resumableService = new NbfcService(mockPrisma, mockAdapter);
+      const res = await resumableService.submitToIncred('app-resume-1', {
+        unmaskedPan: 'ABCDE1234F',
+        bureauConsentGranted: true,
+      });
+
+      expect(mockAdapter.checkDedupe).not.toHaveBeenCalled();
+      expect(mockAdapter.initiateApplication).not.toHaveBeenCalled();
+      expect(mockAdapter.requestOffer).toHaveBeenCalledTimes(1);
+      expect(res.offerStatus?.status).toBe('COMPLETED');
+      expect(res.loginLink?.url).toBe('https://incred.example/sso');
+    });
+
+    it('skips requestOffer too when nbfcOfferRequestId is already persisted', async () => {
+      const mockAdapter: any = {
+        checkDedupe: jest.fn(),
+        initiateApplication: jest.fn(),
+        requestOffer: jest.fn(),
+        pollOfferUntilSettled: jest.fn().mockResolvedValue({
+          applicationId: 'INCRED-APP-99',
+          requestId: 'REQ-EXISTING-99',
+          status: 'PENDING',
+          offers: [],
+        }),
+      };
+
+      mockPrisma.loanApplication.findUnique.mockResolvedValueOnce({
+        id: 'app-resume-2',
+        applicationNumber: 'DADA-PL-999',
+        productType: 'PAYROLL_LOAN',
+        status: ApplicationStatus.NBFC_REVIEW_PENDING,
+        nbfcApplicationRef: 'INCRED-APP-99',
+        nbfcCustomerId: 'INCRED-CUST-99',
+        nbfcOfferRequestId: 'REQ-EXISTING-99',
+        requestedAmountPaise: 10000000,
+        employeeId: 'emp-1',
+        employee: {
+          firstName: 'Vikram',
+          lastName: 'Joshi',
+          mobileNumber: '+919820011001',
+          dateOfBirth: '1992-05-15',
+          pincode: '400079',
+          gender: 'M',
+          user: { id: 'user-1' },
+          salaryRecords: [{ monthlyNetPaise: 8500000 }],
+        },
+      });
+
+      const resumableService = new NbfcService(mockPrisma, mockAdapter);
+      const res = await resumableService.submitToIncred('app-resume-2', {
+        unmaskedPan: 'ABCDE1234F',
+        bureauConsentGranted: true,
+      });
+
+      expect(mockAdapter.checkDedupe).not.toHaveBeenCalled();
+      expect(mockAdapter.initiateApplication).not.toHaveBeenCalled();
+      expect(mockAdapter.requestOffer).not.toHaveBeenCalled();
+      expect(mockAdapter.pollOfferUntilSettled).toHaveBeenCalledWith(
+        'INCRED-APP-99',
+        'REQ-EXISTING-99',
+        expect.any(Object),
+      );
+      expect(res.offerStatus?.status).toBe('PENDING');
+    });
+
+    it('returns cached offers immediately when application is already APPROVED', async () => {
+      const mockAdapter: any = {
+        checkDedupe: jest.fn(),
+        initiateApplication: jest.fn(),
+        requestOffer: jest.fn(),
+        pollOfferUntilSettled: jest.fn(),
+        generateLoginLink: jest.fn().mockResolvedValue({
+          applicationId: 'INCRED-APP-DONE',
+          url: 'https://incred.example/sso-fresh',
+          ttlSeconds: 180,
+        }),
+      };
+
+      mockPrisma.loanApplication.findUnique.mockResolvedValueOnce({
+        id: 'app-approved-1',
+        applicationNumber: 'DADA-PL-555',
+        productType: 'PAYROLL_LOAN',
+        status: ApplicationStatus.APPROVED,
+        nbfcApplicationRef: 'INCRED-APP-DONE',
+        nbfcCustomerId: 'INCRED-CUST-DONE',
+        nbfcOfferRequestId: 'REQ-DONE',
+        nbfcOfferJson: JSON.stringify([
+          { TYPE: 'PREAPPROVED', LOAN_AMOUNT: 200000, LOAN_MAX_TENURE: 24, LOAN_RATE: 13.5, PROCESSING_FEE: 1 },
+        ]),
+        requestedAmountPaise: 20000000,
+        employeeId: 'emp-1',
+        employee: {
+          pincode: '400079',
+          dateOfBirth: '1992-05-15',
+          salaryRecords: [{ monthlyNetPaise: 9000000 }],
+        },
+      });
+
+      const resumableService = new NbfcService(mockPrisma, mockAdapter);
+      const res = await resumableService.submitToIncred('app-approved-1', {
+        unmaskedPan: 'ABCDE1234F',
+        bureauConsentGranted: true,
+      });
+
+      expect(mockAdapter.pollOfferUntilSettled).not.toHaveBeenCalled();
+      expect(res.offerStatus?.offers).toHaveLength(1);
+      expect(res.loginLink?.url).toBe('https://incred.example/sso-fresh');
+    });
+  });
 });

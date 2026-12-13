@@ -5,6 +5,7 @@ import {
   NotFoundException,
   UnauthorizedException,
   ForbiddenException,
+  OnModuleInit,
   Optional,
 } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma.service';
@@ -15,6 +16,12 @@ import {
   NotificationsService,
   NotificationType,
 } from '../notifications/notifications.service';
+import { OutboxQueueService } from '../queue/outbox-queue.service';
+import { API_OUTBOX_TOPICS, OutboxStatus } from '../queue/queue.constants';
+import {
+  decryptTransientSecret,
+  encryptTransientSecret,
+} from '../../common/transient-crypto';
 import {
   IncredGender,
   IncredResidenceType,
@@ -44,14 +51,52 @@ const APPLICATION_STATE_RANKS: Record<string, number> = {
 };
 
 @Injectable()
-export class NbfcService {
+export class NbfcService implements OnModuleInit {
   private readonly logger = new Logger(NbfcService.name);
 
   constructor(
     private prisma: PrismaService,
     @Optional() private incredAdapter?: IncredNbfcAdapter,
     @Optional() private notificationsService?: NotificationsService,
+    @Optional() private outboxQueue?: OutboxQueueService,
   ) {}
+
+  onModuleInit() {
+    if (!this.outboxQueue) return;
+
+    this.outboxQueue.registerHandler(API_OUTBOX_TOPICS.NBFC_INCRED_SUBMIT, async (data) => {
+      const unmaskedPan = data.encryptedPan
+        ? decryptTransientSecret(String(data.encryptedPan))
+        : String(data.unmaskedPan || '');
+
+      const res = await this.submitToIncred(data.applicationId, {
+        unmaskedPan,
+        pincode: data.pincode,
+        residenceType: data.residenceType,
+        bureauConsentGranted: Boolean(data.bureauConsentGranted),
+        bureauConsentAt: data.bureauConsentAt,
+        skipDedupe: Boolean(data.skipDedupe),
+      });
+
+      // If InCred offer status is still PENDING after poll retries, throw only if we haven't timed out;
+      // otherwise leave application in NBFC_REVIEW_PENDING awaiting webhook.
+      if (res?.offerStatus?.status === 'ERROR') {
+        throw new Error(res.offerStatus.errorMessage || 'InCred offer polling returned ERROR.');
+      }
+    });
+
+    this.outboxQueue.registerHandler(API_OUTBOX_TOPICS.WEBHOOK_INCRED_PROCESS, async (data) => {
+      await this.replayWebhookEvent(String(data.webhookEventId));
+    });
+
+    this.outboxQueue.registerHandler(API_OUTBOX_TOPICS.WEBHOOK_NBFC_PROCESS, async (data) => {
+      await this.replayWebhookEvent(String(data.webhookEventId));
+    });
+
+    this.outboxQueue.registerWebhookReplayer(async (webhookEventId) => {
+      await this.replayWebhookEvent(webhookEventId);
+    });
+  }
 
   async getPartners() {
     return this.prisma.nBFCPartner.findMany({
@@ -81,70 +126,86 @@ export class NbfcService {
     }
   }
 
+  private validateAndVerifyStandardWebhook(
+    payload: any,
+    signature?: string,
+    rawBodyString?: string,
+  ): Promise<{ rawPayload: string; eventId: string }> {
+    return (async () => {
+      const isProductionOrStaging =
+        process.env.NODE_ENV === 'production' || process.env.NODE_ENV === 'staging';
+
+      if (!payload.isSimulated && isProductionOrStaging && !rawBodyString) {
+        throw new UnauthorizedException(
+          'Security Policy Violation: Raw request body string is strictly required for HMAC signature verification in production/staging. JSON stringification fallback is prohibited.',
+        );
+      }
+
+      const rawPayload = rawBodyString || JSON.stringify(payload);
+      const eventId = payload.eventId || `EVT_${Date.now()}`;
+
+      // 1. Simulator Production Guard
+      if (payload.isSimulated) {
+        if (process.env.NODE_ENV === 'production' || process.env.NODE_ENV === 'staging') {
+          throw new ForbiddenException(
+            'NBFC Simulator is strictly disabled in production and staging environments.',
+          );
+        }
+      } else {
+        // 2. Strict HMAC Verification for External Partner Webhooks
+        if (!signature) {
+          throw new UnauthorizedException('Missing NBFC webhook signature header (x-nbfc-signature).');
+        }
+
+        // 3. Timestamp Replay-Window Validation (Strict ±5 minutes)
+        if (!payload.timestamp) {
+          throw new UnauthorizedException('Missing required timestamp in webhook payload.');
+        }
+        const eventTime = new Date(payload.timestamp).getTime();
+        if (isNaN(eventTime)) {
+          throw new UnauthorizedException('Invalid webhook timestamp format.');
+        }
+        const now = Date.now();
+        const driftMs = Math.abs(now - eventTime);
+        if (driftMs > 5 * 60 * 1000) {
+          throw new UnauthorizedException('Webhook timestamp outside acceptable replay window (±5 minutes).');
+        }
+
+        // Lookup partner secret
+        const partner = await this.prisma.nBFCPartner.findFirst({
+          where: {
+            OR: [
+              { code: payload.source || '' },
+              { name: payload.source || '' },
+            ],
+          },
+        });
+
+        const secret =
+          partner?.webhookSecret ||
+          process.env.INCRED_WEBHOOK_TOKEN ||
+          'incred_webhook_secret_token_2026';
+
+        const isValid = this.verifyHmacSignature(rawPayload, signature, secret);
+        if (!isValid) {
+          throw new UnauthorizedException('Invalid NBFC webhook HMAC signature.');
+        }
+      }
+
+      return { rawPayload, eventId };
+    })();
+  }
+
   /**
    * Verified NBFC Webhook receiver with HMAC signature verification, Timestamp Replay-Window Validation,
    * Idempotency, Database-level Deduplication, and Out-of-Order Regression Protection.
    */
   async processWebhook(payload: any, signature?: string, rawBodyString?: string) {
-    const isProductionOrStaging =
-      process.env.NODE_ENV === 'production' || process.env.NODE_ENV === 'staging';
-
-    if (!payload.isSimulated && isProductionOrStaging && !rawBodyString) {
-      throw new UnauthorizedException(
-        'Security Policy Violation: Raw request body string is strictly required for HMAC signature verification in production/staging. JSON stringification fallback is prohibited.',
-      );
-    }
-
-    const rawPayload = rawBodyString || JSON.stringify(payload);
-    const eventId = payload.eventId || `EVT_${Date.now()}`;
-
-    // 1. Simulator Production Guard
-    if (payload.isSimulated) {
-      if (process.env.NODE_ENV === 'production' || process.env.NODE_ENV === 'staging') {
-        throw new ForbiddenException(
-          'NBFC Simulator is strictly disabled in production and staging environments.',
-        );
-      }
-    } else {
-      // 2. Strict HMAC Verification for External Partner Webhooks
-      if (!signature) {
-        throw new UnauthorizedException('Missing NBFC webhook signature header (x-nbfc-signature).');
-      }
-
-      // 3. Timestamp Replay-Window Validation (Strict ±5 minutes)
-      if (!payload.timestamp) {
-        throw new UnauthorizedException('Missing required timestamp in webhook payload.');
-      }
-      const eventTime = new Date(payload.timestamp).getTime();
-      if (isNaN(eventTime)) {
-        throw new UnauthorizedException('Invalid webhook timestamp format.');
-      }
-      const now = Date.now();
-      const driftMs = Math.abs(now - eventTime);
-      if (driftMs > 5 * 60 * 1000) {
-        throw new UnauthorizedException('Webhook timestamp outside acceptable replay window (±5 minutes).');
-      }
-
-      // Lookup partner secret
-      const partner = await this.prisma.nBFCPartner.findFirst({
-        where: {
-          OR: [
-            { code: payload.source || '' },
-            { name: payload.source || '' },
-          ],
-        },
-      });
-
-      const secret =
-        partner?.webhookSecret ||
-        process.env.INCRED_WEBHOOK_TOKEN ||
-        'incred_webhook_secret_token_2026';
-
-      const isValid = this.verifyHmacSignature(rawPayload, signature, secret);
-      if (!isValid) {
-        throw new UnauthorizedException('Invalid NBFC webhook HMAC signature.');
-      }
-    }
+    const { rawPayload, eventId } = await this.validateAndVerifyStandardWebhook(
+      payload,
+      signature,
+      rawBodyString,
+    );
 
     // 4. Idempotency & Database-Level Event ID Deduplication
     const existingIdempotency = await this.prisma.idempotencyRecord.findUnique({
@@ -181,6 +242,63 @@ export class NbfcService {
       }
       throw err;
     }
+
+    return this.executeStandardWebhookMutation(webhookEvent, payload, eventId);
+  }
+
+  async ingestWebhookAsync(payload: any, signature?: string, rawBodyString?: string) {
+    const { rawPayload, eventId } = await this.validateAndVerifyStandardWebhook(
+      payload,
+      signature,
+      rawBodyString,
+    );
+
+    const existingIdempotency = await this.prisma.idempotencyRecord.findUnique({
+      where: { key: eventId },
+    });
+    if (existingIdempotency) {
+      return { status: 'IDEMPOTENT_IGNORED', eventId };
+    }
+
+    const existingWebhookEvent = await this.prisma.webhookEvent.findUnique({
+      where: { eventId },
+    });
+    if (existingWebhookEvent) {
+      return { status: 'IDEMPOTENT_IGNORED', eventId };
+    }
+
+    let webhookEvent: any;
+    try {
+      webhookEvent = await this.prisma.webhookEvent.create({
+        data: {
+          eventId,
+          source: payload.source || 'INCRED_FINANCE',
+          eventType: payload.eventType,
+          payloadJson: rawPayload,
+          signature,
+          status: 'PENDING',
+        },
+      });
+    } catch (err: any) {
+      if (err.code === 'P2002') {
+        return { status: 'IDEMPOTENT_IGNORED', eventId };
+      }
+      throw err;
+    }
+
+    if (this.outboxQueue) {
+      await this.outboxQueue.enqueue(
+        API_OUTBOX_TOPICS.WEBHOOK_NBFC_PROCESS,
+        { webhookEventId: webhookEvent.id },
+        { idempotencyKey: `webhook:${webhookEvent.id}` },
+      );
+      return { status: 'ACCEPTED', eventId, webhookEventId: webhookEvent.id };
+    }
+
+    return this.executeStandardWebhookMutation(webhookEvent, payload, eventId);
+  }
+
+  private async executeStandardWebhookMutation(webhookEvent: any, payload: any, eventId: string) {
 
     try {
       const { applicationId, eventType, data } = payload;
@@ -391,13 +509,18 @@ export class NbfcService {
         data: { status: 'PROCESSED', processedAt: new Date() },
       });
 
-      await this.prisma.idempotencyRecord.create({
-        data: {
-          key: eventId,
-          operationName: `WEBHOOK_${payload.eventType}`,
-          responseJson: JSON.stringify({ status: 'SUCCESS', applicationId }),
-        },
+      const existingIdem = await this.prisma.idempotencyRecord.findUnique({
+        where: { key: eventId },
       });
+      if (!existingIdem) {
+        await this.prisma.idempotencyRecord.create({
+          data: {
+            key: eventId,
+            operationName: `WEBHOOK_${payload.eventType}`,
+            responseJson: JSON.stringify({ status: 'SUCCESS', applicationId }),
+          },
+        });
+      }
 
       return { status: 'PROCESSED', eventId };
     } catch (err: any) {
@@ -462,26 +585,10 @@ export class NbfcService {
     return this.incredAdapter;
   }
 
-  /**
-   * Submits a MintBridge PAYROLL_LOAN application through InCred's Offer API Journey:
-   *  1. Optional hashed Dedupe check (SHA-256 mobile + PAN)
-   *  2. Initiate Application (API 2) -> stores APPLICATION_ID & CUSTOMER_ID
-   *  3. Request Equifax Bureau Offer (API 3) -> stores REQUEST_ID & ConsentRecord
-   *  4. Poll Offer Status (API 4: 5s, 10s, 15s) -> updates LoanApplication & generates Login Link
-   */
-  async submitToIncred(
+  private async loadAndValidateIncredContext(
     applicationId: string,
-    input: {
-      unmaskedPan: string;
-      pincode?: string;
-      residenceType?: IncredResidenceType;
-      bureauConsentGranted: boolean;
-      bureauConsentAt?: string;
-      skipDedupe?: boolean;
-    },
-  ): Promise<IncredSubmitAndPollResult> {
-    const adapter = this.getIncredAdapter();
-
+    pincodeOverride?: string,
+  ) {
     const app = await this.prisma.loanApplication.findUnique({
       where: { id: applicationId },
       include: {
@@ -504,7 +611,7 @@ export class NbfcService {
     }
 
     const emp = app.employee;
-    const pincode = input.pincode || emp.pincode;
+    const pincode = pincodeOverride || emp.pincode;
     if (!pincode) {
       throw new BadRequestException(
         'Residential 6-digit pincode is required on the employee profile or request payload for InCred.',
@@ -523,14 +630,243 @@ export class NbfcService {
     const genderRaw = (emp.gender || 'M').trim().toUpperCase();
     const gender: IncredGender = genderRaw.startsWith('F') ? 'F' : 'M';
 
-    // Step 1: Privacy-preserving SHA-256 Dedupe pre-check
-    const dedupe = input.skipDedupe
-      ? { isAllowed: true }
-      : await adapter.checkDedupe({
-          mobile: emp.mobileNumber,
-          pan: input.unmaskedPan,
-          useHash: true,
-        });
+    return {
+      app,
+      emp,
+      pincode,
+      dateOfBirth: emp.dateOfBirth,
+      netMonthlySalaryInr,
+      gender,
+    };
+  }
+
+  /**
+   * Enqueues an InCred PL_OMNI Offer API Journey in the durable OutboxEvent queue.
+   * Performs upfront validation synchronously and encrypts unmasked PAN before persistence.
+   */
+  async enqueueIncredSubmit(
+    applicationId: string,
+    input: {
+      unmaskedPan: string;
+      pincode?: string;
+      residenceType?: IncredResidenceType;
+      bureauConsentGranted: boolean;
+      bureauConsentAt?: string;
+      skipDedupe?: boolean;
+    },
+  ) {
+    if (!input?.unmaskedPan || !/^[A-Za-z]{5}[0-9]{4}[A-Za-z]$/.test(input.unmaskedPan.trim())) {
+      throw new BadRequestException('Valid 10-character PAN is required.');
+    }
+    if (!input.bureauConsentGranted) {
+      throw new BadRequestException('Explicit Equifax credit bureau consent is required.');
+    }
+
+    const { app } = await this.loadAndValidateIncredContext(applicationId, input.pincode);
+
+    if (!this.outboxQueue) {
+      const result = await this.submitToIncred(applicationId, input);
+      return {
+        queued: false,
+        deduplicated: false,
+        applicationId: app.id,
+        applicationNumber: app.applicationNumber,
+        status: app.status,
+        result,
+      };
+    }
+
+    const encryptedPan = encryptTransientSecret(input.unmaskedPan.trim().toUpperCase());
+    const enqueued = await this.outboxQueue.enqueue(
+      API_OUTBOX_TOPICS.NBFC_INCRED_SUBMIT,
+      {
+        applicationId: app.id,
+        encryptedPan,
+        pincode: input.pincode,
+        residenceType: input.residenceType,
+        bureauConsentGranted: input.bureauConsentGranted,
+        bureauConsentAt: input.bureauConsentAt || new Date().toISOString(),
+        skipDedupe: Boolean(input.skipDedupe),
+      },
+      {
+        idempotencyKey: `incred-submit:${app.id}`,
+        sanitizeOnCompleteFields: ['encryptedPan'],
+      },
+    );
+
+    return {
+      queued: true,
+      jobId: enqueued.eventId,
+      deduplicated: enqueued.deduplicated,
+      applicationId: app.id,
+      applicationNumber: app.applicationNumber,
+      status: app.status,
+    };
+  }
+
+  /**
+   * Returns live application & queued InCred job status for frontend polling.
+   */
+  async getIncredSubmitStatus(applicationId: string, user?: any) {
+    const app = await this.prisma.loanApplication.findUnique({
+      where: { id: applicationId },
+    });
+
+    if (!app) {
+      throw new NotFoundException(`Application ${applicationId} not found.`);
+    }
+
+    if (user) {
+      if (user.role === 'EMPLOYEE' && app.employeeId !== user.employeeId) {
+        throw new ForbiddenException('Access denied: You can only view your own applications.');
+      }
+      if (user.role?.startsWith('HR_') && app.organizationId !== user.organizationId) {
+        throw new ForbiddenException('Access denied: Application belongs to another organization.');
+      }
+    }
+
+    let offers: any[] = [];
+    if (app.nbfcOfferJson) {
+      try {
+        offers = JSON.parse(app.nbfcOfferJson);
+      } catch {
+        offers = [];
+      }
+    }
+
+    const job = this.outboxQueue
+      ? await this.outboxQueue.findLatestJobByIdempotencyKey(
+          API_OUTBOX_TOPICS.NBFC_INCRED_SUBMIT,
+          `incred-submit:${applicationId}`,
+        )
+      : null;
+
+    return {
+      applicationId: app.id,
+      applicationNumber: app.applicationNumber,
+      status: app.status,
+      nbfcApplicationRef: app.nbfcApplicationRef,
+      nbfcCustomerId: app.nbfcCustomerId,
+      nbfcOfferRequestId: app.nbfcOfferRequestId,
+      offers,
+      rejectionReason: app.rejectionReason,
+      jobStatus: job?.status || null,
+      jobError: job?.lastError || null,
+      retryCount: job?.retryCount ?? 0,
+    };
+  }
+
+  /**
+   * Submits a MintBridge PAYROLL_LOAN application through InCred's Offer API Journey:
+   *  1. Optional hashed Dedupe check (SHA-256 mobile + PAN)
+   *  2. Initiate Application (API 2) -> stores APPLICATION_ID & CUSTOMER_ID
+   *  3. Request Equifax Bureau Offer (API 3) -> stores REQUEST_ID & ConsentRecord
+   *  4. Poll Offer Status (API 4: 5s, 10s, 15s) -> updates LoanApplication & generates Login Link
+   *
+   * Step-resumable and idempotent: safe to retry after partial crashes without creating duplicate InCred applications.
+   */
+  async submitToIncred(
+    applicationId: string,
+    input: {
+      unmaskedPan: string;
+      pincode?: string;
+      residenceType?: IncredResidenceType;
+      bureauConsentGranted: boolean;
+      bureauConsentAt?: string;
+      skipDedupe?: boolean;
+    },
+  ): Promise<IncredSubmitAndPollResult> {
+    const adapter = this.getIncredAdapter();
+    const { app, emp, pincode, dateOfBirth, netMonthlySalaryInr, gender } =
+      await this.loadAndValidateIncredContext(applicationId, input.pincode);
+
+    // Settled state guard: already APPROVED with offers
+    if (
+      app.status === ApplicationStatus.APPROVED &&
+      app.nbfcOfferJson &&
+      app.nbfcCustomerId &&
+      app.nbfcApplicationRef
+    ) {
+      let parsedOffers: any[] = [];
+      try {
+        parsedOffers = JSON.parse(app.nbfcOfferJson);
+      } catch {
+        parsedOffers = [];
+      }
+      const loginLink = await adapter.generateLoginLink(app.nbfcApplicationRef);
+      return {
+        dedupe: { isAllowed: true },
+        init: {
+          applicationId: app.nbfcApplicationRef,
+          customerId: app.nbfcCustomerId,
+          partnerReference: app.applicationNumber,
+        },
+        ...(app.nbfcOfferRequestId
+          ? {
+              offerRequest: {
+                applicationId: app.nbfcApplicationRef,
+                requestId: app.nbfcOfferRequestId,
+              },
+            }
+          : {}),
+        offerStatus: {
+          applicationId: app.nbfcApplicationRef,
+          requestId: app.nbfcOfferRequestId || '',
+          status: 'COMPLETED',
+          offers: parsedOffers,
+        },
+        loginLink,
+      };
+    }
+
+    // Settled state guard: already REJECTED
+    if (
+      app.status === ApplicationStatus.REJECTED &&
+      (app.nbfcCustomerId || app.rejectionReason)
+    ) {
+      if (!app.nbfcCustomerId) {
+        return {
+          dedupe: {
+            isAllowed: false,
+            message: app.rejectionReason || 'Rejected at InCred Dedupe check.',
+          },
+        };
+      }
+      return {
+        dedupe: { isAllowed: true },
+        init: {
+          applicationId: app.nbfcApplicationRef || '',
+          customerId: app.nbfcCustomerId,
+          partnerReference: app.applicationNumber,
+        },
+        ...(app.nbfcOfferRequestId
+          ? {
+              offerRequest: {
+                applicationId: app.nbfcApplicationRef || '',
+                requestId: app.nbfcOfferRequestId,
+              },
+            }
+          : {}),
+        offerStatus: {
+          applicationId: app.nbfcApplicationRef || '',
+          requestId: app.nbfcOfferRequestId || '',
+          status: 'REJECTED',
+          offers: [],
+          rejectReason: app.rejectionReason || 'InCred Policy Reject',
+        },
+      };
+    }
+
+    // Step 1: Privacy-preserving SHA-256 Dedupe pre-check (skip if already initiated)
+    const alreadyInitiated = Boolean(app.nbfcCustomerId && app.nbfcApplicationRef);
+    const dedupe =
+      alreadyInitiated || input.skipDedupe
+        ? { isAllowed: true }
+        : await adapter.checkDedupe({
+            mobile: emp.mobileNumber,
+            pan: input.unmaskedPan,
+            useHash: true,
+          });
 
     if (!dedupe.isAllowed) {
       const dedupeReason =
@@ -567,74 +903,91 @@ export class NbfcService {
       return { dedupe };
     }
 
-    // Step 2: Initiate Application
-    const init = await adapter.initiateApplication({
-      mobile: emp.mobileNumber,
-      firstName: emp.firstName,
-      lastName: emp.lastName,
-      pan: input.unmaskedPan,
-      dob: emp.dateOfBirth,
-      gender,
-      partnerReference: app.applicationNumber,
-      employmentType: 'SALARIED',
-      netMonthlySalaryInr,
-      pincode,
-      residenceType: (input.residenceType || emp.residenceType) as IncredResidenceType | undefined,
-    });
-
     const consentAt = input.bureauConsentAt ? new Date(input.bureauConsentAt) : new Date();
 
-    // Persist InCred IDs + explicit Equifax bureau consent record
-    const txOps: any[] = [
-      this.prisma.loanApplication.update({
-        where: { id: app.id },
-        data: {
-          nbfcApplicationRef: init.applicationId,
-          nbfcCustomerId: init.customerId,
-          status: ApplicationStatus.NBFC_REVIEW_PENDING,
-        },
-      }),
-    ];
+    // Step 2: Initiate Application (skip if nbfcCustomerId + nbfcApplicationRef already persisted)
+    let init: { customerId: string; applicationId: string; partnerReference: string };
+    if (alreadyInitiated) {
+      init = {
+        applicationId: app.nbfcApplicationRef!,
+        customerId: app.nbfcCustomerId!,
+        partnerReference: app.applicationNumber,
+      };
+    } else {
+      init = await adapter.initiateApplication({
+        mobile: emp.mobileNumber,
+        firstName: emp.firstName,
+        lastName: emp.lastName,
+        pan: input.unmaskedPan,
+        dob: dateOfBirth,
+        gender,
+        partnerReference: app.applicationNumber,
+        employmentType: 'SALARIED',
+        netMonthlySalaryInr,
+        pincode,
+        residenceType: (input.residenceType || emp.residenceType) as IncredResidenceType | undefined,
+      });
 
-    if (emp.user?.id) {
-      txOps.push(
-        this.prisma.consentRecord.create({
+      // Persist InCred IDs + explicit Equifax bureau consent record
+      const txOps: any[] = [
+        this.prisma.loanApplication.update({
+          where: { id: app.id },
           data: {
-            userId: emp.user.id,
-            purpose: 'BUREAU_FETCH',
-            consentVersion: 'incred-equifax-v3.2',
-            timestamp: consentAt,
+            nbfcApplicationRef: init.applicationId,
+            nbfcCustomerId: init.customerId,
+            status: ApplicationStatus.NBFC_REVIEW_PENDING,
           },
         }),
-      );
+      ];
+
+      if (emp.user?.id) {
+        txOps.push(
+          this.prisma.consentRecord.create({
+            data: {
+              userId: emp.user.id,
+              purpose: 'BUREAU_FETCH',
+              consentVersion: 'incred-equifax-v3.2',
+              timestamp: consentAt,
+            },
+          }),
+        );
+      }
+
+      await this.prisma.$transaction(txOps);
     }
 
-    await this.prisma.$transaction(txOps);
-
-    // Step 3: Trigger Offer API (Equifax bureau pull at InCred)
-    const offerRequest = await adapter.requestOffer({
-      applicationId: init.applicationId,
-      bureauConsentGranted: input.bureauConsentGranted,
-      bureauConsentAt: consentAt,
-    });
-
-    await this.prisma.loanApplication.update({
-      where: { id: app.id },
-      data: { nbfcOfferRequestId: offerRequest.requestId },
-    });
-
-    if (this.notificationsService) {
-      await this.notificationsService.notifyEmployeeLoanStep({
-        employeeId: app.employeeId,
-        title: 'Credit Assessment Initiated',
-        message: `Your application (${app.applicationNumber}) has been registered with InCred Financial Services and your Equifax credit bureau check is now underway.`,
-        type: 'INFO',
-        linkUrl: '/employee/applications',
-        applicationNumber: app.applicationNumber,
-        productType: app.productType,
-        stepLabel: 'Bureau Check Underway',
-        amountPaise: app.requestedAmountPaise,
+    // Step 3: Trigger Offer API (skip if nbfcOfferRequestId already persisted)
+    let offerRequest: { applicationId: string; requestId: string };
+    if (app.nbfcOfferRequestId) {
+      offerRequest = {
+        applicationId: init.applicationId,
+        requestId: app.nbfcOfferRequestId,
+      };
+    } else {
+      offerRequest = await adapter.requestOffer({
+        applicationId: init.applicationId,
+        bureauConsentGranted: input.bureauConsentGranted,
+        bureauConsentAt: consentAt,
       });
+
+      await this.prisma.loanApplication.update({
+        where: { id: app.id },
+        data: { nbfcOfferRequestId: offerRequest.requestId },
+      });
+
+      if (this.notificationsService) {
+        await this.notificationsService.notifyEmployeeLoanStep({
+          employeeId: app.employeeId,
+          title: 'Credit Assessment Initiated',
+          message: `Your application (${app.applicationNumber}) has been registered with InCred Financial Services and your Equifax credit bureau check is now underway.`,
+          type: 'INFO',
+          linkUrl: '/employee/applications',
+          applicationNumber: app.applicationNumber,
+          productType: app.productType,
+          stepLabel: 'Bureau Check Underway',
+          amountPaise: app.requestedAmountPaise,
+        });
+      }
     }
 
     // Step 4: Poll Offer Status (5s, 10s, 15s)
@@ -774,22 +1127,12 @@ export class NbfcService {
     return new Set(entries);
   }
 
-  /**
-   * Processes InCred Application Events Webhook Callbacks (v3.2).
-   * Maps InCred uppercase payloads (`EVENT`, `STATUS`, `APPLICATION_ID`, `PARTNER_REFERENCE`)
-   * into MintBridge's LoanApplication lifecycle with idempotency and graceful unknown-event handling.
-   *
-   * Authentication:
-   *  - Primary (InCred UAT/PROD): Source IP whitelisting against `INCRED_WEBHOOK_ALLOWED_IPS`
-   *    (defaults to InCred's official UAT & PROD egress IPs).
-   *  - Fallback (manual / smoke testing): `x-incred-webhook-token` matching `INCRED_WEBHOOK_TOKEN`.
-   */
-  async processIncredWebhook(
+  private validateAndVerifyIncredWebhook(
     payload: IncredWebhookPayload,
     webhookToken?: string,
     rawBodyString?: string,
     clientIp?: string,
-  ) {
+  ): { eventId: string; rawPayload: string } {
     const isProductionOrStaging =
       process.env.NODE_ENV === 'production' || process.env.NODE_ENV === 'staging';
     const configuredToken = process.env.INCRED_WEBHOOK_TOKEN;
@@ -819,6 +1162,36 @@ export class NbfcService {
 
     const eventId = `INCRED_${payload.APPLICATION_ID}_${payload.EVENT}_${payload.TIMESTAMP || Date.now()}`;
     const rawPayload = rawBodyString || JSON.stringify(payload);
+    return { eventId, rawPayload };
+  }
+
+  /**
+   * Processes InCred Application Events Webhook Callbacks (v3.2).
+   * Maps InCred uppercase payloads (`EVENT`, `STATUS`, `APPLICATION_ID`, `PARTNER_REFERENCE`)
+   * into MintBridge's LoanApplication lifecycle with idempotency and graceful unknown-event handling.
+   *
+   * Authentication:
+   *  - Primary (InCred UAT/PROD): Source IP whitelisting against `INCRED_WEBHOOK_ALLOWED_IPS`
+   *    (defaults to InCred's official UAT & PROD egress IPs).
+   *  - Fallback (manual / smoke testing): `x-incred-webhook-token` matching `INCRED_WEBHOOK_TOKEN`.
+   */
+  async processIncredWebhook(
+    payload: IncredWebhookPayload,
+    webhookToken?: string,
+    rawBodyString?: string,
+    clientIp?: string,
+  ): Promise<{
+    status: string;
+    eventId: string;
+    mappedStatus?: ApplicationStatus;
+    event?: string;
+  }> {
+    const { eventId, rawPayload } = this.validateAndVerifyIncredWebhook(
+      payload,
+      webhookToken,
+      rawBodyString,
+      clientIp,
+    );
 
     // Idempotency deduplication
     const existingIdempotency = await this.prisma.idempotencyRecord.findUnique({
@@ -852,6 +1225,111 @@ export class NbfcService {
       }
       throw err;
     }
+
+    return this.executeIncredWebhookMutation(webhookEvent, payload, eventId);
+  }
+
+  async ingestIncredWebhookAsync(
+    payload: IncredWebhookPayload,
+    webhookToken?: string,
+    rawBodyString?: string,
+    clientIp?: string,
+  ) {
+    const { eventId, rawPayload } = this.validateAndVerifyIncredWebhook(
+      payload,
+      webhookToken,
+      rawBodyString,
+      clientIp,
+    );
+
+    const existingIdempotency = await this.prisma.idempotencyRecord.findUnique({
+      where: { key: eventId },
+    });
+    if (existingIdempotency) {
+      return { status: 'IDEMPOTENT_IGNORED', eventId };
+    }
+
+    const existingWebhook = await this.prisma.webhookEvent.findUnique({
+      where: { eventId },
+    });
+    if (existingWebhook) {
+      return { status: 'IDEMPOTENT_IGNORED', eventId };
+    }
+
+    let webhookEvent: any;
+    try {
+      webhookEvent = await this.prisma.webhookEvent.create({
+        data: {
+          eventId,
+          source: 'INCRED',
+          eventType: payload.EVENT,
+          payloadJson: rawPayload,
+          status: 'PENDING',
+        },
+      });
+    } catch (err: any) {
+      if (err.code === 'P2002') {
+        return { status: 'IDEMPOTENT_IGNORED', eventId };
+      }
+      throw err;
+    }
+
+    if (this.outboxQueue) {
+      await this.outboxQueue.enqueue(
+        API_OUTBOX_TOPICS.WEBHOOK_INCRED_PROCESS,
+        { webhookEventId: webhookEvent.id },
+        { idempotencyKey: `webhook:${webhookEvent.id}` },
+      );
+      return { status: 'ACCEPTED', eventId, webhookEventId: webhookEvent.id };
+    }
+
+    return this.executeIncredWebhookMutation(webhookEvent, payload, eventId);
+  }
+
+  /**
+   * Replays a persisted WebhookEvent row (used by automatic background retry and admin replay).
+   */
+  async replayWebhookEvent(webhookEventId: string) {
+    const webhookEvent = await this.prisma.webhookEvent.findUnique({
+      where: { id: webhookEventId },
+    });
+
+    if (!webhookEvent) {
+      throw new NotFoundException(`WebhookEvent ${webhookEventId} not found.`);
+    }
+
+    if (webhookEvent.status === 'PROCESSED') {
+      return { status: 'ALREADY_PROCESSED', eventId: webhookEvent.eventId };
+    }
+
+    await this.prisma.webhookEvent.update({
+      where: { id: webhookEvent.id },
+      data: {
+        retryCount: (webhookEvent.retryCount || 0) + 1,
+        status: 'RETRYING',
+      },
+    });
+
+    const payload = JSON.parse(webhookEvent.payloadJson);
+    const eventId = webhookEvent.eventId || webhookEvent.id;
+
+    if (webhookEvent.source === 'INCRED') {
+      return this.executeIncredWebhookMutation(webhookEvent, payload, eventId);
+    }
+
+    return this.executeStandardWebhookMutation(webhookEvent, payload, eventId);
+  }
+
+  private async executeIncredWebhookMutation(
+    webhookEvent: any,
+    payload: IncredWebhookPayload,
+    eventId: string,
+  ): Promise<{
+    status: string;
+    eventId: string;
+    mappedStatus?: ApplicationStatus;
+    event?: string;
+  }> {
 
     try {
       const app = await this.prisma.loanApplication.findFirst({
@@ -1021,13 +1499,18 @@ export class NbfcService {
         data: { status: 'PROCESSED', processedAt: new Date() },
       });
 
-      await this.prisma.idempotencyRecord.create({
-        data: {
-          key: eventId,
-          operationName: `INCRED_WEBHOOK_${event}`,
-          responseJson: JSON.stringify({ status: 'PROCESSED', applicationId: app.id }),
-        },
+      const existingIdem = await this.prisma.idempotencyRecord.findUnique({
+        where: { key: eventId },
       });
+      if (!existingIdem) {
+        await this.prisma.idempotencyRecord.create({
+          data: {
+            key: eventId,
+            operationName: `INCRED_WEBHOOK_${event}`,
+            responseJson: JSON.stringify({ status: 'PROCESSED', applicationId: app.id }),
+          },
+        });
+      }
 
       if (this.notificationsService) {
         const effectivePaise = updatedAmount || app.approvedAmountPaise || app.requestedAmountPaise;

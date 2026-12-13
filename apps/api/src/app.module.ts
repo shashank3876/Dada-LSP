@@ -19,6 +19,7 @@ import { ReportsModule } from './modules/reports/reports.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { HrmsModule } from './modules/hrms/hrms.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
+import { QueueModule } from './modules/queue/queue.module';
 import { AccountAggregatorModule } from './modules/aa/aa.module';
 import { BreModule } from './modules/bre/bre.module';
 
@@ -42,6 +43,7 @@ import { BreModule } from './modules/bre/bre.module';
     AuditModule,
     HrmsModule,
     NotificationsModule,
+    QueueModule,
     AccountAggregatorModule,
     BreModule,
   ],

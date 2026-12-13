@@ -121,6 +121,94 @@ export class RedisRateLimiterStore implements RateLimiterStore {
 
 const fallbackMemoryStore = new MemoryRateLimiterStore();
 
+/**
+ * Durable Postgres-backed rate limiter store using IdempotencyRecord.
+ * Preserves rate-limit windows across API restarts without requiring Redis.
+ */
+export class PrismaRateLimiterStore implements RateLimiterStore {
+  constructor(private readonly prisma: any) {}
+
+  async consume(key: string, limit: number, windowMs: number): Promise<RateLimitResult> {
+    if (!this.prisma?.idempotencyRecord) {
+      return fallbackMemoryStore.consume(key, limit, windowMs);
+    }
+
+    const dbKey = `rl:${key}`;
+    const now = Date.now();
+
+    try {
+      const existing = await this.prisma.idempotencyRecord.findUnique({
+        where: { key: dbKey },
+      });
+
+      let state: { count: number; resetAt: number } | null = null;
+      if (existing?.responseJson) {
+        try {
+          state = JSON.parse(existing.responseJson);
+        } catch {
+          state = null;
+        }
+      }
+
+      if (!state || now >= state.resetAt) {
+        const nextState = { count: 1, resetAt: now + windowMs };
+        await this.prisma.idempotencyRecord.upsert({
+          where: { key: dbKey },
+          create: {
+            key: dbKey,
+            operationName: 'RATE_LIMIT',
+            responseJson: JSON.stringify(nextState),
+          },
+          update: {
+            responseJson: JSON.stringify(nextState),
+          },
+        });
+        return { allowed: true, remaining: Math.max(0, limit - 1), retryAfterSeconds: 0 };
+      }
+
+      if (state.count >= limit) {
+        const retryAfterSeconds = Math.max(1, Math.ceil((state.resetAt - now) / 1000));
+        return { allowed: false, remaining: 0, retryAfterSeconds };
+      }
+
+      const nextState = { count: state.count + 1, resetAt: state.resetAt };
+      await this.prisma.idempotencyRecord.update({
+        where: { key: dbKey },
+        data: { responseJson: JSON.stringify(nextState) },
+      });
+
+      return {
+        allowed: true,
+        remaining: Math.max(0, limit - nextState.count),
+        retryAfterSeconds: 0,
+      };
+    } catch (err: any) {
+      if (process.env.NODE_ENV === 'production') {
+        throw new Error(
+          `FATAL RATE LIMITER EXCEPTION: Database store failed in production mode (${err?.message}).`,
+        );
+      }
+      return fallbackMemoryStore.consume(key, limit, windowMs);
+    }
+  }
+
+  async reset(key: string): Promise<void> {
+    if (this.prisma?.idempotencyRecord) {
+      await this.prisma.idempotencyRecord.deleteMany({ where: { key: `rl:${key}` } }).catch(() => {});
+    }
+    await fallbackMemoryStore.reset(key);
+  }
+
+  async clear(): Promise<void> {
+    if (this.prisma?.idempotencyRecord) {
+      await this.prisma.idempotencyRecord
+        .deleteMany({ where: { operationName: 'RATE_LIMIT' } })
+        .catch(() => {});
+    }
+    await fallbackMemoryStore.clear();
+  }
+}
+
 export class DistributedRateLimiter {
   private static activeStore: RateLimiterStore = new MemoryRateLimiterStore();
 

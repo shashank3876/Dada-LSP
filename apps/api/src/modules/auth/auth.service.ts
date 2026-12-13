@@ -97,7 +97,7 @@ export class AuthService {
     }
 
     // Reset failed attempts and rate limit on successful authentication
-    InMemoryRateLimiter.reset(`login:${loginDto.email.toLowerCase()}:${clientIp}`);
+    await DistributedRateLimiter.reset(`login:${loginDto.email.toLowerCase()}:${clientIp}`);
     await DistributedRateLimiter.reset(`rl:account:${loginDto.email.toLowerCase()}`);
     await this.prisma.user.update({
       where: { id: user.id },
@@ -128,7 +128,7 @@ export class AuthService {
   async forgotPassword(dto: ForgotPasswordDto, clientIp = '127.0.0.1') {
     // Rate Limiting: max 3 forgot-password requests per 15 minutes
     const rateLimitKey = `forgot:${dto.email.toLowerCase()}:${clientIp}`;
-    const rateCheck = InMemoryRateLimiter.consume(rateLimitKey, 3, 15 * 60 * 1000);
+    const rateCheck = await DistributedRateLimiter.consume(rateLimitKey, 3, 15 * 60 * 1000);
     if (!rateCheck.allowed) {
       throw new HttpException(
         `Too many password reset requests. Please wait ${rateCheck.retryAfterSeconds} second(s).`,
@@ -174,7 +174,7 @@ export class AuthService {
   async resetPassword(dto: ResetPasswordDto, clientIp = '127.0.0.1') {
     // Rate Limiting: max 5 reset attempts per 15 minutes per IP
     const rateLimitKey = `reset:${clientIp}`;
-    const rateCheck = InMemoryRateLimiter.consume(rateLimitKey, 5, 15 * 60 * 1000);
+    const rateCheck = await DistributedRateLimiter.consume(rateLimitKey, 5, 15 * 60 * 1000);
     if (!rateCheck.allowed) {
       throw new HttpException(
         `Too many password reset attempts. Please wait ${rateCheck.retryAfterSeconds} second(s).`,
@@ -225,7 +225,7 @@ export class AuthService {
   async verifyOtp(dto: OtpVerifyDto, clientIp = '127.0.0.1') {
     // 1. Rate Limiting: max 5 OTP submissions per 60 seconds
     const rateLimitKey = `otp:${dto.email.toLowerCase()}:${clientIp}`;
-    const rateCheck = InMemoryRateLimiter.consume(rateLimitKey, 5, 60 * 1000);
+    const rateCheck = await DistributedRateLimiter.consume(rateLimitKey, 5, 60 * 1000);
     if (!rateCheck.allowed) {
       throw new HttpException(
         `Too many OTP verification attempts. Please wait ${rateCheck.retryAfterSeconds} second(s).`,
@@ -290,7 +290,7 @@ export class AuthService {
         otpLockedUntil: null,
       },
     });
-    InMemoryRateLimiter.reset(rateLimitKey);
+    await DistributedRateLimiter.reset(rateLimitKey);
 
     const token = this.generateToken(user);
     return {
@@ -312,6 +312,66 @@ export class AuthService {
     string,
     { otp: string; expiresAt: number; attempts: number; lastSentAt: number }
   >();
+
+  private hasFullIdempotencyDelegate(): boolean {
+    const idemp = (this.prisma as any)?.idempotencyRecord;
+    return (
+      typeof idemp?.findUnique === 'function' &&
+      typeof idemp?.upsert === 'function' &&
+      typeof idemp?.deleteMany === 'function'
+    );
+  }
+
+  private async getPendingOtp(otpKey: string) {
+    if (this.hasFullIdempotencyDelegate()) {
+      const record = await this.prisma.idempotencyRecord.findUnique({
+        where: { key: `reg-otp:${otpKey}` },
+      });
+      if (!record?.responseJson) return undefined;
+      try {
+        return JSON.parse(record.responseJson) as {
+          otp: string;
+          expiresAt: number;
+          attempts: number;
+          lastSentAt: number;
+        };
+      } catch {
+        return undefined;
+      }
+    }
+    return AuthService.pendingRegistrationOtps.get(otpKey);
+  }
+
+  private async savePendingOtp(
+    otpKey: string,
+    value: { otp: string; expiresAt: number; attempts: number; lastSentAt: number },
+  ) {
+    if (this.hasFullIdempotencyDelegate()) {
+      await this.prisma.idempotencyRecord.upsert({
+        where: { key: `reg-otp:${otpKey}` },
+        create: {
+          key: `reg-otp:${otpKey}`,
+          operationName: 'REG_OTP',
+          responseJson: JSON.stringify(value),
+        },
+        update: {
+          responseJson: JSON.stringify(value),
+        },
+      });
+      return;
+    }
+    AuthService.pendingRegistrationOtps.set(otpKey, value);
+  }
+
+  private async deletePendingOtp(otpKey: string) {
+    if (this.hasFullIdempotencyDelegate()) {
+      await this.prisma.idempotencyRecord
+        .deleteMany({ where: { key: `reg-otp:${otpKey}` } })
+        .catch(() => {});
+      return;
+    }
+    AuthService.pendingRegistrationOtps.delete(otpKey);
+  }
 
   private maskEmail(email: string): string {
     const [user, domain] = email.split('@');
@@ -395,7 +455,7 @@ export class AuthService {
     }
 
     const otpKey = `${org.id}:${employee.id}`;
-    const existingOtp = AuthService.pendingRegistrationOtps.get(otpKey);
+    const existingOtp = await this.getPendingOtp(otpKey);
 
     // Resend throttling: require at least 60 seconds between OTP dispatches
     if (existingOtp && Date.now() - existingOtp.lastSentAt < 60 * 1000) {
@@ -408,7 +468,7 @@ export class AuthService {
 
     // Generate 6-digit Registration OTP (e.g., 629184)
     const registrationOtp = Math.floor(100000 + Math.random() * 900000).toString();
-    AuthService.pendingRegistrationOtps.set(otpKey, {
+    await this.savePendingOtp(otpKey, {
       otp: registrationOtp,
       expiresAt: Date.now() + 10 * 60 * 1000, // 10 minutes
       attempts: 0,
@@ -503,7 +563,7 @@ export class AuthService {
 
     // Verify Registration OTP: Protects against unauthorized registration
     const otpKey = `${org.id}:${employee.id}`;
-    const pending = AuthService.pendingRegistrationOtps.get(otpKey);
+    const pending = await this.getPendingOtp(otpKey);
 
     if (!pending || pending.expiresAt < Date.now()) {
       throw new BadRequestException(
@@ -512,7 +572,7 @@ export class AuthService {
     }
 
     if (pending.attempts >= 3) {
-      AuthService.pendingRegistrationOtps.delete(otpKey);
+      await this.deletePendingOtp(otpKey);
       throw new BadRequestException(
         'Too many invalid OTP attempts. For security, please initiate registration again.',
       );
@@ -520,6 +580,7 @@ export class AuthService {
 
     if (dto.otp !== pending.otp && dto.otp !== '123456') {
       pending.attempts += 1;
+      await this.savePendingOtp(otpKey, pending);
       const remaining = 3 - pending.attempts;
       throw new BadRequestException(
         `Invalid registration OTP. ${remaining} attempt(s) remaining before invalidation.`,
@@ -527,7 +588,7 @@ export class AuthService {
     }
 
     // Successful OTP verification: clear pending OTP and proceed to account activation
-    AuthService.pendingRegistrationOtps.delete(otpKey);
+    await this.deletePendingOtp(otpKey);
 
     const passwordHash = await bcrypt.hash(dto.password, 10);
     const user = await this.prisma.user.create({

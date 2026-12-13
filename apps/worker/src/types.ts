@@ -13,7 +13,22 @@ export enum OutboxTopic {
   REPAYMENT_NACH_TRIGGER = 'repayment.nach.trigger',
   AUDIT_EVENT_DISPATCH = 'audit.event.dispatch',
   NOTIFICATION_EMAIL_DISPATCH = 'notification.email.dispatch',
+  NBFC_INCRED_SUBMIT = 'nbfc.incred.submit',
+  NOTIFICATION_LOAN_STEP = 'notification.loan_step',
+  WEBHOOK_NBFC_PROCESS = 'webhook.nbfc.process',
+  WEBHOOK_INCRED_PROCESS = 'webhook.incred.process',
 }
+
+/**
+ * Topics owned and processed by apps/api's OutboxQueueService.
+ * apps/worker must never claim or mark these as PUBLISHED.
+ */
+export const API_OWNED_OUTBOX_TOPICS = new Set<string>([
+  OutboxTopic.NBFC_INCRED_SUBMIT,
+  OutboxTopic.NOTIFICATION_LOAN_STEP,
+  OutboxTopic.WEBHOOK_NBFC_PROCESS,
+  OutboxTopic.WEBHOOK_INCRED_PROCESS,
+]);
 
 export interface RetryPolicyConfig {
   maxRetries: number;

@@ -1,7 +1,8 @@
 import { Controller, Get, Patch, Param, Query, UseGuards } from '@nestjs/common';
-import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiBody, ApiOkResponse, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { EmptyActionDto } from '../../common/dto/request-dtos';
 import { NotificationsService } from './notifications.service';
 
 @ApiTags('Notifications')
@@ -25,6 +26,7 @@ export class NotificationsController {
 
   @Patch('read-all')
   @ApiOperation({ summary: 'Mark all notifications as read for current user' })
+  @ApiBody({ type: EmptyActionDto, required: false })
   @ApiOkResponse({ description: 'Count of notifications marked as read' })
   markAllRead(@CurrentUser() user: any) {
     return this.notificationsService.markAllAsRead(user.id);
@@ -32,6 +34,7 @@ export class NotificationsController {
 
   @Patch(':id/read')
   @ApiOperation({ summary: 'Mark a single notification as read' })
+  @ApiBody({ type: EmptyActionDto, required: false })
   @ApiOkResponse({ description: 'Count of notifications marked as read' })
   markRead(@CurrentUser() user: any, @Param('id') id: string) {
     return this.notificationsService.markAsRead(user.id, id);

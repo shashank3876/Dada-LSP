@@ -4,8 +4,10 @@ import { PayrollCutoffJob } from './jobs/payroll-cutoff.job';
 import { ReconciliationEngine } from './reconciliation/reconciliation-engine';
 import { NbfcSettlementService } from './reconciliation/nbfc-settlement';
 import { CrashRecoveryService } from './monitoring/crash-recovery';
+import { withAdvisoryLock } from './common/advisory-lock';
 import {
   OutboxStatus,
+  OutboxTopic,
   DEFAULT_RETRY_POLICY,
   AllocationWaterfallModel,
 } from './types';
@@ -552,6 +554,63 @@ describe('Dada Advisory — Background Worker Automated Test Suite (apps/worker)
           ineligibilityReason: expect.stringContaining('Payroll cycle is locked following cutoff'),
         }),
       });
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  // 11. API-Owned Outbox Topic Guard & Advisory Lock Coordination
+  // ---------------------------------------------------------------------------
+  describe('11. API-Owned Topic Guard & Multi-Replica Advisory Locks', () => {
+    it('skips API-owned outbox topics (nbfc.incred.submit & notification.loan_step) without claiming', async () => {
+      const processor = new OutboxProcessor(mockPrisma);
+
+      mockPrisma.outboxEvent.findMany.mockResolvedValue([
+        {
+          id: 'evt-api-incred',
+          topic: OutboxTopic.NBFC_INCRED_SUBMIT,
+          status: OutboxStatus.PENDING,
+          retryCount: 0,
+          payloadJson: JSON.stringify({ data: { applicationId: 'app-1' } }),
+        },
+        {
+          id: 'evt-api-notif',
+          topic: OutboxTopic.NOTIFICATION_LOAN_STEP,
+          status: OutboxStatus.PENDING,
+          retryCount: 0,
+          payloadJson: JSON.stringify({ data: { email: 'test@example.com' } }),
+        },
+      ]);
+
+      const res = await processor.processBatch(10);
+      expect(res.processed).toBe(0);
+      expect(res.published).toBe(0);
+      expect(mockPrisma.outboxEvent.updateMany).not.toHaveBeenCalled();
+      expect(mockPrisma.outboxEvent.update).not.toHaveBeenCalled();
+    });
+
+    it('withAdvisoryLock skips job execution when pg_try_advisory_lock returns false and unlocks when true', async () => {
+      const fnSkipped = jest.fn();
+      const mockPgLocked = {
+        $queryRaw: jest.fn().mockResolvedValueOnce([{ locked: false }]),
+      };
+
+      const skippedRes = await withAdvisoryLock(mockPgLocked, 'payroll-cutoff-batch-locking', fnSkipped);
+      expect(skippedRes.acquired).toBe(false);
+      expect(fnSkipped).not.toHaveBeenCalled();
+
+      const fnExecuted = jest.fn().mockResolvedValue('done');
+      const mockPgAcquired = {
+        $queryRaw: jest
+          .fn()
+          .mockResolvedValueOnce([{ locked: true }])
+          .mockResolvedValueOnce([{ pg_advisory_unlock: true }]),
+      };
+
+      const acquiredRes = await withAdvisoryLock(mockPgAcquired, 'payroll-cutoff-batch-locking', fnExecuted);
+      expect(acquiredRes.acquired).toBe(true);
+      expect(acquiredRes.result).toBe('done');
+      expect(fnExecuted).toHaveBeenCalledTimes(1);
+      expect(mockPgAcquired.$queryRaw).toHaveBeenCalledTimes(2);
     });
   });
 });

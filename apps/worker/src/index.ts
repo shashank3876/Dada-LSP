@@ -5,6 +5,7 @@ import { AttendanceSyncJob } from './jobs/attendance-sync.job';
 import { PayrollCutoffJob } from './jobs/payroll-cutoff.job';
 import { ReconciliationEngine } from './reconciliation/reconciliation-engine';
 import { CrashRecoveryService } from './monitoring/crash-recovery';
+import { withAdvisoryLock } from './common/advisory-lock';
 import { WorkerJob } from './types';
 
 dotenv.config();
@@ -24,6 +25,30 @@ const reconciliationEngine = new ReconciliationEngine(prisma);
 const crashRecoveryService = new CrashRecoveryService(prisma);
 
 let isShuttingDown = false;
+const runningJobs = new Set<string>();
+
+const ADVISORY_LOCKED_JOBS = new Set<string>([
+  'attendance-sync-recalculation',
+  'payroll-cutoff-batch-locking',
+  'remittance-reconciliation-checker',
+  'aa-fip-cashflow-analyzer',
+]);
+
+async function executeWorkerJob(job: WorkerJob) {
+  if (isShuttingDown || runningJobs.has(job.id)) {
+    return;
+  }
+  runningJobs.add(job.id);
+  try {
+    if (ADVISORY_LOCKED_JOBS.has(job.id)) {
+      await withAdvisoryLock(prisma, job.id, () => job.run());
+    } else {
+      await job.run();
+    }
+  } finally {
+    runningJobs.delete(job.id);
+  }
+}
 
 const registeredJobs: WorkerJob[] = [
   {
@@ -143,7 +168,7 @@ async function startWorker() {
     console.log(`⚡ Registered Background Job: ${job.name} (Interval: ${job.intervalMs / 1000}s)`);
     return setInterval(async () => {
       try {
-        await job.run();
+        await executeWorkerJob(job);
       } catch (err: any) {
         console.error(`[Worker Error in ${job.name}]:`, err.message);
       }
@@ -152,7 +177,9 @@ async function startWorker() {
 
   // 3. Initial execution once on startup
   for (const job of registeredJobs) {
-    job.run().catch((err) => console.error(`[Startup Job Error in ${job.name}]:`, err.message));
+    executeWorkerJob(job).catch((err) =>
+      console.error(`[Startup Job Error in ${job.name}]:`, err.message),
+    );
   }
 
   // Graceful shutdown

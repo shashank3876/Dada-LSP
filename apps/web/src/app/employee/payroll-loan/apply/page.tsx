@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   ShieldCheck,
@@ -87,6 +87,22 @@ export default function PayrollLoanApplyPage() {
   const [createdAppNumber, setCreatedAppNumber] = useState<string | null>(null);
   const [incredResult, setIncredResult] = useState<IncredSubmitResponse | null>(null);
   const [refreshingLink, setRefreshingLink] = useState(false);
+  const [queuedTimeout, setQueuedTimeout] = useState(false);
+  const [deadLetterError, setDeadLetterError] = useState<string | null>(null);
+  const pollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isMountedRef = useRef(true);
+  const lastSubmittedPanRef = useRef<string>('');
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      if (pollTimerRef.current) {
+        clearTimeout(pollTimerRef.current);
+      }
+      lastSubmittedPanRef.current = '';
+    };
+  }, []);
 
   useEffect(() => {
     async function loadData() {
@@ -109,11 +125,188 @@ export default function PayrollLoanApplyPage() {
     processingFeePercent: eligibility?.policy?.processingFeePercent || 1.5,
   });
 
+  const pollApplicationStatus = async (appId: string, appNumber: string | null) => {
+    const startedAt = Date.now();
+    const maxWaitMs = 90000;
+
+    const tick = async () => {
+      if (!isMountedRef.current) return;
+      try {
+        const statusRes = await apiRequest<{
+          applicationId: string;
+          applicationNumber: string;
+          status: string;
+          nbfcApplicationRef?: string | null;
+          nbfcCustomerId?: string | null;
+          nbfcOfferRequestId?: string | null;
+          offers?: IncredLoanOffer[];
+          rejectionReason?: string | null;
+          jobStatus?: string | null;
+          jobError?: string | null;
+        }>(`/nbfc/incred/applications/${appId}/status`);
+
+        if (!isMountedRef.current) return;
+
+        // Update stepper progress based on real persisted NBFC fields
+        if (statusRes.nbfcOfferRequestId) {
+          setActiveStepIndex(4);
+          setSubmitStage('Step 5/6: Evaluating credit decision & generating personalized offer...');
+        } else if (statusRes.nbfcCustomerId) {
+          setActiveStepIndex(3);
+          setSubmitStage('Step 4/6: Triggering Equifax credit bureau pull & offer request...');
+        } else if (statusRes.jobStatus === 'PROCESSING') {
+          setActiveStepIndex(2);
+          setSubmitStage('Step 3/6: Running dedupe & initiating application with InCred...');
+        } else {
+          setActiveStepIndex(1);
+          setSubmitStage('Step 2/6: Application queued — connecting to InCred...');
+        }
+
+        if (statusRes.status === 'APPROVED') {
+          lastSubmittedPanRef.current = '';
+          let loginLink: IncredSubmitResponse['loginLink'];
+          try {
+            const linkRes = await apiRequest<{ url?: string; ttlSeconds?: number }>(
+              `/nbfc/incred/applications/${appId}/login-link`,
+            );
+            if (linkRes?.url) {
+              loginLink = {
+                applicationId: statusRes.nbfcApplicationRef || appId,
+                url: linkRes.url,
+                ttlSeconds: linkRes.ttlSeconds,
+              };
+            }
+          } catch {
+            // Link can still be refreshed via button on next screen
+          }
+
+          if (!isMountedRef.current) return;
+          setIncredResult({
+            dedupe: { isAllowed: true },
+            init: statusRes.nbfcCustomerId
+              ? {
+                  customerId: statusRes.nbfcCustomerId,
+                  applicationId: statusRes.nbfcApplicationRef || '',
+                  partnerReference: statusRes.applicationNumber || appNumber || '',
+                }
+              : undefined,
+            offerRequest: statusRes.nbfcOfferRequestId
+              ? {
+                  applicationId: statusRes.nbfcApplicationRef || '',
+                  requestId: statusRes.nbfcOfferRequestId,
+                }
+              : undefined,
+            offerStatus: {
+              applicationId: statusRes.nbfcApplicationRef || '',
+              requestId: statusRes.nbfcOfferRequestId || '',
+              status: 'COMPLETED',
+              offers: statusRes.offers || [],
+            },
+            loginLink,
+          });
+          setSubmitting(false);
+          setSubmitStage('');
+          return;
+        }
+
+        if (statusRes.status === 'REJECTED') {
+          lastSubmittedPanRef.current = '';
+          setIncredResult({
+            dedupe: statusRes.nbfcCustomerId
+              ? { isAllowed: true }
+              : {
+                  isAllowed: false,
+                  message: statusRes.rejectionReason || 'Application rejected during dedupe check.',
+                },
+            init: statusRes.nbfcCustomerId
+              ? {
+                  customerId: statusRes.nbfcCustomerId,
+                  applicationId: statusRes.nbfcApplicationRef || '',
+                  partnerReference: statusRes.applicationNumber || appNumber || '',
+                }
+              : undefined,
+            offerStatus: statusRes.nbfcCustomerId
+              ? {
+                  applicationId: statusRes.nbfcApplicationRef || '',
+                  requestId: statusRes.nbfcOfferRequestId || '',
+                  status: 'REJECTED',
+                  offers: [],
+                  rejectReason: statusRes.rejectionReason || 'InCred Policy Reject',
+                }
+              : undefined,
+          });
+          setSubmitting(false);
+          setSubmitStage('');
+          return;
+        }
+
+        if (statusRes.jobStatus === 'DEAD_LETTER') {
+          setDeadLetterError(
+            statusRes.jobError ||
+              'Submission to InCred failed after multiple retries. You can safely retry without duplicating your application.',
+          );
+          setSubmitting(false);
+          setSubmitStage('');
+          return;
+        }
+
+        if (Date.now() - startedAt >= maxWaitMs) {
+          setQueuedTimeout(true);
+          setSubmitting(false);
+          setSubmitStage('');
+          return;
+        }
+
+        pollTimerRef.current = setTimeout(tick, 2500);
+      } catch (err: any) {
+        if (!isMountedRef.current) return;
+        if (Date.now() - startedAt >= maxWaitMs) {
+          setQueuedTimeout(true);
+          setSubmitting(false);
+          setSubmitStage('');
+          return;
+        }
+        pollTimerRef.current = setTimeout(tick, 3000);
+      }
+    };
+
+    await tick();
+  };
+
+  const startAsyncIncredSubmission = async (
+    appId: string,
+    appNumber: string | null,
+    cleanPan: string,
+    cleanPincode: string,
+  ) => {
+    setDeadLetterError(null);
+    setQueuedTimeout(false);
+    setActiveStepIndex(1);
+    setSubmitStage('Step 2/6: Enqueuing application for durable InCred processing...');
+
+    await apiRequest(`/nbfc/incred/applications/${appId}/submit-async`, {
+      method: 'POST',
+      body: JSON.stringify({
+        unmaskedPan: cleanPan,
+        pincode: cleanPincode,
+        ...(residenceType ? { residenceType } : {}),
+        bureauConsentGranted: true,
+        bureauConsentAt: new Date().toISOString(),
+      }),
+    });
+
+    lastSubmittedPanRef.current = cleanPan;
+    setPan(''); // Clear raw PAN from controlled input once transmitted
+    await pollApplicationStatus(appId, appNumber);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setDeadLetterError(null);
+    setQueuedTimeout(false);
 
-    const cleanPan = pan.trim().toUpperCase();
+    const cleanPan = (pan || lastSubmittedPanRef.current).trim().toUpperCase();
     const cleanPincode = pincode.replace(/\D/g, '');
 
     if (!/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(cleanPan)) {
@@ -129,10 +322,12 @@ export default function PayrollLoanApplyPage() {
       return;
     }
 
+    if (pollTimerRef.current) {
+      clearTimeout(pollTimerRef.current);
+    }
+
     setSubmitting(true);
     setActiveStepIndex(0);
-
-    let progressTimers: ReturnType<typeof setTimeout>[] = [];
 
     try {
       let appId = createdAppId;
@@ -158,44 +353,28 @@ export default function PayrollLoanApplyPage() {
         setCreatedAppNumber(appNumber);
       }
 
-      // Advance UI lifecycle indicator through backend InCred API stages while the server orchestrates them
-      setActiveStepIndex(1);
-      setSubmitStage('Step 2/6: Running InCred SHA-256 Dedupe check...');
-      progressTimers = [
-        setTimeout(() => {
-          setActiveStepIndex(2);
-          setSubmitStage('Step 3/6: Initiating application with InCred PL_OMNI...');
-        }, 1800),
-        setTimeout(() => {
-          setActiveStepIndex(3);
-          setSubmitStage('Step 4/6: Triggering Equifax credit bureau pull & offer request...');
-        }, 4000),
-        setTimeout(() => {
-          setActiveStepIndex(4);
-          setSubmitStage('Step 5/6: Polling InCred underwriting engine for personalized offer (~15-20s)...');
-        }, 6500),
-      ];
-
-      const incredRes = await apiRequest<IncredSubmitResponse>(
-        `/nbfc/incred/applications/${appId}/submit`,
-        {
-          method: 'POST',
-          body: JSON.stringify({
-            unmaskedPan: cleanPan,
-            pincode: cleanPincode,
-            ...(residenceType ? { residenceType } : {}),
-            bureauConsentGranted: true,
-            bureauConsentAt: new Date().toISOString(),
-          }),
-        },
-      );
-
-      setIncredResult(incredRes);
-      setPan(''); // Clear raw PAN from client memory once transmitted
+      await startAsyncIncredSubmission(appId, appNumber, cleanPan, cleanPincode);
     } catch (err: any) {
       setError(err.message || 'Loan submission to InCred failed');
-    } finally {
-      progressTimers.forEach((t) => clearTimeout(t));
+      setSubmitting(false);
+      setSubmitStage('');
+    }
+  };
+
+  const handleRetrySubmission = async () => {
+    if (!createdAppId) return;
+    const cleanPan = (pan || lastSubmittedPanRef.current).trim().toUpperCase();
+    const cleanPincode = pincode.replace(/\D/g, '');
+    if (!/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(cleanPan)) {
+      setError('Please re-enter your 10-character PAN to retry submission.');
+      return;
+    }
+    setError(null);
+    setSubmitting(true);
+    try {
+      await startAsyncIncredSubmission(createdAppId, createdAppNumber, cleanPan, cleanPincode);
+    } catch (err: any) {
+      setError(err.message || 'Retry submission failed');
       setSubmitting(false);
       setSubmitStage('');
     }
@@ -642,6 +821,47 @@ export default function PayrollLoanApplyPage() {
               })}
               title="Live Application Progress"
             />
+          </div>
+        )}
+
+        {deadLetterError && !submitting && (
+          <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-xs space-y-3">
+            <div className="flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+              <div>
+                <div className="font-bold">Submission Interrupted</div>
+                <p className="mt-1 text-rose-800">{deadLetterError}</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={handleRetrySubmission}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-rose-700 hover:bg-rose-800 text-white font-bold text-xs transition-colors"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>Retry Submission</span>
+            </button>
+          </div>
+        )}
+
+        {queuedTimeout && !submitting && (
+          <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs space-y-2.5">
+            <div className="flex items-start gap-2">
+              <Clock className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+              <div>
+                <div className="font-bold">Still Processing with Partner NBFC</div>
+                <p className="mt-1 text-amber-800">
+                  Your application ({createdAppNumber}) is safely queued and awaiting InCred&apos;s credit decision. You will receive an in-app and email notification as soon as it completes.
+                </p>
+              </div>
+            </div>
+            <Link
+              href="/employee/applications"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-amber-700 hover:bg-amber-800 text-white font-bold text-xs transition-colors"
+            >
+              <span>Track Live Progress in Applications Tracker</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
           </div>
         )}
 
