@@ -337,5 +337,21 @@ describe('AuthService - Hardening, Lockout & Password Reset', () => {
         }),
       ).rejects.toThrow('Passwords do not match');
     });
+
+    it('rejects when any mandatory registration consent is false', async () => {
+      await expect(
+        service.registerEmployee({
+          organizationCode: 'TECHCORP',
+          employeeCode: 'TC-1002',
+          officialEmail: 'priya.s@techcorp.in',
+          otp: '123456',
+          password: 'SecurePass@2026',
+          confirmPassword: 'SecurePass@2026',
+          consentTermsAccepted: true,
+          consentDataSharingAccepted: false,
+          consentCommunicationAccepted: true,
+        }),
+      ).rejects.toThrow('All three registration consents must be accepted');
+    });
   });
 });

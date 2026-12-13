@@ -1,14 +1,25 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { RotateCcw, AlertTriangle, CheckCircle2, ShieldAlert, Upload, Check } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Upload } from 'lucide-react';
 import { apiRequest } from '@/lib/api';
 import { formatINR } from '@/lib/utils';
+import {
+  CHART_PALETTE,
+  ChartCard,
+  InstanceDetailBanner,
+  InteractiveBarChart,
+  formatRupeesCompact,
+  formatRupeesFull,
+  getStatusChartColor,
+} from '@/components/charts/InteractiveCharts';
 
 export default function HrReconciliationPage() {
   const [batches, setBatches] = useState<any[]>([]);
   const [remittances, setRemittances] = useState<any[]>([]);
   const [exceptions, setExceptions] = useState<any[]>([]);
+  const [selectedRemittance, setSelectedRemittance] = useState<any>(null);
+  const [selectedException, setSelectedException] = useState<any>(null);
   const [selectedBatchId, setSelectedBatchId] = useState<string>('');
   const [utr, setUtr] = useState('UTRIBKL2611990022');
   const [amountRupees, setAmountRupees] = useState(20000);
@@ -87,6 +98,29 @@ export default function HrReconciliationPage() {
   if (loading) {
     return <div className="p-8 text-center text-sm font-semibold text-slate-500">Loading reconciliation ledger...</div>;
   }
+
+  const remittanceChartData = remittances.map((r) => ({
+    label: r.utrNumber,
+    amountInr: Math.round((r.remittedAmountPaise || 0) / 100),
+    status: r.status,
+    tooltipTitle: `UTR: ${r.utrNumber}`,
+    tooltipSubtitle: `Batch: ${r.payrollBatch?.batchNumber || 'N/A'} • ${r.status}`,
+    tooltipMeta: 'Click bar to inspect remittance details',
+    raw: r,
+  }));
+
+  const exceptionChartData = exceptions.map((exc) => {
+    const empName = `${exc.payrollBatchItem?.employee?.firstName || ''} ${exc.payrollBatchItem?.employee?.lastName || ''}`.trim();
+    return {
+      label: empName || exc.exceptionType,
+      discrepancyInr: Math.round(Math.abs(exc.discrepancyPaise || 0) / 100),
+      status: exc.status,
+      tooltipTitle: `${exc.exceptionType} (${exc.status})`,
+      tooltipSubtitle: empName || 'Payroll Item',
+      tooltipMeta: 'Click bar to inspect or resolve exception',
+      raw: exc,
+    };
+  });
 
   return (
     <div className="space-y-8 max-w-6xl">
@@ -169,6 +203,87 @@ export default function HrReconciliationPage() {
           </button>
         </div>
       </form>
+
+      {/* Interactive Reconciliation Charts */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <ChartCard
+          title="Remitted Amount per UTR Instance (₹)"
+          subtitle="Click any UTR bar to inspect batch & NBFC escrow details"
+          selectedLabel={selectedRemittance?.utrNumber}
+          onClearSelection={() => setSelectedRemittance(null)}
+          isEmpty={remittanceChartData.length === 0}
+          emptyMessage="No remittances uploaded yet."
+        >
+          <InteractiveBarChart
+            data={remittanceChartData}
+            xKey="label"
+            series={[{ key: 'amountInr', label: 'Remitted (₹)', color: CHART_PALETTE.emerald }]}
+            valueFormatter={formatRupeesFull}
+            yAxisFormatter={formatRupeesCompact}
+            selectedKeyValue={selectedRemittance?.utrNumber || null}
+            colorByRow={(row) => getStatusChartColor(row.status)}
+            onSelect={(row) => setSelectedRemittance(row.raw)}
+          />
+        </ChartCard>
+
+        <ChartCard
+          title="Exception Discrepancy per Instance (₹)"
+          subtitle="Click any exception bar to inspect or resolve variance"
+          selectedLabel={selectedException?.exceptionType}
+          onClearSelection={() => setSelectedException(null)}
+          isEmpty={exceptionChartData.length === 0}
+          emptyMessage="Zero reconciliation exceptions — all remittances match payroll records."
+        >
+          <InteractiveBarChart
+            data={exceptionChartData}
+            xKey="label"
+            series={[{ key: 'discrepancyInr', label: 'Variance (₹)', color: CHART_PALETTE.rose }]}
+            valueFormatter={formatRupeesFull}
+            yAxisFormatter={formatRupeesCompact}
+            colorByRow={(row) => getStatusChartColor(row.status)}
+            onSelect={(row) => setSelectedException(row.raw)}
+          />
+        </ChartCard>
+      </div>
+
+      {selectedRemittance && (
+        <InstanceDetailBanner
+          title={`UTR ${selectedRemittance.utrNumber}`}
+          badge={selectedRemittance.status}
+          subtitle={selectedRemittance.payrollBatch?.batchNumber || 'Batch'}
+          onClose={() => setSelectedRemittance(null)}
+          items={[
+            { label: 'UTR Number', value: selectedRemittance.utrNumber, mono: true },
+            { label: 'Partner NBFC', value: selectedRemittance.nbfcPartner?.name || 'InCred Financial Services Ltd' },
+            { label: 'Amount Remitted', value: formatINR(selectedRemittance.remittedAmountPaise || 0) },
+            { label: 'Timestamp', value: new Date(selectedRemittance.createdAt).toLocaleDateString('en-IN') },
+          ]}
+        />
+      )}
+
+      {selectedException && (
+        <InstanceDetailBanner
+          title={selectedException.exceptionType}
+          badge={selectedException.status}
+          subtitle={`${selectedException.payrollBatchItem?.employee?.firstName || ''} ${selectedException.payrollBatchItem?.employee?.lastName || ''}`.trim()}
+          onClose={() => setSelectedException(null)}
+          actionLabel={selectedException.status !== 'RESOLVED' ? 'Resolve Exception' : undefined}
+          onAction={
+            selectedException.status !== 'RESOLVED'
+              ? async () => {
+                  await handleResolveException(selectedException.id);
+                  setSelectedException(null);
+                }
+              : undefined
+          }
+          items={[
+            { label: 'Type', value: selectedException.exceptionType },
+            { label: 'Variance', value: formatINR(selectedException.discrepancyPaise || 0) },
+            { label: 'Status', value: selectedException.status },
+            { label: 'Details', value: selectedException.reason || 'N/A' },
+          ]}
+        />
+      )}
 
       {/* Remittance History */}
       <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm space-y-3 p-6">

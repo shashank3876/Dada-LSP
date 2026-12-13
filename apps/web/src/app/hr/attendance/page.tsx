@@ -1,8 +1,13 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Calendar, AlertCircle, CheckCircle2, ShieldAlert } from 'lucide-react';
+import { ShieldAlert } from 'lucide-react';
 import { apiRequest } from '@/lib/api';
+import {
+  CHART_PALETTE,
+  ChartCard,
+  InteractiveBarChart,
+} from '@/components/charts/InteractiveCharts';
 
 export default function HrAttendancePage() {
   const [records, setRecords] = useState<any[]>([]);
@@ -51,6 +56,20 @@ export default function HrAttendancePage() {
     }
   };
 
+  const attendanceChartData = records.map((r) => {
+    const fullName = `${r.employee?.firstName || ''} ${r.employee?.lastName || ''}`.trim();
+    return {
+      label: r.employee?.employeeCode || fullName,
+      daysPresent: Number(r.daysPresent || 0),
+      paidLeaveDays: Number(r.paidLeaveDays || 0),
+      lossOfPayDays: Number(r.lossOfPayDays || 0),
+      tooltipTitle: fullName || r.employee?.employeeCode,
+      tooltipSubtitle: `Approved Total: ${r.totalApprovedWorkedDays} / ${r.totalPayableDays} days`,
+      tooltipMeta: 'Click bar to open Correct Attendance modal',
+      raw: r,
+    };
+  });
+
   return (
     <div className="space-y-6 max-w-6xl">
       <div>
@@ -74,6 +93,32 @@ export default function HrAttendancePage() {
           )}
         </div>
       )}
+
+      <ChartCard
+        title="Per-Employee Attendance Breakdown (Days)"
+        subtitle="Stacked view of Days Present, Paid Leave, and Loss of Pay — click any employee bar to correct attendance"
+        interactiveHint="Click any employee bar to correct"
+        selectedLabel={selectedRecord?.employee?.employeeCode}
+        onClearSelection={() => setSelectedRecord(null)}
+        isEmpty={attendanceChartData.length === 0}
+      >
+        <InteractiveBarChart
+          data={attendanceChartData}
+          xKey="label"
+          series={[
+            { key: 'daysPresent', label: 'Days Present', color: CHART_PALETTE.emerald, stackId: 'att' },
+            { key: 'paidLeaveDays', label: 'Paid Leave', color: CHART_PALETTE.blue, stackId: 'att' },
+            { key: 'lossOfPayDays', label: 'Loss of Pay (LOP)', color: CHART_PALETTE.rose, stackId: 'att' },
+          ]}
+          valueFormatter={(v) => `${v}d`}
+          selectedKeyValue={selectedRecord?.employee?.employeeCode || null}
+          onSelect={(row) => {
+            setSelectedRecord(row.raw);
+            setNewDays(row.raw.daysPresent);
+            setNewPaidLeave(row.raw.paidLeaveDays);
+          }}
+        />
+      </ChartCard>
 
       <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
         <table className="w-full text-left text-xs">

@@ -1,12 +1,22 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { RefreshCw, Download, CheckCircle2, Clock } from 'lucide-react';
+import { RefreshCw, Download } from 'lucide-react';
 import { apiRequest } from '@/lib/api';
 import { formatINR } from '@/lib/utils';
+import {
+  CHART_PALETTE,
+  ChartCard,
+  InstanceDetailBanner,
+  InteractiveBarChart,
+  formatRupeesCompact,
+  formatRupeesFull,
+  getStatusChartColor,
+} from '@/components/charts/InteractiveCharts';
 
 export default function HrPayrollBatchesPage() {
   const [batches, setBatches] = useState<any[]>([]);
+  const [selectedBatch, setSelectedBatch] = useState<any>(null);
   const [generating, setGenerating] = useState(false);
   const [loading, setLoading] = useState(true);
 
@@ -54,6 +64,19 @@ export default function HrPayrollBatchesPage() {
     }
   };
 
+  const batchChartData = batches.map((b) => {
+    const duePaise = b.totalDuePaise ?? b.totalAmountPaise ?? 0;
+    return {
+      label: b.batchNumber,
+      totalDueInr: Math.round(duePaise / 100),
+      status: b.status,
+      tooltipTitle: `Batch ${b.batchNumber}`,
+      tooltipSubtitle: `${b.totalEmployees || 0} employee(s) • Status: ${b.status}`,
+      tooltipMeta: 'Click bar to inspect or export CSV',
+      raw: b,
+    };
+  });
+
   return (
     <div className="space-y-6 max-w-6xl">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -72,6 +95,48 @@ export default function HrPayrollBatchesPage() {
           <span>{generating ? 'Generating...' : 'Generate Cutoff Batch'}</span>
         </button>
       </div>
+
+      {!loading && (
+        <ChartCard
+          title="Payroll Batch Deduction Totals (₹)"
+          subtitle="Click any batch bar to inspect summary or trigger a 1-click CSV export"
+          selectedLabel={selectedBatch?.batchNumber}
+          onClearSelection={() => setSelectedBatch(null)}
+          isEmpty={batchChartData.length === 0}
+          emptyMessage="No payroll batches generated yet. Click 'Generate Cutoff Batch' above."
+        >
+          <InteractiveBarChart
+            data={batchChartData}
+            xKey="label"
+            series={[{ key: 'totalDueInr', label: 'Total Due (₹)', color: CHART_PALETTE.indigo }]}
+            valueFormatter={formatRupeesFull}
+            yAxisFormatter={formatRupeesCompact}
+            selectedKeyValue={selectedBatch?.batchNumber || null}
+            colorByRow={(row) => getStatusChartColor(row.status)}
+            onSelect={(row) => setSelectedBatch(row.raw)}
+          />
+        </ChartCard>
+      )}
+
+      {selectedBatch && (
+        <InstanceDetailBanner
+          title={`Batch ${selectedBatch.batchNumber}`}
+          badge={selectedBatch.status}
+          subtitle={`${selectedBatch.totalEmployees || 0} Employees`}
+          onClose={() => setSelectedBatch(null)}
+          actionLabel="Export CSV"
+          onAction={() => handleExportCsv(selectedBatch.id)}
+          items={[
+            { label: 'Batch Number', value: selectedBatch.batchNumber, mono: true },
+            { label: 'Employees Included', value: String(selectedBatch.totalEmployees || 0) },
+            {
+              label: 'Total Deduction Due',
+              value: formatINR(selectedBatch.totalDuePaise ?? selectedBatch.totalAmountPaise ?? 0),
+            },
+            { label: 'Status', value: selectedBatch.status },
+          ]}
+        />
+      )}
 
       <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
         <table className="w-full text-left text-xs">

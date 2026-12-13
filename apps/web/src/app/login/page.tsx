@@ -2,9 +2,11 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import Image from 'next/image';
 import { Lock, Mail, ArrowRight, UserCheck, Shield, KeyRound, AlertCircle, Building2, UserPlus, LogIn, Eye, EyeOff, Check, X } from 'lucide-react';
 import { apiRequest, setAuthToken } from '@/lib/api';
+import { REGISTRATION_CONSENTS } from '@/lib/registration-consents';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -25,6 +27,12 @@ export default function LoginPage() {
   const [regConfirmPassword, setRegConfirmPassword] = useState('');
   const [showRegPassword, setShowRegPassword] = useState(false);
   const [showRegConfirmPassword, setShowRegConfirmPassword] = useState(false);
+  const [regConsents, setRegConsents] = useState({
+    termsAndPrivacy: false,
+    employerAndNbfcDataSharing: false,
+    communicationAndOtp: false,
+  });
+  const allRegConsentsAccepted = Object.values(regConsents).every(Boolean);
   const [maskedPhone, setMaskedPhone] = useState<string | null>(null);
 
   const passwordChecks = {
@@ -180,6 +188,11 @@ export default function LoginPage() {
       return;
     }
 
+    if (!allRegConsentsAccepted) {
+      setError('Please accept all three consent declarations before completing registration.');
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -192,6 +205,9 @@ export default function LoginPage() {
           otp: regOtp,
           password: regPassword,
           confirmPassword: regConfirmPassword,
+          consentTermsAccepted: regConsents.termsAndPrivacy,
+          consentDataSharingAccepted: regConsents.employerAndNbfcDataSharing,
+          consentCommunicationAccepted: regConsents.communicationAndOtp,
         }),
       });
 
@@ -260,6 +276,11 @@ export default function LoginPage() {
             onClick={() => {
               setAuthMode('LOGIN');
               setError(null);
+              setRegConsents({
+                termsAndPrivacy: false,
+                employerAndNbfcDataSharing: false,
+                communicationAndOtp: false,
+              });
             }}
             className={`flex-1 py-2 rounded-lg transition-all flex items-center justify-center gap-1.5 ${
               authMode === 'LOGIN' ? 'bg-white text-dada-950 shadow-sm font-bold' : 'text-slate-600 hover:text-slate-900'
@@ -551,9 +572,48 @@ export default function LoginPage() {
               )}
             </div>
 
+            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-700">
+                Mandatory Declarations &amp; Consents
+              </div>
+              {REGISTRATION_CONSENTS.map((item) => (
+                <label
+                  key={item.id}
+                  className="flex items-start gap-2.5 cursor-pointer text-[11px] leading-relaxed text-slate-700"
+                >
+                  <input
+                    type="checkbox"
+                    checked={regConsents[item.id]}
+                    onChange={(e) =>
+                      setRegConsents((prev) => ({
+                        ...prev,
+                        [item.id]: e.target.checked,
+                      }))
+                    }
+                    className="mt-0.5 h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 shrink-0"
+                  />
+                  <span>
+                    <strong className="text-slate-900">{item.title}:</strong> {item.text}
+                    {item.privacyLinkLabel && (
+                      <>
+                        {' '}
+                        <Link
+                          href="/privacy"
+                          target="_blank"
+                          className="text-emerald-700 font-semibold underline hover:text-emerald-800"
+                        >
+                          {item.privacyLinkLabel}
+                        </Link>
+                      </>
+                    )}
+                  </span>
+                </label>
+              ))}
+            </div>
+
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || !allRegConsentsAccepted}
               className="w-full mt-2 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg text-xs transition-all shadow-md flex items-center justify-center gap-2 disabled:opacity-50"
             >
               {loading ? <span>Activating Account...</span> : <span>Verify OTP & Complete Registration</span>}

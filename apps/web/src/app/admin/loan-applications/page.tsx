@@ -1,13 +1,23 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { FileCheck2, Search, Filter, ShieldAlert, CheckCircle2, Clock } from 'lucide-react';
+import { ShieldAlert, CheckCircle2 } from 'lucide-react';
 import { apiRequest } from '@/lib/api';
 import { formatINR } from '@/lib/utils';
+import {
+  CHART_PALETTE,
+  ChartCard,
+  InteractiveBarChart,
+  InteractivePieChart,
+  formatRupeesCompact,
+  formatRupeesFull,
+  getStatusChartColor,
+} from '@/components/charts/InteractiveCharts';
 
 export default function AdminApplicationsPage() {
   const [applications, setApplications] = useState<any[]>([]);
   const [filterProduct, setFilterProduct] = useState('ALL');
+  const [filterStatus, setFilterStatus] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [selectedApp, setSelectedApp] = useState<any>(null);
   const [overrideStatus, setOverrideStatus] = useState('SENT_TO_NBFC');
@@ -61,9 +71,34 @@ export default function AdminApplicationsPage() {
     }
   };
 
-  const filtered = applications.filter((a) =>
+  const productFiltered = applications.filter((a) =>
     filterProduct === 'ALL' ? true : a.productType === filterProduct,
   );
+
+  const filtered = productFiltered.filter((a) =>
+    filterStatus ? a.status === filterStatus : true,
+  );
+
+  const statusCounts = productFiltered.reduce<Record<string, number>>((acc, a) => {
+    acc[a.status] = (acc[a.status] || 0) + 1;
+    return acc;
+  }, {});
+
+  const statusPieData = Object.entries(statusCounts).map(([name, value]) => ({
+    name,
+    value,
+    color: getStatusChartColor(name),
+  }));
+
+  const instanceBarData = filtered.map((app) => ({
+    label: app.applicationNumber,
+    amountInr: Math.round((app.requestedAmountPaise || 0) / 100),
+    status: app.status,
+    tooltipTitle: `${app.applicationNumber} • ${app.employee?.firstName || ''} ${app.employee?.lastName || ''}`.trim(),
+    tooltipSubtitle: `${app.productType} • ${app.status}`,
+    tooltipMeta: 'Click bar to open Inspect & Override modal',
+    raw: app,
+  }));
 
   return (
     <div className="space-y-6 max-w-6xl">
@@ -100,6 +135,55 @@ export default function AdminApplicationsPage() {
         <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
           <span>{message}</span>
+        </div>
+      )}
+
+      {/* Interactive Graphs */}
+      {!loading && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div className="lg:col-span-7">
+            <ChartCard
+              title="Requested Loan Amount per Application (₹)"
+              subtitle="Click any bar to inspect lifecycle history or execute an admin override"
+              interactiveHint="Click bar to inspect"
+              selectedLabel={filterStatus}
+              onClearSelection={() => setFilterStatus(null)}
+              isEmpty={instanceBarData.length === 0}
+            >
+              <InteractiveBarChart
+                data={instanceBarData}
+                xKey="label"
+                series={[{ key: 'amountInr', label: 'Requested (₹)', color: CHART_PALETTE.blue }]}
+                valueFormatter={formatRupeesFull}
+                yAxisFormatter={formatRupeesCompact}
+                selectedKeyValue={selectedApp?.applicationNumber || null}
+                colorByRow={(row) => getStatusChartColor(row.status)}
+                onSelect={(row) => {
+                  setSelectedApp(row.raw);
+                  setRemarks('');
+                }}
+              />
+            </ChartCard>
+          </div>
+
+          <div className="lg:col-span-5">
+            <ChartCard
+              title="Applications by Status"
+              subtitle="Click a slice to filter both the chart and oversight table"
+              selectedLabel={filterStatus}
+              onClearSelection={() => setFilterStatus(null)}
+              isEmpty={statusPieData.length === 0}
+            >
+              <InteractivePieChart
+                data={statusPieData}
+                centerLabel="Total"
+                selectedName={filterStatus}
+                onSelect={(slice) =>
+                  setFilterStatus((prev) => (prev === slice.name ? null : slice.name))
+                }
+              />
+            </ChartCard>
+          </div>
         </div>
       )}
 

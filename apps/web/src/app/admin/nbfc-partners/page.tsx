@@ -1,9 +1,16 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Landmark, ShieldAlert, CheckCircle2, XCircle, ArrowRight } from 'lucide-react';
 import { apiRequest } from '@/lib/api';
 import { formatINR } from '@/lib/utils';
+import {
+  CHART_PALETTE,
+  ChartCard,
+  InteractiveBarChart,
+  formatRupeesCompact,
+  formatRupeesFull,
+  getStatusChartColor,
+} from '@/components/charts/InteractiveCharts';
 
 export default function NbfcSimulatorPage() {
   const [partners, setPartners] = useState<any[]>([]);
@@ -56,6 +63,26 @@ export default function NbfcSimulatorPage() {
     }
   };
 
+  const partnerChartData = partners.map((p) => ({
+    label: p.code || p.name,
+    applications: p._count?.applications || 0,
+    loans: p._count?.loans || 0,
+    tooltipTitle: p.name,
+    tooltipSubtitle: `Products: ${p.supportedProducts}`,
+  }));
+
+  const appQueueChartData = applications.map((app) => ({
+    label: app.applicationNumber,
+    amountInr: Math.round((app.requestedAmountPaise || 0) / 100),
+    status: app.status,
+    tooltipTitle: `${app.applicationNumber} (${app.productType})`,
+    tooltipSubtitle: `Current Status: ${app.status}`,
+    tooltipMeta: 'Click bar to select in simulator below',
+    raw: app,
+  }));
+
+  const selectedAppObj = applications.find((a) => a.id === selectedAppId);
+
   return (
     <div className="space-y-8 max-w-6xl">
       <div>
@@ -70,6 +97,43 @@ export default function NbfcSimulatorPage() {
           {resultMessage}
         </div>
       )}
+
+      {/* Interactive NBFC Charts */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <ChartCard
+          title="Partner NBFC Volume (Applications vs Active Loans)"
+          subtitle="Portfolio distribution across configured RBI-regulated lenders"
+          interactiveHint="Hover for counts"
+          isEmpty={partnerChartData.length === 0}
+        >
+          <InteractiveBarChart
+            data={partnerChartData}
+            xKey="label"
+            series={[
+              { key: 'applications', label: 'Applications', color: CHART_PALETTE.purple },
+              { key: 'loans', label: 'Active Loans', color: CHART_PALETTE.emerald },
+            ]}
+          />
+        </ChartCard>
+
+        <ChartCard
+          title="Applications Queue (₹) — Click to Target Simulator"
+          subtitle="Click any application bar to select it in the NBFC Action Simulator below"
+          selectedLabel={selectedAppObj?.applicationNumber}
+          isEmpty={appQueueChartData.length === 0}
+        >
+          <InteractiveBarChart
+            data={appQueueChartData}
+            xKey="label"
+            series={[{ key: 'amountInr', label: 'Requested (₹)', color: CHART_PALETTE.blue }]}
+            valueFormatter={formatRupeesFull}
+            yAxisFormatter={formatRupeesCompact}
+            selectedKeyValue={selectedAppObj?.applicationNumber || null}
+            colorByRow={(row) => getStatusChartColor(row.status)}
+            onSelect={(row) => setSelectedAppId(row.raw.id)}
+          />
+        </ChartCard>
+      </div>
 
       {/* Simulator Card */}
       <div className="bg-white p-8 rounded-2xl border border-purple-200 shadow-md space-y-6">

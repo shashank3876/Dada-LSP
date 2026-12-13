@@ -1,9 +1,48 @@
-import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  ForbiddenException,
+  BadRequestException,
+  UnauthorizedException,
+  Optional,
+} from '@nestjs/common';
 import { PrismaService } from '../../common/prisma.service';
+import { KnitHrmsAdapter } from './providers/knit-hrms.adapter';
+
+const KNIT_SUPPORTED_PROVIDERS = [
+  'KEKA',
+  'DARWINBOX',
+  'GREYTHR',
+  'HRONE',
+  'ZOHO_PEOPLE',
+  'RAZORPAYX_PAYROLL',
+  'SAP_SUCCESSFACTORS',
+  'WORKDAY',
+];
 
 @Injectable()
 export class HrmsService {
-  constructor(private prisma: PrismaService) {}
+  private readonly logger = new Logger(HrmsService.name);
+
+  constructor(
+    private prisma: PrismaService,
+    @Optional() private knitAdapter?: KnitHrmsAdapter,
+  ) {}
+
+  private get adapter(): KnitHrmsAdapter {
+    if (!this.knitAdapter) {
+      this.knitAdapter = new KnitHrmsAdapter();
+    }
+    return this.knitAdapter;
+  }
+
+  private extractKnitIntegrationId(apiUrl?: string | null): string | null {
+    if (!apiUrl) return null;
+    if (apiUrl.startsWith('knit://')) {
+      return apiUrl.slice('knit://'.length).trim() || null;
+    }
+    return null;
+  }
 
   async getStatus(organizationId: string) {
     let integration = await this.prisma.hRMSIntegration.findFirst({
@@ -11,30 +50,38 @@ export class HrmsService {
       include: { organization: { select: { name: true, code: true } } },
     });
 
+    const isLive = this.adapter.isLiveMode;
+
     if (!integration) {
       integration = await this.prisma.hRMSIntegration.create({
         data: {
           organizationId,
-          provider: 'KEKA',
-          apiUrl: 'https://api.keka.com/v1/techcorp',
-          status: 'CONFIGURED',
-          lastSyncAt: new Date(),
-          lastSyncStatus: 'SYNC_SUCCESS',
+          provider: 'KNIT_UNIFIED',
+          apiUrl: null,
+          status: 'NOT_CONNECTED',
+          lastSyncStatus: 'PENDING_AUTH',
           autoSyncDaily: true,
         },
         include: { organization: { select: { name: true, code: true } } },
       });
     }
 
+    const knitIntegrationId = this.extractKnitIntegrationId(integration.apiUrl);
+
     return {
       ...integration,
-      isSimulated: true,
-      environment: 'SANDBOX_SIMULATION',
-      disclaimer:
-        'Notice: This HRMS connector is operating in Sandbox Simulation mode. Actual production synchronization requires client-approved OAuth2 provider credentials and corporate API access.',
+      sdkProvider: 'KNIT',
+      knitIntegrationId,
+      isConnected: Boolean(knitIntegrationId) || integration.status === 'CONNECTED',
+      isSimulated: !isLive,
+      environment: isLive ? 'KNIT_LIVE' : 'KNIT_SANDBOX',
+      supportedProviders: KNIT_SUPPORTED_PROVIDERS,
+      disclaimer: isLive
+        ? 'Connected via Knit Unified HRIS SDK (live mode). Employee roster, salary, attendance, and exit events sync via real-time webhooks.'
+        : 'Knit SDK is running in Sandbox mode (set KNIT_MODE=live and KNIT_API_KEY in API env for live corporate HRMS OAuth connections).',
       syncStateOptions: [
-        'CONFIGURED',
-        'AUTHENTICATED',
+        'NOT_CONNECTED',
+        'CONNECTED',
         'SYNC_QUEUED',
         'SYNCING',
         'SYNC_SUCCESS',
@@ -43,6 +90,119 @@ export class HrmsService {
     };
   }
 
+  /**
+   * Generates a Knit Auth Session Token for the embedded `<knit-auth>` component in the HR Portal.
+   */
+  async createKnitAuthSession(organizationId: string, user: any) {
+    if (!user.role.startsWith('HR_') && !user.role.startsWith('DADA_')) {
+      throw new ForbiddenException('Only HR or Dada administrators can connect an HRMS.');
+    }
+
+    const org = await this.prisma.organization.findUnique({
+      where: { id: organizationId },
+      select: { id: true, name: true, code: true },
+    });
+
+    if (!org) {
+      throw new BadRequestException('Organization not found for HRMS auth session.');
+    }
+
+    const session = await this.adapter.createAuthSession({
+      originOrgId: org.id,
+      originOrgName: org.name,
+      originUserEmail: user.email,
+      originUserName: user.fullName || user.email,
+      category: 'HRIS',
+    });
+
+    return {
+      success: true,
+      ...session,
+      organizationId: org.id,
+      organizationName: org.name,
+    };
+  }
+
+  /**
+   * Completes the Knit Embedded Auth (`onFinish`) handshake: saves Knit's `integrationId`
+   * and connected HRMS app name on `HRMSIntegration`, and triggers an initial sync.
+   */
+  async completeKnitConnection(
+    organizationId: string,
+    user: any,
+    payload: { integrationId: string; appName?: string; category?: string },
+  ) {
+    if (!user.role.startsWith('HR_') && !user.role.startsWith('DADA_')) {
+      throw new ForbiddenException('Only HR or Dada administrators can connect an HRMS.');
+    }
+    if (!payload?.integrationId) {
+      throw new BadRequestException('Knit integrationId is required.');
+    }
+
+    const normalizedProvider = (payload.appName || 'KNIT_HRIS')
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9]+/g, '_');
+
+    const existing = await this.prisma.hRMSIntegration.findFirst({
+      where: { organizationId },
+    });
+
+    const integration = existing
+      ? await this.prisma.hRMSIntegration.update({
+          where: { id: existing.id },
+          data: {
+            provider: normalizedProvider,
+            apiUrl: `knit://${payload.integrationId.trim()}`,
+            status: 'CONNECTED',
+            lastSyncStatus: 'SYNC_QUEUED',
+            syncErrorLog: null,
+            autoSyncDaily: true,
+          },
+        })
+      : await this.prisma.hRMSIntegration.create({
+          data: {
+            organizationId,
+            provider: normalizedProvider,
+            apiUrl: `knit://${payload.integrationId.trim()}`,
+            status: 'CONNECTED',
+            lastSyncStatus: 'SYNC_QUEUED',
+            autoSyncDaily: true,
+          },
+        });
+
+    const syncJob = await this.adapter.startSync(payload.integrationId.trim());
+
+    await this.prisma.auditEvent.create({
+      data: {
+        organizationId,
+        userId: user.id,
+        action: 'HRMS_KNIT_CONNECTED',
+        resourceType: 'HRMS_INTEGRATION',
+        resourceId: integration.id,
+        metadataJson: JSON.stringify({
+          sdk: 'KNIT',
+          provider: normalizedProvider,
+          knitIntegrationId: payload.integrationId.trim(),
+          syncJobId: syncJob.syncJobId,
+          mode: syncJob.mode,
+          connectedBy: user.email,
+        }),
+      },
+    });
+
+    return {
+      success: true,
+      integration,
+      knitIntegrationId: payload.integrationId.trim(),
+      syncJob,
+      message: `${normalizedProvider} connected via Knit SDK and initial synchronization queued.`,
+    };
+  }
+
+  /**
+   * Triggers an on-demand sync via Knit (`POST /v1.0/sync.start`) or sandbox simulation.
+   */
   async triggerSync(organizationId: string, user: any) {
     if (!user.role.startsWith('HR_') && !user.role.startsWith('DADA_')) {
       throw new ForbiddenException(
@@ -58,15 +218,22 @@ export class HrmsService {
       integration = await this.prisma.hRMSIntegration.create({
         data: {
           organizationId,
-          provider: 'KEKA',
-          apiUrl: 'https://api.keka.com/v1/techcorp',
-          status: 'CONFIGURED',
+          provider: 'KNIT_UNIFIED',
+          apiUrl: null,
+          status: 'NOT_CONNECTED',
           autoSyncDaily: true,
         },
       });
     }
 
-    // Advance through explicit sync state lifecycle
+    const knitIntegrationId = this.extractKnitIntegrationId(integration.apiUrl);
+
+    if (this.adapter.isLiveMode && !knitIntegrationId) {
+      throw new BadRequestException(
+        'No Knit HRMS integration connected yet. Click "Connect HRMS via Knit" first.',
+      );
+    }
+
     await this.prisma.hRMSIntegration.update({
       where: { id: integration.id },
       data: {
@@ -75,30 +242,35 @@ export class HrmsService {
       },
     });
 
+    const syncJob = await this.adapter.startSync(
+      knitIntegrationId || `sbx_${organizationId.slice(0, 8)}`,
+    );
+
     const updated = await this.prisma.hRMSIntegration.update({
       where: { id: integration.id },
       data: {
-        status: 'CONFIGURED',
+        status: 'CONNECTED',
         lastSyncAt: new Date(),
-        lastSyncStatus: 'SYNC_SUCCESS',
+        lastSyncStatus: this.adapter.isLiveMode ? 'SYNC_QUEUED' : 'SYNC_SUCCESS',
+        syncErrorLog: null,
       },
     });
 
-    // Record audit event for manual synchronization
     await this.prisma.auditEvent.create({
       data: {
         organizationId,
         userId: user.id,
-        action: 'HRMS_MANUAL_DELTA_SYNC',
+        action: 'HRMS_KNIT_MANUAL_SYNC',
         resourceType: 'HRMS_INTEGRATION',
         resourceId: integration.id,
         metadataJson: JSON.stringify({
+          sdk: 'KNIT',
           provider: integration.provider,
+          knitIntegrationId,
+          syncJobId: syncJob.syncJobId,
           triggeredBy: user.email,
-          role: user.role,
-          mode: 'SIMULATION',
+          mode: syncJob.mode,
           timestamp: new Date().toISOString(),
-          note: 'Simulated delta sync triggered. Real provider synchronization pending client OAuth2 credentials.',
         }),
       },
     });
@@ -107,10 +279,203 @@ export class HrmsService {
 
     return {
       success: true,
-      isSimulated: true,
-      message: `Simulated HRMS delta synchronization completed for ${integration.provider}. ${employeeCount} employee records and attendance records verified. Real provider synchronization requires client-approved OAuth2 API credentials.`,
+      isSimulated: !this.adapter.isLiveMode,
+      syncJob,
+      message: this.adapter.isLiveMode
+        ? `Knit HRIS sync job (${syncJob.syncJobId}) queued for ${integration.provider}. Incoming records will arrive via Knit webhooks.`
+        : `Knit Sandbox sync completed for ${integration.provider}. ${employeeCount} employee records verified.`,
       integration: updated,
       syncedEmployeeCount: employeeCount,
+    };
+  }
+
+  /**
+   * Receives Knit Sync & Integration Webhooks (`POST /hrms/knit/webhook`).
+   * Verifies `X-Knit-Signature` (Base64URL HMAC-SHA256) and upserts Employee, Salary,
+   * Attendance, and BankAccount records into the matching organization.
+   */
+  async processKnitWebhook(
+    payload: any,
+    signatureHeader?: string,
+    rawBody?: string,
+    integrationIdHeader?: string,
+  ) {
+    const bodyString = rawBody || JSON.stringify(payload || {});
+    const isProductionOrStaging =
+      process.env.NODE_ENV === 'production' || process.env.NODE_ENV === 'staging';
+
+    if (this.adapter.isLiveMode || isProductionOrStaging || signatureHeader) {
+      const isValid = this.adapter.verifyWebhookSignature(bodyString, signatureHeader);
+      if (!isValid) {
+        this.logger.warn('Rejected Knit webhook due to invalid or missing X-Knit-Signature.');
+        throw new UnauthorizedException('Invalid Knit webhook signature (X-Knit-Signature).');
+      }
+    }
+
+    const eventType = String(payload?.event?.type || payload?.eventType || payload?.type || 'sync.events.all');
+    const knitIntegrationId = String(
+      integrationIdHeader ||
+        payload?.event?.integrationId ||
+        payload?.integrationId ||
+        payload?.integrationDetails?.id ||
+        '',
+    ).trim();
+
+    if (!knitIntegrationId) {
+      throw new BadRequestException('Missing Knit integrationId in webhook payload or header.');
+    }
+
+    const integration = await this.prisma.hRMSIntegration.findFirst({
+      where: { apiUrl: `knit://${knitIntegrationId}` },
+    });
+
+    if (!integration) {
+      this.logger.warn(`Knit webhook received for unknown integrationId=${knitIntegrationId}`);
+      return {
+        status: 'IGNORED_UNKNOWN_INTEGRATION',
+        eventType,
+        knitIntegrationId,
+      };
+    }
+
+    const rawRecords: any[] = Array.isArray(payload?.event?.data)
+      ? payload.event.data
+      : Array.isArray(payload?.data)
+      ? payload.data
+      : payload?.event?.data
+      ? [payload.event.data]
+      : payload?.data
+      ? [payload.data]
+      : [];
+
+    let upsertedEmployees = 0;
+
+    for (const raw of rawRecords) {
+      const normalized = this.adapter.normalizeEmployeeRecord(raw);
+      if (!normalized) continue;
+
+      const emp = await this.prisma.employee.upsert({
+        where: { officialEmail: normalized.officialEmail },
+        update: {
+          firstName: normalized.firstName,
+          lastName: normalized.lastName,
+          mobileNumber: normalized.mobileNumber,
+          personalEmail: normalized.personalEmail,
+          dateOfBirth: normalized.dateOfBirth,
+          gender: normalized.gender,
+          pincode: normalized.pincode,
+          department: normalized.department,
+          designation: normalized.designation,
+          employmentStatus: normalized.employmentStatus,
+          resignationDate: normalized.resignationDate,
+        },
+        create: {
+          organizationId: integration.organizationId,
+          employeeCode: normalized.employeeCode,
+          firstName: normalized.firstName,
+          lastName: normalized.lastName,
+          officialEmail: normalized.officialEmail,
+          personalEmail: normalized.personalEmail,
+          mobileNumber: normalized.mobileNumber,
+          panNumberMasked: 'PENDING-KYC',
+          dateOfBirth: normalized.dateOfBirth,
+          gender: normalized.gender,
+          pincode: normalized.pincode,
+          department: normalized.department,
+          designation: normalized.designation,
+          dateOfJoining: normalized.dateOfJoining,
+          employmentStatus: normalized.employmentStatus,
+          resignationDate: normalized.resignationDate,
+        },
+      });
+
+      if (normalized.salary) {
+        await this.prisma.salaryRecord.upsert({
+          where: {
+            employeeId_year_month: {
+              employeeId: emp.id,
+              year: normalized.salary.year,
+              month: normalized.salary.month,
+            },
+          },
+          update: {
+            monthlyGrossPaise: normalized.salary.monthlyGrossPaise,
+            monthlyNetPaise: normalized.salary.monthlyNetPaise,
+            basicPayPaise: normalized.salary.basicPayPaise,
+            hraPaise: normalized.salary.hraPaise,
+            allowancesPaise: normalized.salary.allowancesPaise,
+            pfDeductionPaise: normalized.salary.pfDeductionPaise,
+            taxDeductionPaise: normalized.salary.taxDeductionPaise,
+            otherDeductionsPaise: normalized.salary.otherDeductionsPaise,
+          },
+          create: {
+            employeeId: emp.id,
+            ...normalized.salary,
+          },
+        });
+      }
+
+      if (normalized.attendance) {
+        await this.prisma.attendanceRecord.upsert({
+          where: {
+            employeeId_year_month: {
+              employeeId: emp.id,
+              year: normalized.attendance.year,
+              month: normalized.attendance.month,
+            },
+          },
+          update: {
+            totalPayableDays: normalized.attendance.totalPayableDays,
+            daysPresent: normalized.attendance.daysPresent,
+            paidLeaveDays: normalized.attendance.paidLeaveDays,
+            lossOfPayDays: normalized.attendance.lossOfPayDays,
+            totalApprovedWorkedDays: normalized.attendance.totalApprovedWorkedDays,
+          },
+          create: {
+            employeeId: emp.id,
+            ...normalized.attendance,
+          },
+        });
+      }
+
+      if (normalized.bankAccount) {
+        const existingBank = await this.prisma.bankAccount.findFirst({
+          where: { employeeId: emp.id, isSalaryAccount: true },
+        });
+        if (!existingBank) {
+          await this.prisma.bankAccount.create({
+            data: {
+              employeeId: emp.id,
+              accountNumber: normalized.bankAccount.accountNumber,
+              ifscCode: normalized.bankAccount.ifscCode,
+              bankName: normalized.bankAccount.bankName,
+              beneficiaryName: normalized.bankAccount.beneficiaryName,
+              accountType: 'SALARY',
+              isSalaryAccount: true,
+              isPennyDropVerified: false,
+            },
+          });
+        }
+      }
+
+      upsertedEmployees++;
+    }
+
+    await this.prisma.hRMSIntegration.update({
+      where: { id: integration.id },
+      data: {
+        status: 'CONNECTED',
+        lastSyncAt: new Date(),
+        lastSyncStatus: 'SYNC_SUCCESS',
+        syncErrorLog: null,
+      },
+    });
+
+    return {
+      status: 'PROCESSED',
+      eventType,
+      knitIntegrationId,
+      upsertedEmployees,
     };
   }
 }

@@ -1,13 +1,24 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { FileCheck2, Search, Filter } from 'lucide-react';
 import { apiRequest } from '@/lib/api';
 import { formatINR } from '@/lib/utils';
+import {
+  CHART_PALETTE,
+  ChartCard,
+  InstanceDetailBanner,
+  InteractiveBarChart,
+  InteractivePieChart,
+  formatRupeesCompact,
+  formatRupeesFull,
+  getStatusChartColor,
+} from '@/components/charts/InteractiveCharts';
 
 export default function HrLoanRequestsPage() {
   const [applications, setApplications] = useState<any[]>([]);
   const [filterProduct, setFilterProduct] = useState('ALL');
+  const [filterStatus, setFilterStatus] = useState<string | null>(null);
+  const [inspectedApp, setInspectedApp] = useState<any>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -24,13 +35,38 @@ export default function HrLoanRequestsPage() {
     load();
   }, []);
 
-  const filtered = applications.filter((a) =>
+  const productFiltered = applications.filter((a) =>
     filterProduct === 'ALL' ? true : a.productType === filterProduct,
+  );
+
+  const filtered = productFiltered.filter((a) =>
+    filterStatus ? a.status === filterStatus : true,
   );
 
   if (loading) {
     return <div className="p-8 text-center text-sm font-semibold text-slate-500">Loading loan requests...</div>;
   }
+
+  const statusCounts = productFiltered.reduce<Record<string, number>>((acc, a) => {
+    acc[a.status] = (acc[a.status] || 0) + 1;
+    return acc;
+  }, {});
+
+  const statusPieData = Object.entries(statusCounts).map(([name, value]) => ({
+    name,
+    value,
+    color: getStatusChartColor(name),
+  }));
+
+  const instanceBarData = filtered.map((app) => ({
+    label: app.applicationNumber,
+    amountInr: Math.round((app.requestedAmountPaise || 0) / 100),
+    status: app.status,
+    tooltipTitle: `${app.applicationNumber} • ${app.employee?.firstName || ''} ${app.employee?.lastName || ''}`.trim(),
+    tooltipSubtitle: `${app.productType} • ${app.status}`,
+    tooltipMeta: 'Click bar to inspect request details',
+    raw: app,
+  }));
 
   return (
     <div className="space-y-6 max-w-6xl">
@@ -68,6 +104,70 @@ export default function HrLoanRequestsPage() {
           </button>
         </div>
       </div>
+
+      {/* Interactive Credit Request Charts */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="lg:col-span-7">
+          <ChartCard
+            title="Requested Credit per Application Instance (₹)"
+            subtitle="Click any application bar to inspect employee request details"
+            selectedLabel={inspectedApp?.applicationNumber || filterStatus}
+            onClearSelection={() => {
+              setInspectedApp(null);
+              setFilterStatus(null);
+            }}
+            isEmpty={instanceBarData.length === 0}
+          >
+            <InteractiveBarChart
+              data={instanceBarData}
+              xKey="label"
+              series={[{ key: 'amountInr', label: 'Requested (₹)', color: CHART_PALETTE.blue }]}
+              valueFormatter={formatRupeesFull}
+              yAxisFormatter={formatRupeesCompact}
+              selectedKeyValue={inspectedApp?.applicationNumber || null}
+              colorByRow={(row) => getStatusChartColor(row.status)}
+              onSelect={(row) => setInspectedApp(row.raw)}
+            />
+          </ChartCard>
+        </div>
+
+        <div className="lg:col-span-5">
+          <ChartCard
+            title="Requests by Status"
+            subtitle="Click a status slice to filter the requests table"
+            selectedLabel={filterStatus}
+            onClearSelection={() => setFilterStatus(null)}
+            isEmpty={statusPieData.length === 0}
+          >
+            <InteractivePieChart
+              data={statusPieData}
+              centerLabel="Requests"
+              selectedName={filterStatus}
+              onSelect={(slice) =>
+                setFilterStatus((prev) => (prev === slice.name ? null : slice.name))
+              }
+            />
+          </ChartCard>
+        </div>
+      </div>
+
+      {inspectedApp && (
+        <InstanceDetailBanner
+          title={`Application ${inspectedApp.applicationNumber}`}
+          badge={inspectedApp.status}
+          subtitle={`${inspectedApp.employee?.firstName || ''} ${inspectedApp.employee?.lastName || ''}`.trim()}
+          onClose={() => setInspectedApp(null)}
+          items={[
+            { label: 'Employee Code', value: inspectedApp.employee?.employeeCode || 'N/A', mono: true },
+            { label: 'Product', value: inspectedApp.productType },
+            { label: 'Requested Amount', value: formatINR(inspectedApp.requestedAmountPaise || 0) },
+            {
+              label: 'Submitted Date',
+              value: new Date(inspectedApp.createdAt).toLocaleDateString('en-IN'),
+            },
+          ]}
+        />
+      )}
 
       <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
         <table className="w-full text-left text-xs">

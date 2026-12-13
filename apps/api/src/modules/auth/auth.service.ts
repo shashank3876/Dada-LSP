@@ -508,6 +508,16 @@ export class AuthService {
       );
     }
 
+    if (
+      dto.consentTermsAccepted === false ||
+      dto.consentDataSharingAccepted === false ||
+      dto.consentCommunicationAccepted === false
+    ) {
+      throw new BadRequestException(
+        'All three registration consents must be accepted to activate your account.',
+      );
+    }
+
     const org = await this.prisma.organization.findFirst({
       where: {
         code: {
@@ -603,6 +613,26 @@ export class AuthService {
         isActive: true,
       },
     });
+
+    const consentCreator = (this.prisma as any)?.consentRecord?.create;
+    if (typeof consentCreator === 'function') {
+      const acceptedPurposes = [
+        'REGISTRATION_TERMS_PRIVACY',
+        'REGISTRATION_DATA_SHARING',
+        'REGISTRATION_COMMUNICATIONS',
+      ];
+      for (const purpose of acceptedPurposes) {
+        await (this.prisma as any).consentRecord.create({
+          data: {
+            userId: user.id,
+            purpose,
+            consentVersion: 'v1.0-draft',
+            ipAddress: '127.0.0.1',
+            userAgent: 'DADA_PORTAL_WEB',
+          },
+        });
+      }
+    }
 
     const token = this.generateToken(user);
 

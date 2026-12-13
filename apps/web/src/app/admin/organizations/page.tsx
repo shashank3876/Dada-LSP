@@ -1,11 +1,18 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Building2, Plus, CheckCircle2, AlertCircle, Users, FileText, Sliders } from 'lucide-react';
+import { Plus, CheckCircle2 } from 'lucide-react';
 import { apiRequest } from '@/lib/api';
+import {
+  CHART_PALETTE,
+  ChartCard,
+  InstanceDetailBanner,
+  InteractiveBarChart,
+} from '@/components/charts/InteractiveCharts';
 
 export default function AdminOrganizationsPage() {
   const [organizations, setOrganizations] = useState<any[]>([]);
+  const [selectedOrg, setSelectedOrg] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -68,6 +75,25 @@ export default function AdminOrganizationsPage() {
     return <div className="p-8 text-center text-sm font-semibold text-slate-500">Loading corporate partners...</div>;
   }
 
+  const orgActivityData = organizations.map((org) => ({
+    label: org.code || org.name,
+    employees: org._count?.employees || 0,
+    applications: org._count?.loanApplications || 0,
+    tooltipTitle: org.name,
+    tooltipSubtitle: `CIN: ${org.cinNumber || 'N/A'}`,
+    tooltipMeta: 'Click bar to inspect corporate details',
+    raw: org,
+  }));
+
+  const ewaCapData = organizations.map((org) => ({
+    label: org.code || org.name,
+    maxEwaPercentage: Number(org.policies?.[0]?.maxEwaPercentage || 50),
+    tooltipTitle: org.name,
+    tooltipSubtitle: `Status: ${org.isActive ? 'ACTIVE' : 'INACTIVE'}`,
+    tooltipMeta: 'Click bar to inspect corporate details',
+    raw: org,
+  }));
+
   return (
     <div className="space-y-6 max-w-6xl">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -91,6 +117,63 @@ export default function AdminOrganizationsPage() {
           <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
           <span>{message}</span>
         </div>
+      )}
+
+      {/* Interactive Organization Graphs */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <ChartCard
+          title="Workforce & Loan Demand by Organization"
+          subtitle="Click any organization bar to inspect its compliance & policy details"
+          selectedLabel={selectedOrg?.code}
+          onClearSelection={() => setSelectedOrg(null)}
+          isEmpty={orgActivityData.length === 0}
+        >
+          <InteractiveBarChart
+            data={orgActivityData}
+            xKey="label"
+            series={[
+              { key: 'employees', label: 'Employees', color: CHART_PALETTE.indigo },
+              { key: 'applications', label: 'Loan Requests', color: CHART_PALETTE.emerald },
+            ]}
+            selectedKeyValue={selectedOrg?.code || null}
+            onSelect={(row) => setSelectedOrg(row.raw)}
+          />
+        </ChartCard>
+
+        <ChartCard
+          title="Configured EWA Salary Cap (%) by Organization"
+          subtitle="Maximum accrued wage withdrawal cap per employer"
+          selectedLabel={selectedOrg?.code}
+          onClearSelection={() => setSelectedOrg(null)}
+          isEmpty={ewaCapData.length === 0}
+        >
+          <InteractiveBarChart
+            data={ewaCapData}
+            xKey="label"
+            layout="vertical"
+            series={[{ key: 'maxEwaPercentage', label: 'Max EWA %', color: CHART_PALETTE.amber }]}
+            valueFormatter={(v) => `${v}%`}
+            selectedKeyValue={selectedOrg?.code || null}
+            onSelect={(row) => setSelectedOrg(row.raw)}
+          />
+        </ChartCard>
+      </div>
+
+      {selectedOrg && (
+        <InstanceDetailBanner
+          title={selectedOrg.name}
+          badge={selectedOrg.isActive ? 'ACTIVE' : 'INACTIVE'}
+          subtitle={selectedOrg.code}
+          onClose={() => setSelectedOrg(null)}
+          items={[
+            { label: 'CIN Number', value: selectedOrg.cinNumber || 'N/A', mono: true },
+            { label: 'Domain', value: selectedOrg.domain || 'N/A' },
+            { label: 'Employees', value: String(selectedOrg._count?.employees || 0) },
+            { label: 'Loan Requests', value: String(selectedOrg._count?.loanApplications || 0) },
+            { label: 'Max EWA Cap', value: `${selectedOrg.policies?.[0]?.maxEwaPercentage || 50}%` },
+            { label: 'Registered Address', value: selectedOrg.registeredAddress || 'N/A' },
+          ]}
+        />
       )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

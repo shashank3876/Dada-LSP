@@ -48,7 +48,8 @@ async function bootstrap() {
   setupSwagger(app);
 
   const port = Number(process.env.PORT) || 3001;
-  await app.listen(port, '0.0.0.0');
+  const host = process.env.HOST;
+  await (host ? app.listen(port, host) : app.listen(port));
   logger.log(`🚀 MINTBRIDGE Backend running at http://localhost:${port}`);
   logger.log(`📖 Swagger UI available at http://localhost:${port}/${SWAGGER_DOCS_PATH}`);
   logger.log(`📄 OpenAPI JSON: http://localhost:${port}/${SWAGGER_JSON_PATH} | YAML: /${SWAGGER_YAML_PATH}`);

@@ -2,12 +2,21 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Users, Search, Download, Plus, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Search, Plus } from 'lucide-react';
 import { apiRequest } from '@/lib/api';
+import {
+  CHART_PALETTE,
+  ChartCard,
+  InteractiveBarChart,
+  InteractivePieChart,
+  getStatusChartColor,
+} from '@/components/charts/InteractiveCharts';
 
 export default function HrEmployeesPage() {
   const [employees, setEmployees] = useState<any[]>([]);
   const [search, setSearch] = useState('');
+  const [filterDept, setFilterDept] = useState<string | null>(null);
+  const [filterStatus, setFilterStatus] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -24,11 +33,36 @@ export default function HrEmployeesPage() {
     load();
   }, []);
 
-  const filtered = employees.filter((e) =>
-    `${e.firstName} ${e.lastName} ${e.employeeCode} ${e.department}`
+  const filtered = employees.filter((e) => {
+    if (filterDept && (e.department || 'General') !== filterDept) return false;
+    if (filterStatus && e.employmentStatus !== filterStatus) return false;
+    return `${e.firstName} ${e.lastName} ${e.employeeCode} ${e.department}`
       .toLowerCase()
-      .includes(search.toLowerCase()),
-  );
+      .includes(search.toLowerCase());
+  });
+
+  const deptCounts = employees.reduce<Record<string, number>>((acc, e) => {
+    const dept = e.department || 'General';
+    acc[dept] = (acc[dept] || 0) + 1;
+    return acc;
+  }, {});
+  const deptBarData = Object.entries(deptCounts).map(([department, count]) => ({
+    department,
+    count,
+    tooltipTitle: department,
+    tooltipMeta: 'Click bar to filter roster table',
+  }));
+
+  const statusCounts = employees.reduce<Record<string, number>>((acc, e) => {
+    const st = e.employmentStatus || 'UNKNOWN';
+    acc[st] = (acc[st] || 0) + 1;
+    return acc;
+  }, {});
+  const statusPieData = Object.entries(statusCounts).map(([name, value]) => ({
+    name,
+    value,
+    color: getStatusChartColor(name),
+  }));
 
   return (
     <div className="space-y-6 max-w-6xl">
@@ -49,6 +83,50 @@ export default function HrEmployeesPage() {
           </Link>
         </div>
       </div>
+
+      {/* Interactive Roster Charts */}
+      {!loading && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div className="lg:col-span-7">
+            <ChartCard
+              title="Headcount by Department"
+              subtitle="Click any department bar to filter the employee roster table below"
+              selectedLabel={filterDept}
+              onClearSelection={() => setFilterDept(null)}
+              isEmpty={deptBarData.length === 0}
+            >
+              <InteractiveBarChart
+                data={deptBarData}
+                xKey="department"
+                series={[{ key: 'count', label: 'Employees', color: CHART_PALETTE.indigo }]}
+                selectedKeyValue={filterDept}
+                onSelect={(row) =>
+                  setFilterDept((prev) => (prev === row.department ? null : row.department))
+                }
+              />
+            </ChartCard>
+          </div>
+
+          <div className="lg:col-span-5">
+            <ChartCard
+              title="Employment Status Split"
+              subtitle="Click a status slice to filter confirmed, probation, or notice-period staff"
+              selectedLabel={filterStatus}
+              onClearSelection={() => setFilterStatus(null)}
+              isEmpty={statusPieData.length === 0}
+            >
+              <InteractivePieChart
+                data={statusPieData}
+                centerLabel="Roster"
+                selectedName={filterStatus}
+                onSelect={(slice) =>
+                  setFilterStatus((prev) => (prev === slice.name ? null : slice.name))
+                }
+              />
+            </ChartCard>
+          </div>
+        </div>
+      )}
 
       <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm space-y-4 p-4">
         <div className="relative max-w-sm">

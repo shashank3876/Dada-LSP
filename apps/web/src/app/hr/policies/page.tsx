@@ -1,15 +1,23 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Sliders, CheckCircle2, AlertCircle, Save } from 'lucide-react';
+import { CheckCircle2, Save } from 'lucide-react';
 import { apiRequest } from '@/lib/api';
-import { formatINR } from '@/lib/utils';
+import {
+  CHART_PALETTE,
+  ChartCard,
+  InstanceDetailBanner,
+  InteractiveBarChart,
+  formatRupeesCompact,
+  formatRupeesFull,
+} from '@/components/charts/InteractiveCharts';
 
 export default function HrPoliciesPage() {
   const [policy, setPolicy] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [selectedBracket, setSelectedBracket] = useState<any>(null);
 
   useEffect(() => {
     async function load() {
@@ -56,6 +64,26 @@ export default function HrPoliciesPage() {
     return <div className="p-8 text-center text-sm font-semibold text-slate-500">Loading corporate lending policies...</div>;
   }
 
+  const maxEwaPct = Number(policy?.maxEwaPercentage || 50);
+  const salaryMult = Number(policy?.salaryMultiplier || 3);
+  const maxFoirPct = Number(policy?.maxFoirPercent || 50);
+
+  const policySimulationData = [30000, 50000, 80000, 120000].map((salaryInr) => {
+    const maxEwaInr = Math.round((salaryInr * maxEwaPct) / 100);
+    const maxLoanPrincipalInr = salaryInr * salaryMult;
+    const maxMonthlyEmiInr = Math.round((salaryInr * maxFoirPct) / 100);
+    return {
+      bracket: `₹${(salaryInr / 1000).toFixed(0)}k/mo`,
+      salaryInr,
+      maxEwaInr,
+      maxLoanPrincipalInr,
+      maxMonthlyEmiInr,
+      tooltipTitle: `Monthly Net Salary: ${formatRupeesFull(salaryInr)}`,
+      tooltipSubtitle: `Max EMI Cap (${maxFoirPct}% FOIR): ${formatRupeesFull(maxMonthlyEmiInr)}/mo`,
+      tooltipMeta: 'Click bar to inspect salary bracket limits',
+    };
+  });
+
   return (
     <div className="space-y-6 max-w-4xl mx-auto">
       <div>
@@ -71,6 +99,41 @@ export default function HrPoliciesPage() {
           <span>{message}</span>
         </div>
       )}
+
+      <ChartCard
+        title="Live Policy Exposure Simulator by Employee Salary Bracket (₹)"
+        subtitle="Adjust EWA %, Salary Multiplier, or FOIR % below and watch employee credit limits update live"
+        selectedLabel={selectedBracket?.bracket}
+        onClearSelection={() => setSelectedBracket(null)}
+      >
+        <InteractiveBarChart
+          data={policySimulationData}
+          xKey="bracket"
+          series={[
+            { key: 'maxEwaInr', label: `Max EWA (${maxEwaPct}%)`, color: CHART_PALETTE.emerald },
+            { key: 'maxLoanPrincipalInr', label: `Max Loan (${salaryMult}x Salary)`, color: CHART_PALETTE.blue },
+            { key: 'maxMonthlyEmiInr', label: `Max Monthly EMI (${maxFoirPct}% FOIR)`, color: CHART_PALETTE.amber },
+          ]}
+          valueFormatter={formatRupeesFull}
+          yAxisFormatter={formatRupeesCompact}
+          selectedKeyValue={selectedBracket?.bracket || null}
+          onSelect={(row) => setSelectedBracket(row)}
+        />
+
+        {selectedBracket && (
+          <InstanceDetailBanner
+            title={`Employee Salary Tier: ${formatRupeesFull(selectedBracket.salaryInr)}/mo`}
+            badge={`FOIR ${maxFoirPct}%`}
+            onClose={() => setSelectedBracket(null)}
+            items={[
+              { label: 'Monthly Net Salary', value: formatRupeesFull(selectedBracket.salaryInr) },
+              { label: `Max EWA (${maxEwaPct}%)`, value: formatRupeesFull(selectedBracket.maxEwaInr) },
+              { label: `Max Payroll Loan (${salaryMult}x)`, value: formatRupeesFull(selectedBracket.maxLoanPrincipalInr) },
+              { label: `Max EMI / Month`, value: formatRupeesFull(selectedBracket.maxMonthlyEmiInr) },
+            ]}
+          />
+        )}
+      </ChartCard>
 
       <form onSubmit={handleSave} className="bg-white p-6 md:p-8 rounded-2xl border border-slate-200 shadow-sm space-y-6">
         <div className="border-b border-slate-100 pb-4">
