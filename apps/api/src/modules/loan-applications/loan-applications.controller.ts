@@ -5,6 +5,7 @@ import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { ApplicationStatus, ProductType } from '@dada/contracts';
 import { TransitionApplicationStatusDto } from '../../common/dto/request-dtos';
+import { PaginationQuery } from '../../common/pagination';
 
 @ApiTags('Loan Applications')
 @Controller('loan-applications')
@@ -14,11 +15,15 @@ export class LoanApplicationsController {
   constructor(private readonly service: LoanApplicationsService) {}
 
   @Get()
-  @ApiOperation({ summary: 'List loan applications with tenant and role filtering' })
+  @ApiOperation({ summary: 'List loan applications with tenant and role filtering (paginated & sortable)' })
   @ApiQuery({ name: 'productType', required: false, enum: ProductType })
   @ApiQuery({ name: 'status', required: false, enum: ApplicationStatus })
   @ApiQuery({ name: 'employeeId', required: false })
   @ApiQuery({ name: 'organizationId', required: false })
+  @ApiQuery({ name: 'page', required: false, type: Number })
+  @ApiQuery({ name: 'limit', required: false, type: Number })
+  @ApiQuery({ name: 'sortBy', required: false, type: String, description: 'createdAt | updatedAt | requestedAmountPaise | approvedAmountPaise | status | applicationNumber' })
+  @ApiQuery({ name: 'sortOrder', required: false, enum: ['asc', 'desc'] })
   @ApiOkResponse({ description: 'Filtered list of loan applications' })
   findAll(
     @CurrentUser() user: any,
@@ -26,15 +31,20 @@ export class LoanApplicationsController {
     @Query('status') status?: string,
     @Query('employeeId') employeeId?: string,
     @Query('organizationId') organizationId?: string,
+    @Query() query?: PaginationQuery,
   ) {
-    return this.service.findAll({ organizationId, employeeId, productType, status }, user);
+    return this.service.findAll({ organizationId, employeeId, productType, status, ...query }, user);
   }
 
   @Get('my-loans')
-  @ApiOperation({ summary: 'Get active loans and repayment schedules for current employee' })
+  @ApiOperation({ summary: 'Get active loans and repayment schedules for current employee (paginated & sortable)' })
+  @ApiQuery({ name: 'page', required: false, type: Number })
+  @ApiQuery({ name: 'limit', required: false, type: Number })
+  @ApiQuery({ name: 'sortBy', required: false, type: String, description: 'createdAt | disbursedAt | principalPaise | outstandingPaise | status' })
+  @ApiQuery({ name: 'sortOrder', required: false, enum: ['asc', 'desc'] })
   @ApiOkResponse({ description: 'Active employee loans and schedules' })
-  getMyLoans(@CurrentUser() user: any) {
-    return this.service.findEmployeeLoans(user);
+  getMyLoans(@CurrentUser() user: any, @Query() query?: PaginationQuery) {
+    return this.service.findEmployeeLoans(user, query);
   }
 
   @Get(':id')

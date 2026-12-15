@@ -1,26 +1,39 @@
 import { Injectable, BadRequestException, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma.service';
 import { ReconciliationExceptionType } from '@dada/contracts';
+import { PaginationQuery, parsePagination, formatPaginatedResult } from '../../common/pagination';
 
 @Injectable()
 export class ReconciliationService {
   constructor(private prisma: PrismaService) {}
 
-  async getRemittances(organizationId?: string) {
+  async getRemittances(organizationId?: string, query?: PaginationQuery) {
     const where = organizationId ? { organizationId } : {};
-    return this.prisma.employerRemittance.findMany({
-      where,
-      include: {
-        organization: { select: { name: true, code: true } },
-        nbfcPartner: true,
-        payrollBatch: true,
-        reconciliations: { include: { exceptions: true } },
-      },
-      orderBy: { createdAt: 'desc' },
+    const parsed = parsePagination(query, {
+      allowedSortFields: ['createdAt', 'remittedAmountPaise', 'remittedAt', 'status'],
+      defaultSortBy: 'createdAt',
+      defaultSortOrder: 'desc',
     });
+
+    const [rows, total] = await Promise.all([
+      this.prisma.employerRemittance.findMany({
+        where,
+        include: {
+          organization: { select: { name: true, code: true } },
+          nbfcPartner: true,
+          payrollBatch: true,
+          reconciliations: { include: { exceptions: true } },
+        },
+        orderBy: parsed.orderBy,
+        ...(parsed.isPaginated ? { skip: parsed.skip, take: parsed.take } : {}),
+      }),
+      parsed.isPaginated ? this.prisma.employerRemittance.count({ where }) : Promise.resolve(0),
+    ]);
+
+    return formatPaginatedResult(rows, parsed.isPaginated ? total : rows.length, parsed);
   }
 
-  async getExceptions(organizationId?: string) {
+  async getExceptions(organizationId?: string, query?: PaginationQuery) {
     const where: any = {};
     if (organizationId) {
       where.payrollBatchItem = {
@@ -28,23 +41,35 @@ export class ReconciliationService {
       };
     }
 
-    return this.prisma.reconciliationException.findMany({
-      where,
-      include: {
-        reconciliationRecord: {
-          include: {
-            employerRemittance: { include: { organization: true, nbfcPartner: true } },
-          },
-        },
-        payrollBatchItem: {
-          include: {
-            employee: true,
-            loan: true,
-          },
-        },
-      },
-      orderBy: { createdAt: 'desc' },
+    const parsed = parsePagination(query, {
+      allowedSortFields: ['createdAt', 'resolvedAt', 'status', 'exceptionType'],
+      defaultSortBy: 'createdAt',
+      defaultSortOrder: 'desc',
     });
+
+    const [rows, total] = await Promise.all([
+      this.prisma.reconciliationException.findMany({
+        where,
+        include: {
+          reconciliationRecord: {
+            include: {
+              employerRemittance: { include: { organization: true, nbfcPartner: true } },
+            },
+          },
+          payrollBatchItem: {
+            include: {
+              employee: true,
+              loan: true,
+            },
+          },
+        },
+        orderBy: parsed.orderBy,
+        ...(parsed.isPaginated ? { skip: parsed.skip, take: parsed.take } : {}),
+      }),
+      parsed.isPaginated ? this.prisma.reconciliationException.count({ where }) : Promise.resolve(0),
+    ]);
+
+    return formatPaginatedResult(rows, parsed.isPaginated ? total : rows.length, parsed);
   }
 
   async resolveException(id: string, notes: string) {

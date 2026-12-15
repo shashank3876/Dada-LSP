@@ -1,11 +1,12 @@
 import { Injectable, NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma.service';
+import { PaginationQuery, parsePagination, formatPaginatedResult } from '../../common/pagination';
 
 @Injectable()
 export class EmployeesService {
   constructor(private prisma: PrismaService) {}
 
-  async findAll(user: any) {
+  async findAll(user: any, query?: PaginationQuery) {
     let where: any = {};
 
     if (user.role === 'EMPLOYEE') {
@@ -16,15 +17,37 @@ export class EmployeesService {
       where = {};
     }
 
-    return this.prisma.employee.findMany({
-      where,
-      include: {
-        organization: { select: { name: true, code: true } },
-        salaryRecords: { orderBy: { createdAt: 'desc' }, take: 1 },
-        attendanceRecords: { orderBy: { createdAt: 'desc' }, take: 1 },
-      },
-      orderBy: { createdAt: 'desc' },
+    const parsed = parsePagination(query, {
+      allowedSortFields: [
+        'createdAt',
+        'firstName',
+        'lastName',
+        'employeeCode',
+        'officialEmail',
+        'department',
+        'designation',
+        'dateOfJoining',
+        'employmentStatus',
+      ],
+      defaultSortBy: 'createdAt',
+      defaultSortOrder: 'desc',
     });
+
+    const [rows, total] = await Promise.all([
+      this.prisma.employee.findMany({
+        where,
+        include: {
+          organization: { select: { name: true, code: true } },
+          salaryRecords: { orderBy: { createdAt: 'desc' }, take: 1 },
+          attendanceRecords: { orderBy: { createdAt: 'desc' }, take: 1 },
+        },
+        orderBy: parsed.orderBy,
+        ...(parsed.isPaginated ? { skip: parsed.skip, take: parsed.take } : {}),
+      }),
+      parsed.isPaginated ? this.prisma.employee.count({ where }) : Promise.resolve(0),
+    ]);
+
+    return formatPaginatedResult(rows, parsed.isPaginated ? total : rows.length, parsed);
   }
 
   async findOne(id: string, user: any) {

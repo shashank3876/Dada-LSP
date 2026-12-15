@@ -1,20 +1,33 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma.service';
+import { PaginationQuery, parsePagination, formatPaginatedResult } from '../../common/pagination';
 
 @Injectable()
 export class OrganizationsService {
   constructor(private prisma: PrismaService) {}
 
-  async findAll() {
-    return this.prisma.organization.findMany({
-      include: {
-        _count: {
-          select: { employees: true, loanApplications: true, users: true },
-        },
-        policies: true,
-      },
-      orderBy: { createdAt: 'desc' },
+  async findAll(query?: PaginationQuery) {
+    const parsed = parsePagination(query, {
+      allowedSortFields: ['createdAt', 'updatedAt', 'name', 'code', 'isActive'],
+      defaultSortBy: 'createdAt',
+      defaultSortOrder: 'desc',
     });
+
+    const [rows, total] = await Promise.all([
+      this.prisma.organization.findMany({
+        include: {
+          _count: {
+            select: { employees: true, loanApplications: true, users: true },
+          },
+          policies: true,
+        },
+        orderBy: parsed.orderBy,
+        ...(parsed.isPaginated ? { skip: parsed.skip, take: parsed.take } : {}),
+      }),
+      parsed.isPaginated ? this.prisma.organization.count() : Promise.resolve(0),
+    ]);
+
+    return formatPaginatedResult(rows, parsed.isPaginated ? total : rows.length, parsed);
   }
 
   async findOne(id: string) {

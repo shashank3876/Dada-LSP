@@ -7,6 +7,7 @@ import {
   evaluateBreDecision,
 } from '@dada/contracts';
 import { PrismaService } from '../../common/prisma.service';
+import { PaginationQuery, parsePagination, formatPaginatedResult } from '../../common/pagination';
 
 @Injectable()
 export class BreService {
@@ -158,7 +159,9 @@ export class BreService {
     };
   }
 
-  async listDecisionLogs(options: { organizationId?: string; employeeId?: string }) {
+  async listDecisionLogs(
+    options: { organizationId?: string; employeeId?: string } & PaginationQuery,
+  ) {
     const where: any = {};
     if (options.employeeId) {
       where.employeeId = options.employeeId;
@@ -166,21 +169,34 @@ export class BreService {
       where.employee = { organizationId: options.organizationId };
     }
 
-    return this.prisma.breDecisionLog.findMany({
-      where,
-      include: {
-        employee: {
-          select: {
-            id: true,
-            employeeCode: true,
-            firstName: true,
-            lastName: true,
-            department: true,
+    const parsed = parsePagination(options, {
+      allowedSortFields: ['createdAt', 'outcome', 'riskTier', 'requestedAmountPaise'],
+      defaultSortBy: 'createdAt',
+      defaultSortOrder: 'desc',
+      defaultLimit: 50,
+    });
+
+    const [rows, total] = await Promise.all([
+      this.prisma.breDecisionLog.findMany({
+        where,
+        include: {
+          employee: {
+            select: {
+              id: true,
+              employeeCode: true,
+              firstName: true,
+              lastName: true,
+              department: true,
+            },
           },
         },
-      },
-      orderBy: { createdAt: 'desc' },
-      take: 50,
-    });
+        orderBy: parsed.orderBy,
+        skip: parsed.isPaginated ? parsed.skip : 0,
+        take: parsed.isPaginated ? parsed.take : 50,
+      }),
+      parsed.isPaginated ? this.prisma.breDecisionLog.count({ where }) : Promise.resolve(0),
+    ]);
+
+    return formatPaginatedResult(rows, parsed.isPaginated ? total : rows.length, parsed);
   }
 }

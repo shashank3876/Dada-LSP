@@ -1,26 +1,39 @@
 import { Injectable, BadRequestException, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma.service';
+import { PaginationQuery, parsePagination, formatPaginatedResult } from '../../common/pagination';
 
 @Injectable()
 export class PayrollService {
   constructor(private prisma: PrismaService) {}
 
-  async getBatches(organizationId?: string) {
+  async getBatches(organizationId?: string, query?: PaginationQuery) {
     const where = organizationId ? { organizationId } : {};
-    return this.prisma.payrollBatch.findMany({
-      where,
-      include: {
-        organization: { select: { name: true, code: true } },
-        items: {
-          include: {
-            employee: { select: { firstName: true, lastName: true, employeeCode: true, department: true } },
-            loan: true,
-          },
-        },
-        remittances: true,
-      },
-      orderBy: { createdAt: 'desc' },
+    const parsed = parsePagination(query, {
+      allowedSortFields: ['createdAt', 'batchNumber', 'year', 'month', 'totalDuePaise', 'status'],
+      defaultSortBy: 'createdAt',
+      defaultSortOrder: 'desc',
     });
+
+    const [rows, total] = await Promise.all([
+      this.prisma.payrollBatch.findMany({
+        where,
+        include: {
+          organization: { select: { name: true, code: true } },
+          items: {
+            include: {
+              employee: { select: { firstName: true, lastName: true, employeeCode: true, department: true } },
+              loan: true,
+            },
+          },
+          remittances: true,
+        },
+        orderBy: parsed.orderBy,
+        ...(parsed.isPaginated ? { skip: parsed.skip, take: parsed.take } : {}),
+      }),
+      parsed.isPaginated ? this.prisma.payrollBatch.count({ where }) : Promise.resolve(0),
+    ]);
+
+    return formatPaginatedResult(rows, parsed.isPaginated ? total : rows.length, parsed);
   }
 
   async getBatchById(id: string, user?: any) {

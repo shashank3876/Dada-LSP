@@ -3,6 +3,7 @@ import { ApiBearerAuth, ApiBody, ApiOkResponse, ApiOperation, ApiQuery, ApiTags 
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { EmptyActionDto } from '../../common/dto/request-dtos';
+import { PaginationQuery } from '../../common/pagination';
 import { NotificationsService } from './notifications.service';
 
 @ApiTags('Notifications')
@@ -13,15 +14,14 @@ export class NotificationsController {
   constructor(private readonly notificationsService: NotificationsService) {}
 
   @Get()
-  @ApiOperation({ summary: 'List in-app notifications and unread count for current user' })
+  @ApiOperation({ summary: 'List in-app notifications and unread count for current user (paginated & sortable)' })
+  @ApiQuery({ name: 'page', required: false, type: Number })
   @ApiQuery({ name: 'limit', required: false, type: Number })
-  @ApiOkResponse({ description: 'Notifications list and unread count' })
-  getMyNotifications(@CurrentUser() user: any, @Query('limit') limit?: string) {
-    const parsedLimit = limit ? parseInt(limit, 10) : 30;
-    return this.notificationsService.getForUser(
-      user.id,
-      Number.isFinite(parsedLimit) ? parsedLimit : 30,
-    );
+  @ApiQuery({ name: 'sortBy', required: false, type: String, description: 'createdAt | isRead | type' })
+  @ApiQuery({ name: 'sortOrder', required: false, enum: ['asc', 'desc'] })
+  @ApiOkResponse({ description: 'Notifications list, unread count, and pagination metadata' })
+  getMyNotifications(@CurrentUser() user: any, @Query() query?: PaginationQuery) {
+    return this.notificationsService.getForUser(user.id, query);
   }
 
   @Patch('read-all')

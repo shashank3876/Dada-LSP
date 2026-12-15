@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Headers, Param, Req, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Body, Headers, Param, Query, Req, UseGuards } from '@nestjs/common';
 import type { Request } from 'express';
 import {
   ApiTags,
@@ -8,8 +8,10 @@ import {
   ApiCreatedResponse,
   ApiHeader,
   ApiBody,
+  ApiQuery,
 } from '@nestjs/swagger';
 import { NbfcService } from './nbfc.service';
+import { PaginationQuery } from '../../common/pagination';
 import {
   NbfcWebhookPayloadDto,
   SimulateNbfcActionDto,
@@ -31,10 +33,14 @@ export class NbfcController {
   @Get('partners')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'List partner NBFC configurations' })
+  @ApiOperation({ summary: 'List partner NBFC configurations (paginated & sortable)' })
+  @ApiQuery({ name: 'page', required: false, type: Number })
+  @ApiQuery({ name: 'limit', required: false, type: Number })
+  @ApiQuery({ name: 'sortBy', required: false, type: String, description: 'createdAt | name | code | isActive' })
+  @ApiQuery({ name: 'sortOrder', required: false, enum: ['asc', 'desc'] })
   @ApiOkResponse({ description: 'Configured partner NBFCs' })
-  getPartners() {
-    return this.service.getPartners();
+  getPartners(@Query() query?: PaginationQuery) {
+    return this.service.getPartners(query);
   }
 
   @Post('webhook')

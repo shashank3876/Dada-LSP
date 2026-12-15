@@ -6,6 +6,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma.service';
+import { PaginationQuery, parsePagination, formatPaginatedResult } from '../../common/pagination';
 import {
   NotificationsService,
   NotificationType,
@@ -23,7 +24,12 @@ export class LoanApplicationsService {
   ) {}
 
   async findAll(
-    options: { productType?: string; status?: string; employeeId?: string; organizationId?: string },
+    options: {
+      productType?: string;
+      status?: string;
+      employeeId?: string;
+      organizationId?: string;
+    } & PaginationQuery,
     user: any,
   ) {
     const where: any = {};
@@ -57,45 +63,81 @@ export class LoanApplicationsService {
     if (options.productType) where.productType = options.productType;
     if (options.status) where.status = options.status;
 
-    return this.prisma.loanApplication.findMany({
-      where,
-      include: {
-        employee: {
-          select: {
-            id: true,
-            employeeCode: true,
-            firstName: true,
-            lastName: true,
-            department: true,
-          },
-        },
-        ewaDetails: true,
-        payrollLoanDetails: true,
-        statusHistory: { orderBy: { createdAt: 'desc' } },
-        loan: {
-          include: {
-            repaymentSchedules: { orderBy: { installmentNumber: 'asc' } },
-            nbfcPartner: true,
-          },
-        },
-        nbfcPartner: true,
-      },
-      orderBy: { createdAt: 'desc' },
+    const parsed = parsePagination(options, {
+      allowedSortFields: [
+        'createdAt',
+        'updatedAt',
+        'requestedAmountPaise',
+        'approvedAmountPaise',
+        'status',
+        'applicationNumber',
+        'disbursedAt',
+      ],
+      defaultSortBy: 'createdAt',
+      defaultSortOrder: 'desc',
     });
+
+    const [rows, total] = await Promise.all([
+      this.prisma.loanApplication.findMany({
+        where,
+        include: {
+          employee: {
+            select: {
+              id: true,
+              employeeCode: true,
+              firstName: true,
+              lastName: true,
+              department: true,
+            },
+          },
+          ewaDetails: true,
+          payrollLoanDetails: true,
+          statusHistory: { orderBy: { createdAt: 'desc' } },
+          loan: {
+            include: {
+              repaymentSchedules: { orderBy: { installmentNumber: 'asc' } },
+              nbfcPartner: true,
+            },
+          },
+          nbfcPartner: true,
+        },
+        orderBy: parsed.orderBy,
+        ...(parsed.isPaginated ? { skip: parsed.skip, take: parsed.take } : {}),
+      }),
+      parsed.isPaginated ? this.prisma.loanApplication.count({ where }) : Promise.resolve(0),
+    ]);
+
+    return formatPaginatedResult(rows, parsed.isPaginated ? total : rows.length, parsed);
   }
 
-  async findEmployeeLoans(user: any) {
-    if (!user.employeeId) return [];
-    return this.prisma.loan.findMany({
-      where: { employeeId: user.employeeId },
-      include: {
-        application: true,
-        repaymentSchedules: { orderBy: { installmentNumber: 'asc' } },
-        repayments: { orderBy: { paymentDate: 'desc' } },
-        nbfcPartner: true,
-      },
-      orderBy: { createdAt: 'desc' },
+  async findEmployeeLoans(user: any, query?: PaginationQuery) {
+    const parsed = parsePagination(query, {
+      allowedSortFields: ['createdAt', 'disbursedAt', 'principalPaise', 'outstandingPaise', 'status'],
+      defaultSortBy: 'createdAt',
+      defaultSortOrder: 'desc',
     });
+
+    if (!user.employeeId) {
+      return formatPaginatedResult([], 0, parsed);
+    }
+
+    const where = { employeeId: user.employeeId };
+    const [rows, total] = await Promise.all([
+      this.prisma.loan.findMany({
+        where,
+        include: {
+          application: true,
+          repaymentSchedules: { orderBy: { installmentNumber: 'asc' } },
+          repayments: { orderBy: { paymentDate: 'desc' } },
+          nbfcPartner: true,
+        },
+        orderBy: parsed.orderBy,
+        ...(parsed.isPaginated ? { skip: parsed.skip, take: parsed.take } : {}),
+      }),
+      parsed.isPaginated ? this.prisma.loan.count({ where }) : Promise.resolve(0),
+    ]);
+
+    return formatPaginatedResult(rows, parsed.isPaginated ? total : rows.length, parsed);
   }
 
   async findOne(id: string, user: any) {

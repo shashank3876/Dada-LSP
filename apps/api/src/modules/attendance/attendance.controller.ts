@@ -2,6 +2,7 @@ import { Controller, Get, Post, Body, Param, Query, UseGuards, ForbiddenExceptio
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiOkResponse, ApiCreatedResponse, ApiQuery, ApiParam } from '@nestjs/swagger';
 import { AttendanceService } from './attendance.service';
 import { CorrectAttendanceDto } from '../../common/dto/request-dtos';
+import { PaginationQuery } from '../../common/pagination';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -16,20 +17,25 @@ export class AttendanceController {
   constructor(private readonly service: AttendanceService) {}
 
   @Get()
-  @ApiOperation({ summary: 'Get monthly attendance ledger (Tenant Scoped)' })
+  @ApiOperation({ summary: 'Get monthly attendance ledger (Tenant Scoped, paginated & sortable)' })
   @ApiQuery({ name: 'month', required: false, type: Number })
   @ApiQuery({ name: 'year', required: false, type: Number })
+  @ApiQuery({ name: 'page', required: false, type: Number })
+  @ApiQuery({ name: 'limit', required: false, type: Number })
+  @ApiQuery({ name: 'sortBy', required: false, type: String, description: 'updatedAt | createdAt | daysPresent | totalApprovedWorkedDays | lossOfPayDays' })
+  @ApiQuery({ name: 'sortOrder', required: false, enum: ['asc', 'desc'] })
   @ApiOkResponse({ description: 'Monthly attendance ledger' })
   findAll(
     @CurrentUser() user: any,
     @Query('month') month?: string,
     @Query('year') year?: string,
+    @Query() query?: PaginationQuery,
   ) {
     let orgId: string | undefined;
     if (user.role.startsWith('HR_')) {
       orgId = user.organizationId;
     }
-    return this.service.findAll(orgId, month ? Number(month) : 11, year ? Number(year) : 2026);
+    return this.service.findAll(orgId, month ? Number(month) : 11, year ? Number(year) : 2026, query);
   }
 
   @Post(':employeeId/correction')

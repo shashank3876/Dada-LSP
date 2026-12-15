@@ -9,6 +9,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma.service';
+import { PaginationQuery, parsePagination, formatPaginatedResult } from '../../common/pagination';
 import { ApplicationStatus, canTransitionApplication } from '@dada/contracts';
 import * as crypto from 'crypto';
 import { IncredNbfcAdapter } from './providers/incred-nbfc.adapter';
@@ -98,14 +99,27 @@ export class NbfcService implements OnModuleInit {
     });
   }
 
-  async getPartners() {
-    return this.prisma.nBFCPartner.findMany({
-      include: {
-        _count: {
-          select: { applications: true, loans: true },
-        },
-      },
+  async getPartners(query?: PaginationQuery) {
+    const parsed = parsePagination(query, {
+      allowedSortFields: ['createdAt', 'updatedAt', 'name', 'code', 'isActive'],
+      defaultSortBy: 'createdAt',
+      defaultSortOrder: 'desc',
     });
+
+    const [rows, total] = await Promise.all([
+      this.prisma.nBFCPartner.findMany({
+        include: {
+          _count: {
+            select: { applications: true, loans: true },
+          },
+        },
+        orderBy: parsed.orderBy,
+        ...(parsed.isPaginated ? { skip: parsed.skip, take: parsed.take } : {}),
+      }),
+      parsed.isPaginated ? this.prisma.nBFCPartner.count() : Promise.resolve(0),
+    ]);
+
+    return formatPaginatedResult(rows, parsed.isPaginated ? total : rows.length, parsed);
   }
 
   /**

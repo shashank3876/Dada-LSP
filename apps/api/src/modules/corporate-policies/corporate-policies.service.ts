@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma.service';
+import { PaginationQuery, parsePagination, formatPaginatedResult } from '../../common/pagination';
 
 @Injectable()
 export class CorporatePoliciesService {
@@ -14,11 +15,29 @@ export class CorporatePoliciesService {
     return policy;
   }
 
-  async findAll() {
-    return this.prisma.corporatePolicy.findMany({
-      include: { organization: true },
-      orderBy: { createdAt: 'desc' },
+  async findAll(query?: PaginationQuery) {
+    const parsed = parsePagination(query, {
+      allowedSortFields: [
+        'createdAt',
+        'updatedAt',
+        'maxEwaPercentage',
+        'annualInterestRatePercent',
+        'isActive',
+      ],
+      defaultSortBy: 'createdAt',
+      defaultSortOrder: 'desc',
     });
+
+    const [rows, total] = await Promise.all([
+      this.prisma.corporatePolicy.findMany({
+        include: { organization: true },
+        orderBy: parsed.orderBy,
+        ...(parsed.isPaginated ? { skip: parsed.skip, take: parsed.take } : {}),
+      }),
+      parsed.isPaginated ? this.prisma.corporatePolicy.count() : Promise.resolve(0),
+    ]);
+
+    return formatPaginatedResult(rows, parsed.isPaginated ? total : rows.length, parsed);
   }
 
   async updatePolicy(organizationId: string, data: any) {

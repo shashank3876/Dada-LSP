@@ -1,7 +1,8 @@
 import { Controller, Get, Post, Param, Body, Query, UseGuards } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiBearerAuth, ApiOkResponse, ApiCreatedResponse, ApiParam } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiBearerAuth, ApiOkResponse, ApiCreatedResponse, ApiParam, ApiQuery } from '@nestjs/swagger';
 import { PayrollService } from './payroll.service';
 import { GeneratePayrollBatchDto } from '../../common/dto/request-dtos';
+import { PaginationQuery } from '../../common/pagination';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -14,11 +15,15 @@ export class PayrollController {
   constructor(private readonly service: PayrollService) {}
 
   @Get('batches')
-  @ApiOperation({ summary: 'List payroll deduction batches' })
+  @ApiOperation({ summary: 'List payroll deduction batches (paginated & sortable)' })
+  @ApiQuery({ name: 'page', required: false, type: Number })
+  @ApiQuery({ name: 'limit', required: false, type: Number })
+  @ApiQuery({ name: 'sortBy', required: false, type: String, description: 'createdAt | batchNumber | year | month | totalDuePaise | status' })
+  @ApiQuery({ name: 'sortOrder', required: false, enum: ['asc', 'desc'] })
   @ApiOkResponse({ description: 'List of payroll batches' })
-  getBatches(@CurrentUser() user: any) {
+  getBatches(@CurrentUser() user: any, @Query() query?: PaginationQuery) {
     const orgId = user.role.startsWith('HR_') ? user.organizationId : undefined;
-    return this.service.getBatches(orgId);
+    return this.service.getBatches(orgId, query);
   }
 
   @Get('batches/:id')

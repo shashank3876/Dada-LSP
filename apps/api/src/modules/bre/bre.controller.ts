@@ -13,6 +13,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { ErrorResponseDto } from '../../common/dto/swagger-responses.dto';
 import { BreService } from './bre.service';
 import { BreEvaluationResponseDto, EvaluateBreRequestDto } from './dto/bre.dto';
+import { PaginationQuery } from '../../common/pagination';
 
 @ApiTags('Business Rules Engine (BRE)')
 @Controller('bre')
@@ -43,15 +44,23 @@ export class BreController {
 
   @Get('decisions')
   @ApiOperation({
-    summary: 'List immutable BRE decision audit logs (tenant and role isolated)',
+    summary: 'List immutable BRE decision audit logs (tenant and role isolated, paginated & sortable)',
   })
   @ApiQuery({ name: 'employeeId', required: false })
-  @ApiOkResponse({ description: 'Latest 50 BRE decision logs' })
-  listDecisions(@CurrentUser() user: any, @Query('employeeId') employeeId?: string) {
+  @ApiQuery({ name: 'page', required: false, type: Number })
+  @ApiQuery({ name: 'limit', required: false, type: Number })
+  @ApiQuery({ name: 'sortBy', required: false, type: String, description: 'createdAt | outcome | riskTier | requestedAmountPaise' })
+  @ApiQuery({ name: 'sortOrder', required: false, enum: ['asc', 'desc'] })
+  @ApiOkResponse({ description: 'BRE decision logs' })
+  listDecisions(
+    @CurrentUser() user: any,
+    @Query('employeeId') employeeId?: string,
+    @Query() query?: PaginationQuery,
+  ) {
     if (user.role === 'EMPLOYEE') {
-      return this.service.listDecisionLogs({ employeeId: user.employeeId });
+      return this.service.listDecisionLogs({ employeeId: user.employeeId, ...query });
     }
     const orgId = user.role.startsWith('HR_') ? user.organizationId : undefined;
-    return this.service.listDecisionLogs({ organizationId: orgId, employeeId });
+    return this.service.listDecisionLogs({ organizationId: orgId, employeeId, ...query });
   }
 }

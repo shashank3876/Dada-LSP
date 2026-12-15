@@ -1,5 +1,6 @@
 import { Injectable, Logger, OnModuleInit, Optional } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma.service';
+import { PaginationQuery, parsePagination } from '../../common/pagination';
 import { OutboxQueueService } from '../queue/outbox-queue.service';
 import { API_OUTBOX_TOPICS } from '../queue/queue.constants';
 
@@ -525,25 +526,65 @@ export class NotificationsService implements OnModuleInit {
   }
 
   /**
-   * Fetches recent in-app notifications + unread count for the logged-in user
+   * Fetches recent in-app notifications + unread count + pagination metadata for the logged-in user
    */
-  async getForUser(userId: string, limit = 30) {
+  async getForUser(userId: string, limitOrQuery: number | PaginationQuery = 30) {
+    const query: PaginationQuery =
+      typeof limitOrQuery === 'number' ? { limit: limitOrQuery } : limitOrQuery || {};
+    const parsed = parsePagination(query, {
+      allowedSortFields: ['createdAt', 'isRead', 'type'],
+      defaultSortBy: 'createdAt',
+      defaultSortOrder: 'desc',
+      defaultLimit: 30,
+    });
+
     if (!this.prisma) {
-      return { notifications: [], unreadCount: 0 };
+      return {
+        notifications: [],
+        unreadCount: 0,
+        pagination: {
+          total: 0,
+          page: parsed.page,
+          limit: parsed.limit,
+          totalPages: 1,
+          hasNext: false,
+          hasPrev: false,
+          sortBy: parsed.sortBy,
+          sortOrder: parsed.sortOrder,
+        },
+      };
     }
 
-    const [notifications, unreadCount] = await Promise.all([
+    const [notifications, unreadCount, total] = await Promise.all([
       this.prisma.notification.findMany({
         where: { userId },
-        orderBy: { createdAt: 'desc' },
-        take: Math.min(Math.max(limit, 1), 100),
+        orderBy: parsed.orderBy,
+        skip: parsed.skip,
+        take: parsed.take,
       }),
       this.prisma.notification.count({
         where: { userId, isRead: false },
       }),
+      this.prisma.notification.count({
+        where: { userId },
+      }),
     ]);
 
-    return { notifications, unreadCount };
+    const totalPages = Math.max(1, Math.ceil(total / parsed.limit));
+    return {
+      notifications,
+      unreadCount,
+      pagination: {
+        total,
+        page: parsed.page,
+        limit: parsed.limit,
+        totalPages,
+        hasNext: parsed.page < totalPages,
+        hasPrev: parsed.page > 1,
+        sortBy: parsed.sortBy,
+        sortOrder: parsed.sortOrder,
+      },
+    };
   }
 
   async markAsRead(userId: string, notificationId: string) {

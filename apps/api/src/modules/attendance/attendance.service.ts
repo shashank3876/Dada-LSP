@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma.service';
+import { PaginationQuery, parsePagination, formatPaginatedResult } from '../../common/pagination';
 import { calculateEwaEligibility, EmploymentStatus, ReconciliationExceptionType } from '@dada/contracts';
 
 @Injectable()
@@ -20,26 +21,47 @@ export class AttendanceService {
     });
   }
 
-  async findAll(organizationId?: string, month = 11, year = 2026) {
+  async findAll(organizationId?: string, month = 11, year = 2026, query?: PaginationQuery) {
     const where: any = { month, year };
     if (organizationId) {
       where.employee = { organizationId };
     }
-    return this.prisma.attendanceRecord.findMany({
-      where,
-      include: {
-        employee: {
-          select: {
-            id: true,
-            employeeCode: true,
-            firstName: true,
-            lastName: true,
-            department: true,
-            employmentStatus: true,
+
+    const parsed = parsePagination(query, {
+      allowedSortFields: [
+        'updatedAt',
+        'createdAt',
+        'daysPresent',
+        'paidLeaveDays',
+        'lossOfPayDays',
+        'totalApprovedWorkedDays',
+      ],
+      defaultSortBy: 'updatedAt',
+      defaultSortOrder: 'desc',
+    });
+
+    const [rows, total] = await Promise.all([
+      this.prisma.attendanceRecord.findMany({
+        where,
+        include: {
+          employee: {
+            select: {
+              id: true,
+              employeeCode: true,
+              firstName: true,
+              lastName: true,
+              department: true,
+              employmentStatus: true,
+            },
           },
         },
-      },
-    });
+        orderBy: parsed.orderBy,
+        ...(parsed.isPaginated ? { skip: parsed.skip, take: parsed.take } : {}),
+      }),
+      parsed.isPaginated ? this.prisma.attendanceRecord.count({ where }) : Promise.resolve(0),
+    ]);
+
+    return formatPaginatedResult(rows, parsed.isPaginated ? total : rows.length, parsed);
   }
 
   /**

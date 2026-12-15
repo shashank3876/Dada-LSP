@@ -2,6 +2,7 @@ import { Controller, Get, Put, Body, Query, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiOkResponse, ApiQuery } from '@nestjs/swagger';
 import { CorporatePoliciesService } from './corporate-policies.service';
 import { UpdateCorporatePolicyDto } from '../../common/dto/request-dtos';
+import { PaginationQuery } from '../../common/pagination';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -27,10 +28,14 @@ export class CorporatePoliciesController {
 
   @Get('all')
   @Roles(UserRole.DADA_ADMIN, UserRole.DADA_SUPER_ADMIN, UserRole.DADA_OPERATIONS)
-  @ApiOperation({ summary: 'List all corporate policies across organizations (Admin only)' })
+  @ApiOperation({ summary: 'List all corporate policies across organizations (Admin only, paginated & sortable)' })
+  @ApiQuery({ name: 'page', required: false, type: Number })
+  @ApiQuery({ name: 'limit', required: false, type: Number })
+  @ApiQuery({ name: 'sortBy', required: false, type: String, description: 'createdAt | updatedAt | maxEwaPercentage | annualInterestRatePercent | isActive' })
+  @ApiQuery({ name: 'sortOrder', required: false, enum: ['asc', 'desc'] })
   @ApiOkResponse({ description: 'All corporate policies' })
-  findAllPolicies() {
-    return this.service.findAll();
+  findAllPolicies(@Query() query?: PaginationQuery) {
+    return this.service.findAll(query);
   }
 
   @Put()
