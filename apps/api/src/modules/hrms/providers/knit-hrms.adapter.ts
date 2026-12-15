@@ -20,6 +20,26 @@ export interface KnitAuthSessionResult {
   expiresInSeconds?: number;
 }
 
+export interface KnitAttendanceSummary {
+  employeeCode?: string;
+  officialEmail?: string;
+  year: number;
+  month: number;
+  totalPayableDays: number;
+  daysPresent: number;
+  paidLeaveDays: number;
+  lossOfPayDays: number;
+  totalApprovedWorkedDays: number;
+}
+
+export const DEFAULT_KNIT_EMPLOYEE_MODELS = [
+  'employee_profile',
+  'employee_contactInfo',
+  'employee_orgStructure',
+  'employee_compensation',
+  'employee_bankAccount',
+] as const;
+
 export interface KnitSyncStartResult {
   syncJobId: string;
   status: string;
@@ -157,7 +177,10 @@ export class KnitHrmsAdapter {
    * Triggers an on-demand HRIS/Payroll sync job for a connected Knit integration.
    * POST https://api.getknit.dev/v1.0/sync.start
    */
-  async startSync(integrationId: string): Promise<KnitSyncStartResult> {
+  async startSync(
+    integrationId: string,
+    options?: { dataType?: string; models?: readonly string[] },
+  ): Promise<KnitSyncStartResult> {
     if (!integrationId) {
       throw new BadRequestException('Knit integrationId is required to start synchronization.');
     }
@@ -177,7 +200,10 @@ export class KnitHrmsAdapter {
         'X-Knit-Integration-Id': integrationId,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({}),
+      body: JSON.stringify({
+        dataType: options?.dataType || 'employee',
+        models: options?.models ? [...options.models] : [...DEFAULT_KNIT_EMPLOYEE_MODELS],
+      }),
     });
 
     const data = (await response.json().catch(() => ({}))) as any;
@@ -193,6 +219,83 @@ export class KnitHrmsAdapter {
       status: 'SYNC_QUEUED',
       mode: 'live',
     };
+  }
+
+  /**
+   * Fetches employee attendance logs from Knit's Attendance API for EWA earned-wage calculation.
+   * GET https://api.getknit.dev/v1.0/hr.employees.attendance
+   */
+  async fetchAttendance(
+    integrationId: string,
+    fromDate: string,
+    toDate: string,
+  ): Promise<KnitAttendanceSummary[]> {
+    if (!this.isLiveMode || !integrationId) {
+      return [];
+    }
+
+    const qs = new URLSearchParams({ fromDate, toDate }).toString();
+    const response = await fetch(`${this.baseUrl}/hr.employees.attendance?${qs}`, {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${this.apiKey}`,
+        'X-Knit-Integration-Id': integrationId,
+      },
+    });
+
+    const data = (await response.json().catch(() => ({}))) as any;
+    if (!response.ok || data?.success === false) {
+      this.logger.warn(
+        `Knit hr.employees.attendance unavailable (${response.status}): ${JSON.stringify(data)}`,
+      );
+      return [];
+    }
+
+    const entries: any[] = Array.isArray(data?.msg?.attendance)
+      ? data.msg.attendance
+      : Array.isArray(data?.data)
+      ? data.data
+      : Array.isArray(data?.msg)
+      ? data.msg
+      : [];
+
+    const refDate = new Date(toDate);
+    const year = isNaN(refDate.getTime()) ? new Date().getFullYear() : refDate.getFullYear();
+    const month = isNaN(refDate.getTime()) ? new Date().getMonth() + 1 : refDate.getMonth() + 1;
+    const totalPayableDays = new Date(year, month, 0).getDate();
+
+    const byEmployee = new Map<string, KnitAttendanceSummary>();
+    for (const entry of entries) {
+      const employeeCode = String(entry.employeeId || entry.employeeCode || '').trim() || undefined;
+      const officialEmail = entry.workEmail ? String(entry.workEmail).trim().toLowerCase() : undefined;
+      const key = officialEmail || employeeCode;
+      if (!key) continue;
+
+      const current = byEmployee.get(key) || {
+        employeeCode,
+        officialEmail,
+        year,
+        month,
+        totalPayableDays,
+        daysPresent: 0,
+        paidLeaveDays: 0,
+        lossOfPayDays: 0,
+        totalApprovedWorkedDays: 0,
+      };
+
+      const status = String(entry.status || entry.attendanceStatus || '').toUpperCase();
+      if (status.includes('PRESENT') || status === 'P' || Number(entry.totalHours || 0) > 0) {
+        current.daysPresent += 1;
+      } else if (status.includes('LEAVE') && !status.includes('UNPAID') && !status.includes('LOP')) {
+        current.paidLeaveDays += 1;
+      } else if (status.includes('ABSENT') || status.includes('UNPAID') || status.includes('LOP')) {
+        current.lossOfPayDays += 1;
+      }
+      current.totalApprovedWorkedDays = current.daysPresent + current.paidLeaveDays;
+      byEmployee.set(key, current);
+    }
+
+    return Array.from(byEmployee.values());
   }
 
   /**
@@ -228,15 +331,27 @@ export class KnitHrmsAdapter {
 
   /**
    * Normalizes a Knit HRIS employee/payroll/attendance webhook record into MintBridge's schema.
+   * Supports Knit's `employee-data-model-4` eventData keys: `profile`, `contactInfo`,
+   * `orgStructure`, `compensation`, and `bankAccounts` (array).
    */
-  normalizeEmployeeRecord(raw: any): NormalizedKnitEmployee | null {
+  normalizeEmployeeRecord(raw: any, fallbackRecordId?: string): NormalizedKnitEmployee | null {
     if (!raw || typeof raw !== 'object') return null;
 
-    const profile = raw.profile || raw.employee_profile || raw;
+    const profile = raw.profile || raw.employee_profile || raw.info || raw;
     const contact = raw.contactInfo || raw.employee_contactInfo || raw;
     const orgStruct = raw.orgStructure || raw.employee_orgStructure || raw;
     const comp = raw.compensation || raw.payroll || raw.employee_compensation || null;
-    const bank = raw.bankDetails || raw.bankAccount || raw.employee_bankDetails || null;
+    const bankList = Array.isArray(raw.bankAccounts)
+      ? raw.bankAccounts
+      : Array.isArray(raw.employee_bankAccount)
+      ? raw.employee_bankAccount
+      : null;
+    const bank =
+      (bankList && bankList.length > 0 ? bankList[0] : null) ||
+      raw.bankDetails ||
+      raw.bankAccount ||
+      raw.employee_bankDetails ||
+      null;
     const att = raw.attendance || raw.employee_attendance || null;
 
     const officialEmail = String(
@@ -245,7 +360,12 @@ export class KnitHrmsAdapter {
       .trim()
       .toLowerCase();
     const employeeCode = String(
-      profile.employeeId || profile.employeeNumber || raw.employeeId || raw.id || '',
+      profile.employeeId ||
+        profile.employeeNumber ||
+        raw.employeeId ||
+        raw.id ||
+        fallbackRecordId ||
+        '',
     ).trim();
 
     if (!officialEmail || !employeeCode) {
@@ -289,7 +409,7 @@ export class KnitHrmsAdapter {
       officialEmail,
       personalEmail: contact.personalEmail ? String(contact.personalEmail).trim() : undefined,
       mobileNumber,
-      dateOfBirth: profile.dateOfBirth || profile.dob || undefined,
+      dateOfBirth: profile.birthDate || profile.dateOfBirth || profile.dob || undefined,
       gender: profile.gender ? String(profile.gender).trim().toUpperCase() : undefined,
       pincode:
         raw.location?.postalCode ||
@@ -345,12 +465,12 @@ export class KnitHrmsAdapter {
       };
     }
 
-    if (bank && bank.accountNumber && bank.ifscCode) {
+    if (bank && (bank.accountNumber || bank.accountNo) && (bank.ifscCode || bank.routingNumber)) {
       result.bankAccount = {
-        accountNumber: String(bank.accountNumber).trim(),
-        ifscCode: String(bank.ifscCode).trim().toUpperCase(),
+        accountNumber: String(bank.accountNumber || bank.accountNo).trim(),
+        ifscCode: String(bank.ifscCode || bank.routingNumber).trim().toUpperCase(),
         bankName: String(bank.bankName || 'Salary Bank').trim(),
-        beneficiaryName: String(bank.beneficiaryName || `${firstName} ${lastName}`).trim(),
+        beneficiaryName: String(bank.beneficiaryName || bank.accountHolderName || `${firstName} ${lastName}`).trim(),
       };
     }
 

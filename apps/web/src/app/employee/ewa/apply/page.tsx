@@ -5,6 +5,28 @@ import { useRouter } from 'next/navigation';
 import { Zap, ShieldCheck, AlertCircle, ArrowRight } from 'lucide-react';
 import { apiRequest } from '@/lib/api';
 import { formatINR } from '@/lib/utils';
+import {
+  LifecycleStepModal,
+  type IncredLifecycleStep,
+} from '@/components/incred/IncredLifecycleStepper';
+
+const EWA_STEPS_META = [
+  {
+    id: 'ewa-eligibility',
+    title: 'Verifying Earned Wage Eligibility',
+    subtitle: 'Checking approved attendance days, corporate policy cap & payroll cutoff window',
+  },
+  {
+    id: 'ewa-create',
+    title: 'Creating MintBridge EWA Request',
+    subtitle: 'Registering Earned Wage Access withdrawal & BRE decision audit log',
+  },
+  {
+    id: 'ewa-nbfc',
+    title: 'Forwarding to Partner NBFC (InCred)',
+    subtitle: 'Dispatching disbursement instruction directly to InCred Financial Services Ltd.',
+  },
+];
 
 export default function EwaApplyPage() {
   const router = useRouter();
@@ -12,6 +34,8 @@ export default function EwaApplyPage() {
   const [withdrawAmount, setWithdrawAmount] = useState(15000);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [ewaStepIndex, setEwaStepIndex] = useState(0);
+  const [ewaAllDone, setEwaAllDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -34,22 +58,50 @@ export default function EwaApplyPage() {
   const handleWithdraw = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
+    setEwaAllDone(false);
+    setEwaStepIndex(0);
     setError(null);
 
     try {
-      await apiRequest('/ewa/apply', {
+      await new Promise((r) => setTimeout(r, 450));
+      setEwaStepIndex(1);
+
+      const created = await apiRequest('/ewa/apply', {
         method: 'POST',
         body: JSON.stringify({
           requestedAmountPaise: withdrawAmount * 100,
         }),
       });
+      void created;
+
+      setEwaStepIndex(2);
+      await new Promise((r) => setTimeout(r, 550));
+      setEwaAllDone(true);
+      await new Promise((r) => setTimeout(r, 600));
       router.push('/employee/applications');
     } catch (err: any) {
       setError(err.message || 'Withdrawal failed');
-    } finally {
       setSubmitting(false);
+      setEwaAllDone(false);
     }
   };
+
+  const ewaSteps: IncredLifecycleStep[] = EWA_STEPS_META.map((step, idx) => ({
+    ...step,
+    status: ewaAllDone
+      ? 'completed'
+      : idx < ewaStepIndex
+      ? 'completed'
+      : idx === ewaStepIndex
+      ? 'in_progress'
+      : 'pending',
+    detail:
+      idx === 1 && (ewaAllDone || ewaStepIndex >= 1)
+        ? `Amount: ${formatINR(withdrawAmount * 100)}`
+        : idx === 2 && ewaAllDone
+        ? 'Queued with Partner NBFC'
+        : undefined,
+  }));
 
   if (loading) return <div className="p-8 text-center text-sm">Checking EWA eligibility...</div>;
 
@@ -148,6 +200,18 @@ export default function EwaApplyPage() {
           </button>
         </form>
       )}
+
+      <LifecycleStepModal
+        open={submitting}
+        title="Earned Wage Access Lifecycle"
+        subtitle={`Processing ${formatINR(withdrawAmount * 100)} EWA withdrawal`}
+        stageMessage={
+          ewaAllDone
+            ? 'All EWA checks completed — opening Applications Tracker...'
+            : EWA_STEPS_META[ewaStepIndex]?.subtitle
+        }
+        steps={ewaSteps}
+      />
     </div>
   );
 }

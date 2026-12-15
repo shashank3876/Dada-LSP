@@ -1,14 +1,26 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { FileText, CheckCircle2, Clock, Landmark, AlertCircle, FileCheck, XCircle, ArrowRight, ShieldCheck, ExternalLink, Loader2, ChevronDown, ChevronUp } from 'lucide-react';
 import { apiRequest } from '@/lib/api';
 import { formatINR } from '@/lib/utils';
 import {
   IncredLifecycleStepper,
+  LifecycleStepModal,
   buildIncredStepsFromApplication,
+  buildIncredStepsFromResult,
+  type IncredLifecycleStep,
 } from '@/components/incred/IncredLifecycleStepper';
+
+const INCRED_STAGE_MESSAGES = [
+  'Step 1/6: MintBridge application created & verified',
+  'Step 2/6: Running InCred SHA-256 privacy-safe dedupe check...',
+  'Step 3/6: Registering borrower profile & income with InCred...',
+  'Step 4/6: Triggering Equifax credit bureau pull & offer request...',
+  'Step 5/6: Evaluating credit decision & generating personalized offer...',
+  'Step 6/6: Preparing secure InCred SSO Web Journey handoff...',
+];
 
 const INACTIVE_STATUSES = new Set([
   'REJECTED',
@@ -30,6 +42,53 @@ export default function ApplicationsTrackerPage() {
   const [incredPan, setIncredPan] = useState('');
   const [incredPincode, setIncredPincode] = useState('');
   const [incredConsent, setIncredConsent] = useState(false);
+
+  // Full-screen sequential lifecycle modal state
+  const [incredFlowActive, setIncredFlowActive] = useState(false);
+  const [incredFlowAppNumber, setIncredFlowAppNumber] = useState<string | null>(null);
+  const [incredTargetStep, setIncredTargetStep] = useState(1);
+  const [incredDisplayedStep, setIncredDisplayedStep] = useState(1);
+  const [incredAllDone, setIncredAllDone] = useState(false);
+  const [incredLiveDetails, setIncredLiveDetails] = useState<{
+    appRef?: string | null;
+    customerId?: string | null;
+    offerRequestId?: string | null;
+    offerCount?: number;
+  }>({});
+  const [actionModal, setActionModal] = useState<{
+    open: boolean;
+    title: string;
+    subtitle?: string;
+    stageMessage?: string;
+    steps: IncredLifecycleStep[];
+  }>({ open: false, title: '', steps: [] });
+  const isMountedRef = useRef(true);
+  const displayedStepRef = useRef(1);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    displayedStepRef.current = incredDisplayedStep;
+  }, [incredDisplayedStep]);
+
+  useEffect(() => {
+    if (!incredFlowActive) return;
+    if (incredDisplayedStep < incredTargetStep) {
+      const timer = setTimeout(() => {
+        setIncredDisplayedStep((prev) => {
+          const next = Math.min(prev + 1, incredTargetStep);
+          displayedStepRef.current = next;
+          return next;
+        });
+      }, 550);
+      return () => clearTimeout(timer);
+    }
+  }, [incredFlowActive, incredDisplayedStep, incredTargetStep]);
 
   async function loadApps() {
     try {
@@ -80,32 +139,104 @@ export default function ApplicationsTrackerPage() {
   }, []);
 
   const handleTransition = async (appId: string, toStatus: string, remarks: string) => {
+    const matchedApp = applications.find((a) => a.id === appId);
+    const transitionSteps: Record<string, { title: string; subtitle: string; msg: string }> = {
+      OFFER_ACCEPTED: {
+        title: 'Key Fact Statement (KFS) Acceptance',
+        subtitle: `Recording statutory KFS acceptance for ${matchedApp?.applicationNumber || 'application'}`,
+        msg: 'Verifying sanctioned terms & advancing to Digital e-Sign...',
+      },
+      ESIGN_PENDING: {
+        title: 'Aadhaar OTP e-Sign Execution',
+        subtitle: `Initiating digital agreement e-Sign for ${matchedApp?.applicationNumber || 'application'}`,
+        msg: 'Executing loan agreement & moving toward disbursement...',
+      },
+      CANCELLED: {
+        title: 'Cancelling Loan Application',
+        subtitle: `Updating lifecycle status for ${matchedApp?.applicationNumber || 'application'}`,
+        msg: 'Closing application request cleanly...',
+      },
+    };
+    const meta = transitionSteps[toStatus] || {
+      title: `Advancing Lifecycle (${toStatus.replace(/_/g, ' ')})`,
+      subtitle: matchedApp?.applicationNumber || 'Updating loan application',
+      msg: 'Persisting next lifecycle step...',
+    };
+
     setActionLoading(appId);
     setMessage(null);
     setErrorMsg(null);
+    setActionModal({
+      open: true,
+      title: 'Advancing Loan Lifecycle',
+      subtitle: meta.subtitle,
+      stageMessage: meta.msg,
+      steps: [
+        {
+          id: `transition-${toStatus}`,
+          title: meta.title,
+          subtitle: meta.subtitle,
+          status: 'in_progress',
+          detail: matchedApp?.applicationNumber,
+        },
+      ],
+    });
     try {
       await apiRequest(`/loan-applications/${appId}/transition`, {
         method: 'POST',
         body: JSON.stringify({ toStatus, remarks }),
       });
+      setActionModal((prev) => ({
+        ...prev,
+        stageMessage: `Lifecycle updated to ${toStatus.replace(/_/g, ' ')}.`,
+        steps: prev.steps.map((s) => ({ ...s, status: 'completed' })),
+      }));
+      await new Promise((r) => setTimeout(r, 550));
       setMessage(`Application successfully transitioned to ${toStatus}.`);
       await loadApps();
     } catch (e: any) {
       setErrorMsg(e.message || 'Transition failed');
     } finally {
+      setActionModal((prev) => ({ ...prev, open: false }));
       setActionLoading(null);
     }
   };
 
   const handleOpenIncredLoginLink = async (appId: string) => {
+    const matchedApp = applications.find((a) => a.id === appId);
     setActionLoading(appId);
     setMessage(null);
     setErrorMsg(null);
+    setActionModal({
+      open: true,
+      title: 'Launching InCred Web Journey',
+      subtitle: `Application ${matchedApp?.applicationNumber || ''} • InCred PL_OMNI`,
+      stageMessage: 'Authenticating with InCred & generating fresh 180s SSO session link...',
+      steps: [
+        {
+          id: 'incred-sso-handoff',
+          title: 'SSO Login Link & InCred Web Journey',
+          subtitle: 'Generating encrypted handoff URL for InCred KYC, KFS e-Sign, e-NACH & disbursement.',
+          status: 'in_progress',
+          detail: matchedApp?.nbfcApplicationRef ? `Ref: ${matchedApp.nbfcApplicationRef}` : undefined,
+        },
+      ],
+    });
     try {
       const res = await apiRequest<{ url?: string; ttlSeconds?: number; rejectReason?: string }>(
         `/nbfc/incred/applications/${appId}/login-link`,
       );
       if (res?.url) {
+        setActionModal((prev) => ({
+          ...prev,
+          stageMessage: 'SSO session ready — opening InCred Web Journey...',
+          steps: prev.steps.map((s) => ({
+            ...s,
+            status: 'completed',
+            detail: `SSO ready (TTL: ${res.ttlSeconds || 1800}s)`,
+          })),
+        }));
+        await new Promise((r) => setTimeout(r, 450));
         window.open(res.url, '_blank', 'noopener,noreferrer');
         setMessage('Opened fresh InCred Web Journey SSO link in a new tab.');
       } else {
@@ -114,6 +245,7 @@ export default function ApplicationsTrackerPage() {
     } catch (e: any) {
       setErrorMsg(e.message || 'Unable to generate InCred SSO login link.');
     } finally {
+      setActionModal((prev) => ({ ...prev, open: false }));
       setActionLoading(null);
     }
   };
@@ -136,9 +268,18 @@ export default function ApplicationsTrackerPage() {
       return;
     }
 
+    const matchedApp = applications.find((a) => a.id === appId);
     setActionLoading(appId);
+    setIncredFlowAppNumber(matchedApp?.applicationNumber || null);
+    setIncredLiveDetails({});
+    setIncredAllDone(false);
+    setIncredTargetStep(1);
+    setIncredDisplayedStep(1);
+    displayedStepRef.current = 1;
+    setIncredFlowActive(true);
+
     try {
-      const res = await apiRequest(`/nbfc/incred/applications/${appId}/submit`, {
+      await apiRequest(`/nbfc/incred/applications/${appId}/submit-async`, {
         method: 'POST',
         body: JSON.stringify({
           unmaskedPan: cleanPan,
@@ -151,18 +292,90 @@ export default function ApplicationsTrackerPage() {
       setIncredPan('');
       setIncredPincode('');
       setIncredConsent(false);
+
+      const startedAt = Date.now();
+      const maxWaitMs = 90000;
+      let finalOutcome: 'APPROVED' | 'REJECTED' | 'DEAD_LETTER' | 'TIMEOUT' = 'TIMEOUT';
+      let finalReason = '';
+
+      while (isMountedRef.current && Date.now() - startedAt < maxWaitMs) {
+        const statusRes = await apiRequest<{
+          status: string;
+          nbfcApplicationRef?: string | null;
+          nbfcCustomerId?: string | null;
+          nbfcOfferRequestId?: string | null;
+          offers?: any[];
+          rejectionReason?: string | null;
+          jobStatus?: string | null;
+          jobError?: string | null;
+        }>(`/nbfc/incred/applications/${appId}/status`);
+
+        if (!isMountedRef.current) break;
+
+        setIncredLiveDetails({
+          appRef: statusRes.nbfcApplicationRef,
+          customerId: statusRes.nbfcCustomerId,
+          offerRequestId: statusRes.nbfcOfferRequestId,
+          offerCount: statusRes.offers?.length || 0,
+        });
+
+        if (statusRes.nbfcOfferRequestId) {
+          setIncredTargetStep((prev) => Math.max(prev, 4));
+        } else if (statusRes.nbfcCustomerId) {
+          setIncredTargetStep((prev) => Math.max(prev, 3));
+        } else if (statusRes.jobStatus === 'PROCESSING') {
+          setIncredTargetStep((prev) => Math.max(prev, 2));
+        }
+
+        if (statusRes.status === 'APPROVED') {
+          setIncredTargetStep(5);
+          let safety = 0;
+          while (isMountedRef.current && displayedStepRef.current < 5 && safety < 16) {
+            safety += 1;
+            await new Promise((r) => setTimeout(r, 200));
+          }
+          setIncredAllDone(true);
+          await new Promise((r) => setTimeout(r, 700));
+          finalOutcome = 'APPROVED';
+          break;
+        }
+
+        if (statusRes.status === 'REJECTED') {
+          const rejectStep = statusRes.nbfcCustomerId ? 4 : 1;
+          setIncredTargetStep(rejectStep);
+          let safety = 0;
+          while (isMountedRef.current && displayedStepRef.current < rejectStep && safety < 16) {
+            safety += 1;
+            await new Promise((r) => setTimeout(r, 200));
+          }
+          finalOutcome = 'REJECTED';
+          finalReason = statusRes.rejectionReason || 'Application rejected by InCred.';
+          break;
+        }
+
+        if (statusRes.jobStatus === 'DEAD_LETTER') {
+          finalOutcome = 'DEAD_LETTER';
+          finalReason = statusRes.jobError || 'InCred submission failed after retries.';
+          break;
+        }
+
+        await new Promise((r) => setTimeout(r, 2500));
+      }
+
       await loadApps();
 
-      if (res?.loginLink?.url) {
+      if (finalOutcome === 'APPROVED') {
         setMessage('InCred offer generated! Click "Continue on InCred Web Journey" to complete KYC & disbursement.');
-      } else if (res?.offerStatus?.status === 'REJECTED' || res?.dedupe?.isAllowed === false) {
-        setErrorMsg(res?.dedupe?.message || res?.offerStatus?.rejectReason || 'Application rejected by InCred.');
+      } else if (finalOutcome === 'REJECTED' || finalOutcome === 'DEAD_LETTER') {
+        setErrorMsg(finalReason);
       } else {
         setMessage('Submitted to InCred. Offer generation is in progress — refresh in a few seconds.');
       }
     } catch (e: any) {
       setErrorMsg(e.message || 'InCred submission failed.');
     } finally {
+      setIncredFlowActive(false);
+      setIncredAllDone(false);
       setActionLoading(null);
     }
   };
@@ -604,6 +817,32 @@ export default function ApplicationsTrackerPage() {
           })}
         </div>
       )}
+
+      <LifecycleStepModal
+        open={incredFlowActive}
+        title="InCred Loan Application Lifecycle"
+        subtitle={
+          incredFlowAppNumber
+            ? `Application ${incredFlowAppNumber} • InCred Financial Services Ltd.`
+            : 'Processing with InCred Financial Services Ltd.'
+        }
+        stageMessage={INCRED_STAGE_MESSAGES[incredDisplayedStep]}
+        steps={buildIncredStepsFromResult({
+          isSubmitting: true,
+          activeStepIndex: incredDisplayedStep,
+          allCompleted: incredAllDone,
+          createdAppNumber: incredFlowAppNumber,
+          liveDetails: incredLiveDetails,
+        })}
+      />
+
+      <LifecycleStepModal
+        open={actionModal.open && !incredFlowActive}
+        title={actionModal.title}
+        subtitle={actionModal.subtitle}
+        stageMessage={actionModal.stageMessage}
+        steps={actionModal.steps}
+      />
     </div>
   );
 }

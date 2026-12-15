@@ -246,6 +246,57 @@ export class HrmsService {
       knitIntegrationId || `sbx_${organizationId.slice(0, 8)}`,
     );
 
+    // Also pull current-month attendance via Knit Attendance API when live
+    let syncedAttendanceCount = 0;
+    if (this.adapter.isLiveMode && knitIntegrationId) {
+      const now = new Date();
+      const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10);
+      const today = now.toISOString().slice(0, 10);
+      const summaries = await this.adapter.fetchAttendance(knitIntegrationId, monthStart, today);
+
+      for (const summary of summaries) {
+        const emp = await this.prisma.employee.findFirst({
+          where: {
+            organizationId,
+            OR: [
+              ...(summary.officialEmail ? [{ officialEmail: summary.officialEmail }] : []),
+              ...(summary.employeeCode ? [{ employeeCode: summary.employeeCode }] : []),
+            ],
+          },
+          select: { id: true },
+        });
+        if (!emp) continue;
+
+        await this.prisma.attendanceRecord.upsert({
+          where: {
+            employeeId_year_month: {
+              employeeId: emp.id,
+              year: summary.year,
+              month: summary.month,
+            },
+          },
+          update: {
+            totalPayableDays: summary.totalPayableDays,
+            daysPresent: summary.daysPresent,
+            paidLeaveDays: summary.paidLeaveDays,
+            lossOfPayDays: summary.lossOfPayDays,
+            totalApprovedWorkedDays: summary.totalApprovedWorkedDays,
+          },
+          create: {
+            employeeId: emp.id,
+            year: summary.year,
+            month: summary.month,
+            totalPayableDays: summary.totalPayableDays,
+            daysPresent: summary.daysPresent,
+            paidLeaveDays: summary.paidLeaveDays,
+            lossOfPayDays: summary.lossOfPayDays,
+            totalApprovedWorkedDays: summary.totalApprovedWorkedDays,
+          },
+        });
+        syncedAttendanceCount++;
+      }
+    }
+
     const updated = await this.prisma.hRMSIntegration.update({
       where: { id: integration.id },
       data: {
@@ -282,10 +333,11 @@ export class HrmsService {
       isSimulated: !this.adapter.isLiveMode,
       syncJob,
       message: this.adapter.isLiveMode
-        ? `Knit HRIS sync job (${syncJob.syncJobId}) queued for ${integration.provider}. Incoming records will arrive via Knit webhooks.`
+        ? `Knit HRIS sync job (${syncJob.syncJobId}) queued for ${integration.provider}${syncedAttendanceCount ? ` (${syncedAttendanceCount} attendance summaries refreshed)` : ''}. Incoming employee records will arrive via Knit webhooks.`
         : `Knit Sandbox sync completed for ${integration.provider}. ${employeeCount} employee records verified.`,
       integration: updated,
       syncedEmployeeCount: employeeCount,
+      syncedAttendanceCount,
     };
   }
 
@@ -312,17 +364,36 @@ export class HrmsService {
       }
     }
 
-    const eventType = String(payload?.event?.type || payload?.eventType || payload?.type || 'sync.events.all');
+    const eventType = String(
+      payload?.eventType || payload?.event?.type || payload?.type || 'sync.events.all',
+    );
+    const eventId = payload?.eventId ? `KNIT_${String(payload.eventId).trim()}` : null;
+    const recordId = payload?.recordId ? String(payload.recordId).trim() : undefined;
     const knitIntegrationId = String(
       integrationIdHeader ||
-        payload?.event?.integrationId ||
         payload?.integrationId ||
+        payload?.event?.integrationId ||
         payload?.integrationDetails?.id ||
         '',
     ).trim();
 
     if (!knitIntegrationId) {
       throw new BadRequestException('Missing Knit integrationId in webhook payload or header.');
+    }
+
+    // Deduplicate webhook delivery using Knit's eventId when available
+    if (eventId && this.prisma.idempotencyRecord?.findUnique) {
+      const existingEvent = await this.prisma.idempotencyRecord.findUnique({
+        where: { key: eventId },
+      });
+      if (existingEvent) {
+        return {
+          status: 'IDEMPOTENT_IGNORED',
+          eventId,
+          eventType,
+          knitIntegrationId,
+        };
+      }
     }
 
     const integration = await this.prisma.hRMSIntegration.findFirst({
@@ -338,20 +409,100 @@ export class HrmsService {
       };
     }
 
-    const rawRecords: any[] = Array.isArray(payload?.event?.data)
-      ? payload.event.data
-      : Array.isArray(payload?.data)
-      ? payload.data
-      : payload?.event?.data
-      ? [payload.event.data]
-      : payload?.data
-      ? [payload.data]
+    // Handle sync lifecycle completion events cleanly
+    if (
+      eventType === 'sync.events.processed' ||
+      eventType === 'sync.events.allConsumed' ||
+      eventType === 'sync.completed'
+    ) {
+      await this.prisma.hRMSIntegration.update({
+        where: { id: integration.id },
+        data: {
+          status: 'CONNECTED',
+          lastSyncAt: new Date(),
+          lastSyncStatus: 'SYNC_SUCCESS',
+          syncErrorLog: null,
+        },
+      });
+      if (eventId && this.prisma.idempotencyRecord?.create) {
+        await this.prisma.idempotencyRecord
+          .create({
+            data: {
+              key: eventId,
+              operationName: 'KNIT_WEBHOOK',
+              responseJson: JSON.stringify({ status: 'SYNC_COMPLETED' }),
+            },
+          })
+          .catch(() => {});
+      }
+      return {
+        status: 'SYNC_COMPLETED',
+        eventType,
+        knitIntegrationId,
+      };
+    }
+
+    // Handle record.deleted by marking matching employee TERMINATED to block EWA/Loans immediately
+    if (eventType === 'record.deleted') {
+      const deletedEmail = String(
+        payload?.eventData?.profile?.workEmail || payload?.eventData?.workEmail || '',
+      )
+        .trim()
+        .toLowerCase();
+      const deletedCode = String(
+        recordId || payload?.eventData?.profile?.employeeId || payload?.eventData?.id || '',
+      ).trim();
+
+      let terminatedCount = 0;
+      if (deletedEmail || deletedCode) {
+        const res = await this.prisma.employee.updateMany({
+          where: {
+            organizationId: integration.organizationId,
+            OR: [
+              ...(deletedEmail ? [{ officialEmail: deletedEmail }] : []),
+              ...(deletedCode ? [{ employeeCode: deletedCode }] : []),
+            ],
+          },
+          data: {
+            employmentStatus: 'TERMINATED',
+            resignationDate: new Date(),
+          },
+        });
+        terminatedCount = res.count;
+      }
+
+      if (eventId && this.prisma.idempotencyRecord?.create) {
+        await this.prisma.idempotencyRecord
+          .create({
+            data: {
+              key: eventId,
+              operationName: 'KNIT_WEBHOOK',
+              responseJson: JSON.stringify({ status: 'PROCESSED', terminatedCount }),
+            },
+          })
+          .catch(() => {});
+      }
+
+      return {
+        status: 'PROCESSED',
+        eventType,
+        knitIntegrationId,
+        terminatedCount,
+      };
+    }
+
+    // Extract record(s) from Knit's `eventData` (record.new / record.modified) or `data` / `event.data`
+    const rawSource = payload?.eventData ?? payload?.event?.data ?? payload?.data;
+    const rawRecords: any[] = Array.isArray(rawSource)
+      ? rawSource
+      : rawSource
+      ? [rawSource]
       : [];
 
     let upsertedEmployees = 0;
 
     for (const raw of rawRecords) {
-      const normalized = this.adapter.normalizeEmployeeRecord(raw);
+      const normalized = this.adapter.normalizeEmployeeRecord(raw, recordId);
       if (!normalized) continue;
 
       const emp = await this.prisma.employee.upsert({
@@ -470,6 +621,18 @@ export class HrmsService {
         syncErrorLog: null,
       },
     });
+
+    if (eventId && this.prisma.idempotencyRecord?.create) {
+      await this.prisma.idempotencyRecord
+        .create({
+          data: {
+            key: eventId,
+            operationName: 'KNIT_WEBHOOK',
+            responseJson: JSON.stringify({ status: 'PROCESSED', upsertedEmployees }),
+          },
+        })
+        .catch(() => {});
+    }
 
     return {
       status: 'PROCESSED',

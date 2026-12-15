@@ -17,7 +17,7 @@ import {
 
 async function bootstrap() {
   const logger = new Logger('MintBridgeAPI');
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, { rawBody: true });
 
   // Configure durable rate-limit store (Redis when REDIS_URL is provisioned; Postgres otherwise)
   if (!process.env.REDIS_URL) {

@@ -19,8 +19,18 @@ import { calculatePayrollLoanEmi } from '@dada/contracts';
 import { formatINR } from '@/lib/utils';
 import {
   IncredLifecycleStepper,
+  LifecycleStepModal,
   buildIncredStepsFromResult,
 } from '@/components/incred/IncredLifecycleStepper';
+
+const STEP_STAGE_MESSAGES = [
+  'Step 1/6: Creating MintBridge loan application & checking policy eligibility...',
+  'Step 2/6: Running InCred SHA-256 privacy-safe dedupe check...',
+  'Step 3/6: Registering borrower profile & income with InCred...',
+  'Step 4/6: Triggering Equifax credit bureau pull & offer request...',
+  'Step 5/6: Evaluating credit decision & generating personalized offer...',
+  'Step 6/6: Preparing secure InCred SSO Web Journey handoff...',
+];
 
 interface IncredLoanOffer {
   TYPE: 'PREAPPROVED' | 'BANKING' | string;
@@ -79,7 +89,15 @@ export default function PayrollLoanApplyPage() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [submitStage, setSubmitStage] = useState<string>('');
-  const [activeStepIndex, setActiveStepIndex] = useState<number>(0);
+  const [targetStepIndex, setTargetStepIndex] = useState<number>(0);
+  const [displayedStepIndex, setDisplayedStepIndex] = useState<number>(0);
+  const [allStepsCompleted, setAllStepsCompleted] = useState<boolean>(false);
+  const [liveStepDetails, setLiveStepDetails] = useState<{
+    appRef?: string | null;
+    customerId?: string | null;
+    offerRequestId?: string | null;
+    offerCount?: number;
+  }>({});
   const [error, setError] = useState<string | null>(null);
 
   // Post-submit InCred decision state
@@ -91,7 +109,26 @@ export default function PayrollLoanApplyPage() {
   const [deadLetterError, setDeadLetterError] = useState<string | null>(null);
   const pollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isMountedRef = useRef(true);
+  const displayedStepRef = useRef<number>(0);
   const lastSubmittedPanRef = useRef<string>('');
+
+  useEffect(() => {
+    displayedStepRef.current = displayedStepIndex;
+  }, [displayedStepIndex]);
+
+  useEffect(() => {
+    if (!submitting) return;
+    if (displayedStepIndex < targetStepIndex) {
+      const timer = setTimeout(() => {
+        setDisplayedStepIndex((prev) => {
+          const next = Math.min(prev + 1, targetStepIndex);
+          displayedStepRef.current = next;
+          return next;
+        });
+      }, 550);
+      return () => clearTimeout(timer);
+    }
+  }, [submitting, displayedStepIndex, targetStepIndex]);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -147,20 +184,43 @@ export default function PayrollLoanApplyPage() {
 
         if (!isMountedRef.current) return;
 
-        // Update stepper progress based on real persisted NBFC fields
+        // Persist live InCred references and advance target step sequentially
+        setLiveStepDetails({
+          appRef: statusRes.nbfcApplicationRef,
+          customerId: statusRes.nbfcCustomerId,
+          offerRequestId: statusRes.nbfcOfferRequestId,
+          offerCount: statusRes.offers?.length || 0,
+        });
+
         if (statusRes.nbfcOfferRequestId) {
-          setActiveStepIndex(4);
-          setSubmitStage('Step 5/6: Evaluating credit decision & generating personalized offer...');
+          setTargetStepIndex((prev) => Math.max(prev, 4));
         } else if (statusRes.nbfcCustomerId) {
-          setActiveStepIndex(3);
-          setSubmitStage('Step 4/6: Triggering Equifax credit bureau pull & offer request...');
+          setTargetStepIndex((prev) => Math.max(prev, 3));
         } else if (statusRes.jobStatus === 'PROCESSING') {
-          setActiveStepIndex(2);
-          setSubmitStage('Step 3/6: Running dedupe & initiating application with InCred...');
+          setTargetStepIndex((prev) => Math.max(prev, 2));
         } else {
-          setActiveStepIndex(1);
-          setSubmitStage('Step 2/6: Application queued — connecting to InCred...');
+          setTargetStepIndex((prev) => Math.max(prev, 1));
         }
+
+        const waitForStepAnimation = async (endStep: number, markDone: boolean) => {
+          setTargetStepIndex((prev) => Math.max(prev, endStep));
+          let safetyTicks = 0;
+          while (
+            isMountedRef.current &&
+            displayedStepRef.current < endStep &&
+            safetyTicks < 16
+          ) {
+            safetyTicks += 1;
+            await new Promise((r) => setTimeout(r, 200));
+          }
+          if (!isMountedRef.current) return;
+          if (markDone) {
+            setAllStepsCompleted(true);
+            await new Promise((r) => setTimeout(r, 700));
+          } else {
+            await new Promise((r) => setTimeout(r, 500));
+          }
+        };
 
         if (statusRes.status === 'APPROVED') {
           lastSubmittedPanRef.current = '';
@@ -180,6 +240,7 @@ export default function PayrollLoanApplyPage() {
             // Link can still be refreshed via button on next screen
           }
 
+          await waitForStepAnimation(5, true);
           if (!isMountedRef.current) return;
           setIncredResult({
             dedupe: { isAllowed: true },
@@ -205,12 +266,15 @@ export default function PayrollLoanApplyPage() {
             loginLink,
           });
           setSubmitting(false);
+          setAllStepsCompleted(false);
           setSubmitStage('');
           return;
         }
 
         if (statusRes.status === 'REJECTED') {
           lastSubmittedPanRef.current = '';
+          await waitForStepAnimation(statusRes.nbfcCustomerId ? 4 : 1, false);
+          if (!isMountedRef.current) return;
           setIncredResult({
             dedupe: statusRes.nbfcCustomerId
               ? { isAllowed: true }
@@ -281,7 +345,7 @@ export default function PayrollLoanApplyPage() {
   ) => {
     setDeadLetterError(null);
     setQueuedTimeout(false);
-    setActiveStepIndex(1);
+    setTargetStepIndex((prev) => Math.max(prev, 1));
     setSubmitStage('Step 2/6: Enqueuing application for durable InCred processing...');
 
     await apiRequest(`/nbfc/incred/applications/${appId}/submit-async`, {
@@ -327,7 +391,11 @@ export default function PayrollLoanApplyPage() {
     }
 
     setSubmitting(true);
-    setActiveStepIndex(0);
+    setAllStepsCompleted(false);
+    setLiveStepDetails({});
+    setTargetStepIndex(0);
+    setDisplayedStepIndex(0);
+    displayedStepRef.current = 0;
 
     try {
       let appId = createdAppId;
@@ -370,6 +438,11 @@ export default function PayrollLoanApplyPage() {
       return;
     }
     setError(null);
+    setAllStepsCompleted(false);
+    setLiveStepDetails({});
+    setTargetStepIndex(1);
+    setDisplayedStepIndex(0);
+    displayedStepRef.current = 0;
     setSubmitting(true);
     try {
       await startAsyncIncredSubmission(createdAppId, createdAppNumber, cleanPan, cleanPincode);
@@ -618,6 +691,22 @@ export default function PayrollLoanApplyPage() {
           })}
           title="InCred Application Lifecycle"
         />
+
+        <LifecycleStepModal
+          open={refreshingLink}
+          title="Preparing InCred Web Journey"
+          subtitle="Connecting to partner NBFC for encrypted SSO handoff"
+          stageMessage="Generating fresh 180-second secure login link..."
+          steps={[
+            {
+              id: 'sso_link',
+              title: 'InCred Web Journey SSO Session',
+              subtitle: 'Authenticating with InCred and minting a secure handoff URL for KYC, KFS e-Sign, mandate & disbursement.',
+              status: 'in_progress',
+              detail: incredResult.init?.applicationId ? `Ref: ${incredResult.init.applicationId}` : undefined,
+            },
+          ]}
+        />
       </div>
     );
   }
@@ -805,24 +894,23 @@ export default function PayrollLoanApplyPage() {
           </span>
         </label>
 
-        {submitting && (
-          <div className="space-y-3">
-            {submitStage && (
-              <div className="p-3.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-900 text-xs flex items-center gap-3">
-                <Loader2 className="w-4 h-4 animate-spin text-blue-700 shrink-0" />
-                <span className="font-semibold">{submitStage}</span>
-              </div>
-            )}
-            <IncredLifecycleStepper
-              steps={buildIncredStepsFromResult({
-                isSubmitting: true,
-                activeStepIndex,
-                createdAppNumber,
-              })}
-              title="Live Application Progress"
-            />
-          </div>
-        )}
+        <LifecycleStepModal
+          open={submitting}
+          title="InCred Loan Application Lifecycle"
+          subtitle={
+            createdAppNumber
+              ? `Application ${createdAppNumber} • InCred Financial Services Ltd.`
+              : 'Connecting to InCred Financial Services Ltd.'
+          }
+          stageMessage={STEP_STAGE_MESSAGES[displayedStepIndex] || submitStage}
+          steps={buildIncredStepsFromResult({
+            isSubmitting: true,
+            activeStepIndex: displayedStepIndex,
+            allCompleted: allStepsCompleted,
+            createdAppNumber,
+            liveDetails: liveStepDetails,
+          })}
+        />
 
         {deadLetterError && !submitting && (
           <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-xs space-y-3">

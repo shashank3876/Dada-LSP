@@ -35,8 +35,9 @@ export class AuthService {
   ) {}
 
   async login(loginDto: LoginDto, clientIp = '127.0.0.1') {
+    const normalizedEmail = loginDto.email.trim();
     // 1. Dual-Tier Rate Limiting: strict account limit (5 / 60s) + corporate NAT-friendly IP limit (120 / 60s)
-    const rateCheck = await DistributedRateLimiter.consumeDualTier(loginDto.email, clientIp, 5, 120, 60 * 1000);
+    const rateCheck = await DistributedRateLimiter.consumeDualTier(normalizedEmail, clientIp, 5, 120, 60 * 1000);
     if (!rateCheck.allowed) {
       const target = rateCheck.tier === 'ACCOUNT' ? 'for this account' : 'from this network';
       throw new HttpException(
@@ -45,13 +46,23 @@ export class AuthService {
       );
     }
 
-    const user = await this.prisma.user.findUnique({
-      where: { email: loginDto.email },
+    let user = await this.prisma.user.findUnique({
+      where: { email: normalizedEmail },
       include: {
         organization: true,
         employee: true,
       },
     });
+
+    if (!user && typeof this.prisma.user.findFirst === 'function') {
+      user = await this.prisma.user.findFirst({
+        where: { email: { equals: normalizedEmail, mode: 'insensitive' } },
+        include: {
+          organization: true,
+          employee: true,
+        },
+      });
+    }
 
     if (!user) {
       throw new UnauthorizedException('Invalid credentials.');

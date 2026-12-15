@@ -27,6 +27,12 @@ describe('KnitHrmsAdapter & HrmsService', () => {
       employee: {
         count: jest.fn().mockResolvedValue(5),
         upsert: jest.fn().mockResolvedValue({ id: 'emp-1' }),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        findFirst: jest.fn().mockResolvedValue({ id: 'emp-1' }),
+      },
+      idempotencyRecord: {
+        findUnique: jest.fn().mockResolvedValue(null),
+        create: jest.fn().mockResolvedValue({ id: 'idem-1' }),
       },
       salaryRecord: {
         upsert: jest.fn().mockResolvedValue({ id: 'sal-1' }),
@@ -156,5 +162,96 @@ describe('KnitHrmsAdapter & HrmsService', () => {
     expect(mockPrisma.salaryRecord.upsert).toHaveBeenCalledTimes(1);
     expect(mockPrisma.attendanceRecord.upsert).toHaveBeenCalledTimes(1);
     expect(mockPrisma.bankAccount.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('handles Knit record.new webhook using eventData, bankAccounts array, birthDate, and eventId idempotency', async () => {
+    process.env.KNIT_WEBHOOK_SECRET = 'knit_wh_secret';
+    mockPrisma.hRMSIntegration.findFirst.mockResolvedValue({
+      id: 'hrms-1',
+      organizationId: 'org-1',
+      apiUrl: 'knit://int-live-002',
+    });
+    mockPrisma.hRMSIntegration.update.mockResolvedValue({ id: 'hrms-1', status: 'CONNECTED' });
+
+    const payload = {
+      eventId: 'e_abc123',
+      eventType: 'record.new',
+      syncDataType: 'employee',
+      recordId: 'TC-9100',
+      eventData: {
+        profile: {
+          firstName: 'Ananya',
+          lastName: 'Sharma',
+          workEmail: 'ananya.s@techcorp.in',
+          birthDate: '1993-08-12',
+          hireDate: '2024-02-01',
+        },
+        contactInfo: { mobileNumber: '+919820077777' },
+        compensation: { monthlyGross: 95000, monthlyNet: 80000, year: 2026, month: 12 },
+        bankAccounts: [
+          { accountNumber: '112233445566', ifscCode: 'SBIN0001234', bankName: 'SBI' },
+        ],
+      },
+    };
+    const rawBody = JSON.stringify(payload);
+    const sig = crypto
+      .createHmac('sha256', 'knit_wh_secret')
+      .update(rawBody)
+      .digest('base64')
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=+$/, '');
+
+    const res = await service.processKnitWebhook(payload, sig, rawBody, 'int-live-002');
+    expect(res.status).toBe('PROCESSED');
+    expect(res.upsertedEmployees).toBe(1);
+    expect(mockPrisma.employee.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining({
+          employeeCode: 'TC-9100',
+          dateOfBirth: '1993-08-12',
+        }),
+      }),
+    );
+    expect(mockPrisma.bankAccount.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          ifscCode: 'SBIN0001234',
+        }),
+      }),
+    );
+  });
+
+  it('handles Knit record.deleted webhook by marking employee TERMINATED', async () => {
+    process.env.KNIT_WEBHOOK_SECRET = 'knit_wh_secret';
+    mockPrisma.hRMSIntegration.findFirst.mockResolvedValue({
+      id: 'hrms-1',
+      organizationId: 'org-1',
+      apiUrl: 'knit://int-live-003',
+    });
+
+    const payload = {
+      eventId: 'e_del_001',
+      eventType: 'record.deleted',
+      recordId: 'TC-9100',
+      eventData: { profile: { workEmail: 'ananya.s@techcorp.in' } },
+    };
+    const rawBody = JSON.stringify(payload);
+    const sig = crypto
+      .createHmac('sha256', 'knit_wh_secret')
+      .update(rawBody)
+      .digest('base64')
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=+$/, '');
+
+    const res = await service.processKnitWebhook(payload, sig, rawBody, 'int-live-003');
+    expect(res.status).toBe('PROCESSED');
+    expect((res as any).terminatedCount).toBe(1);
+    expect(mockPrisma.employee.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ employmentStatus: 'TERMINATED' }),
+      }),
+    );
   });
 });

@@ -30,3 +30,18 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: #94a3b8;
 }
+
+@keyframes lifecycleStepIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-lifecycle-step-in {
+  animation: lifecycleStepIn 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}

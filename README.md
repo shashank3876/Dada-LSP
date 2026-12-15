@@ -136,3 +136,15 @@ pnpm --filter "api" test
 - **Payroll Loan EMI:** Reducing-balance formula, total interest, total repayment, FOIR cap compliance.
 - **Attendance Correction Invariance:** Preserves disbursed loans, recalculates remaining cap, logs overdraw reconciliation exception.
 - **NBFC Webhook Processing:** Idempotent event handling, loan creation with external bank UTR, transition to `DISBURSED`.
+
+
+| Code | Name | Login Email | Mobile | Net Salary / mo | Suggested InCred UAT Test |
+| --- | --- | --- | --- | :---: | --- |
+| `TC-3201` | Aarav Mehta | `aarav.m@techcorp.in` | `+919820055101` | ₹75,000 | Happy Path (`EEFPH2523H`, PIN `400001`) |
+| `TC-3202` | Neha Kapoor | `neha.k@techcorp.in` | `+919820055102` | ₹95,000 | Happy Path (`EEFPH4926H`, PIN `560001`) |
+| `TC-3203` | Rohan Deshmukh | `rohan.d@techcorp.in` | `+919820055103` | ₹60,000 | Happy Path (`EEFPH5793H`, PIN `411001`) |
+| `TC-3204` | Kavya Iyer | `kavya.i@techcorp.in` | `+919820055104` | ₹82,000 | Happy Path / Repeat Test (PIN `600001`) |
+| `TC-3205` | Vikram Joshi | `vikram.j@techcorp.in` | `+919820055105` | ₹12,000 | Rejection Flow (`NET_MONTHLY < 15000`, PAN `EEFPH5012H`, PIN `400001`) |
+
+
+DadaTest@2026

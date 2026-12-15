@@ -80,6 +80,51 @@ const newEmployees = [
     grossMonthlyInr: 14000,
     panMasked: 'EEXXXXX2H',
   },
+  {
+    code: 'TC-3301',
+    firstName: 'Mujhtiyar',
+    lastName: 'Khan',
+    email: 'mujhtiyar@yopmail.com',
+    phone: '+919820055201',
+    dob: '1992-05-14',
+    gender: 'M',
+    pincode: '400001',
+    department: 'Engineering',
+    designation: 'Senior Software Engineer',
+    netMonthlyInr: 75000,
+    grossMonthlyInr: 90000,
+    panMasked: 'EEXXXXX3H',
+  },
+  {
+    code: 'TC-3302',
+    firstName: 'Nandan',
+    lastName: 'Kumar',
+    email: 'nandansbi@gmail.com',
+    phone: '+919820055202',
+    dob: '1991-08-20',
+    gender: 'M',
+    pincode: '411001',
+    department: 'Finance',
+    designation: 'Senior Finance Manager',
+    netMonthlyInr: 85000,
+    grossMonthlyInr: 102000,
+    panMasked: 'EEXXXXX3H',
+  },
+  {
+    code: 'TC-3303',
+    firstName: 'Shashank',
+    lastName: 'Gupta',
+    email: 'shashank3876@yopmail.com',
+    phone: '+919820055203',
+    dob: '1993-04-12',
+    gender: 'M',
+    pincode: '400001',
+    department: 'Product',
+    designation: 'Lead Product Manager',
+    netMonthlyInr: 75000,
+    grossMonthlyInr: 90000,
+    panMasked: 'EEXXXXX2H',
+  },
 ];
 
 async function main() {
@@ -99,34 +144,65 @@ async function main() {
   }
 
   for (const p of newEmployees) {
-    const emp = await prisma.employee.upsert({
-      where: { officialEmail: p.email },
-      update: {
-        pincode: p.pincode,
-        employmentStatus: 'CONFIRMED',
-      },
-      create: {
-        organizationId: org.id,
-        employeeCode: p.code,
-        firstName: p.firstName,
-        lastName: p.lastName,
-        officialEmail: p.email,
-        mobileNumber: p.phone,
-        panNumberMasked: p.panMasked,
-        aadhaarMasked: 'XXXX-XXXX-8899',
-        dateOfBirth: p.dob,
-        gender: p.gender,
-        pincode: p.pincode,
-        residenceType: 'RENTED_SELF_ALONE',
-        department: p.department,
-        designation: p.designation,
-        dateOfJoining: new Date('2023-06-01'),
-        employmentStatus: 'CONFIRMED',
+    const existingEmp = await prisma.employee.findFirst({
+      where: {
+        OR: [
+          { officialEmail: { equals: p.email, mode: 'insensitive' } },
+          { organizationId: org.id, employeeCode: p.code },
+        ],
       },
     });
 
-    const existingUser = await prisma.user.findUnique({ where: { email: p.email } });
-    if (!existingUser) {
+    const emp = existingEmp
+      ? await prisma.employee.update({
+          where: { id: existingEmp.id },
+          data: {
+            pincode: p.pincode,
+            panNumberMasked: p.panMasked,
+            dateOfJoining: new Date('2023-06-01'),
+            dateOfBirth: p.dob,
+            gender: p.gender,
+            residenceType: 'RENTED_SELF_ALONE',
+            employmentStatus: 'CONFIRMED',
+          },
+        })
+      : await prisma.employee.create({
+          data: {
+            organizationId: org.id,
+            employeeCode: p.code,
+            firstName: p.firstName,
+            lastName: p.lastName,
+            officialEmail: p.email,
+            mobileNumber: p.phone,
+            panNumberMasked: p.panMasked,
+            aadhaarMasked: 'XXXX-XXXX-8899',
+            dateOfBirth: p.dob,
+            gender: p.gender,
+            pincode: p.pincode,
+            residenceType: 'RENTED_SELF_ALONE',
+            department: p.department,
+            designation: p.designation,
+            dateOfJoining: new Date('2023-06-01'),
+            employmentStatus: 'CONFIRMED',
+          },
+        });
+
+    const existingUser = await prisma.user.findFirst({
+      where: { email: { equals: p.email, mode: 'insensitive' } },
+    });
+    if (existingUser) {
+      await prisma.user.update({
+        where: { id: existingUser.id },
+        data: {
+          passwordHash,
+          organizationId: org.id,
+          employeeId: emp.id,
+          isActive: true,
+          failedLoginAttempts: 0,
+          lockedUntil: null,
+        },
+      });
+    } else {
       await prisma.user.create({
         data: {
           email: p.email,
@@ -153,7 +229,13 @@ async function main() {
       });
     }
 
-    if (!(await prisma.bankAccount.findFirst({ where: { employeeId: emp.id } }))) {
+    const existingBank = await prisma.bankAccount.findFirst({ where: { employeeId: emp.id } });
+    if (existingBank) {
+      await prisma.bankAccount.updateMany({
+        where: { employeeId: emp.id },
+        data: { isPennyDropVerified: true },
+      });
+    } else {
       await prisma.bankAccount.create({
         data: {
           employeeId: emp.id,
@@ -220,27 +302,71 @@ async function main() {
       },
     });
 
-    const existingKyc = await prisma.kYCRecord.findFirst({ where: { employeeId: emp.id } });
-    if (!existingKyc) {
-      await prisma.kYCRecord.createMany({
-        data: [
-          {
-            employeeId: emp.id,
-            documentType: 'PAN',
-            status: 'VERIFIED',
-            verifiedAt: new Date(),
-            documentNumber: p.panMasked,
-          },
-          {
-            employeeId: emp.id,
-            documentType: 'AADHAAR',
-            status: 'VERIFIED',
-            verifiedAt: new Date(),
-            documentNumber: 'XXXX-XXXX-8899',
-          },
-        ],
+    const nowVerifiedAt = new Date();
+    for (const kycDoc of [
+      { documentType: 'PAN', documentNumber: p.panMasked },
+      { documentType: 'AADHAAR', documentNumber: 'XXXX-XXXX-8899' },
+    ]) {
+      const existingKyc = await prisma.kYCRecord.findFirst({
+        where: { employeeId: emp.id, documentType: kycDoc.documentType },
       });
+      if (existingKyc) {
+        await prisma.kYCRecord.update({
+          where: { id: existingKyc.id },
+          data: {
+            status: 'VERIFIED',
+            verifiedAt: nowVerifiedAt,
+            documentNumber: kycDoc.documentNumber,
+          },
+        });
+      } else {
+        await prisma.kYCRecord.create({
+          data: {
+            employeeId: emp.id,
+            documentType: kycDoc.documentType,
+            status: 'VERIFIED',
+            verifiedAt: nowVerifiedAt,
+            documentNumber: kycDoc.documentNumber,
+          },
+        });
+      }
     }
+
+    const fullName = `${p.firstName} ${p.lastName}`;
+    await prisma.onboardingSession.upsert({
+      where: { employeeId: emp.id },
+      update: {
+        status: 'KYC_VERIFIED',
+        aadhaarPanLinked: true,
+        panVerifiedName: fullName,
+        aadhaarVerifiedName: fullName,
+        aadhaarVerifiedDob: p.dob,
+        bankVerifiedName: fullName,
+        panNameMatchScore: 100,
+        aadhaarNameMatchScore: 98,
+        livenessScore: 96,
+        faceMatchScore: 94,
+        bankNameMatchScore: 98,
+        failureReason: null,
+        completedAt: nowVerifiedAt,
+      },
+      create: {
+        employeeId: emp.id,
+        status: 'KYC_VERIFIED',
+        aadhaarPanLinked: true,
+        panVerifiedName: fullName,
+        aadhaarVerifiedName: fullName,
+        aadhaarVerifiedDob: p.dob,
+        bankVerifiedName: fullName,
+        panNameMatchScore: 100,
+        aadhaarNameMatchScore: 98,
+        livenessScore: 96,
+        faceMatchScore: 94,
+        bankNameMatchScore: 98,
+        failureReason: null,
+        completedAt: nowVerifiedAt,
+      },
+    });
 
     console.log(`✅ Created/Ready: ${p.code} | ${p.firstName} ${p.lastName} | ${p.email} | Net ₹${p.netMonthlyInr}/mo`);
   }
