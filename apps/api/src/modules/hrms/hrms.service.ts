@@ -365,7 +365,7 @@ export class HrmsService {
     }
 
     const eventType = String(
-      payload?.eventType || payload?.event?.type || payload?.type || 'sync.events.all',
+      payload?.eventType || payload?.event?.type || payload?.type || 'sync.heartbeat',
     );
     const eventId = payload?.eventId ? `KNIT_${String(payload.eventId).trim()}` : null;
     const recordId = payload?.recordId ? String(payload.recordId).trim() : undefined;
@@ -377,8 +377,21 @@ export class HrmsService {
         '',
     ).trim();
 
+    // Always acknowledge Knit heartbeat / synthetic test pings with HTTP 200
+    if (eventType === 'sync.heartbeat') {
+      return {
+        status: 'HEARTBEAT_OK',
+        eventType,
+        knitIntegrationId: knitIntegrationId || null,
+      };
+    }
+
     if (!knitIntegrationId) {
-      throw new BadRequestException('Missing Knit integrationId in webhook payload or header.');
+      this.logger.log(`Acknowledged Knit webhook test event (${eventType}) without integrationId.`);
+      return {
+        status: 'TEST_EVENT_ACKNOWLEDGED',
+        eventType,
+      };
     }
 
     // Deduplicate webhook delivery using Knit's eventId when available
@@ -404,6 +417,25 @@ export class HrmsService {
       this.logger.warn(`Knit webhook received for unknown integrationId=${knitIntegrationId}`);
       return {
         status: 'IGNORED_UNKNOWN_INTEGRATION',
+        eventType,
+        knitIntegrationId,
+      };
+    }
+
+    // Handle sync.failed cleanly with HTTP 200
+    if (eventType === 'sync.failed') {
+      const errMsg = String(
+        payload?.eventData?.error || payload?.error?.msg || payload?.message || 'Knit sync failed',
+      );
+      await this.prisma.hRMSIntegration.update({
+        where: { id: integration.id },
+        data: {
+          lastSyncStatus: 'SYNC_FAILED',
+          syncErrorLog: errMsg.slice(0, 1000),
+        },
+      });
+      return {
+        status: 'SYNC_FAILED_RECORDED',
         eventType,
         knitIntegrationId,
       };

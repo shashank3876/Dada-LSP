@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Headers, Req, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Body, Headers, Req, UseGuards, HttpCode, HttpStatus } from '@nestjs/common';
 import type { Request } from 'express';
 import {
   ApiTags,
@@ -64,10 +64,11 @@ export class HrmsController {
   }
 
   @Post('knit/webhook')
-  @ApiOperation({ summary: 'Knit Unified HRIS & Payroll webhook receiver (HMAC-SHA256 verified)' })
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Knit Unified HRIS & Payroll webhook receiver (HMAC-SHA256 verified, HTTP 200)' })
   @ApiHeader({ name: 'x-knit-signature', required: false, description: 'Base64URL HMAC-SHA256 signature from Knit' })
   @ApiHeader({ name: 'x-knit-integration-id', required: false, description: 'Knit Integration ID' })
-  @ApiCreatedResponse({ description: 'Knit webhook processed' })
+  @ApiOkResponse({ description: 'Knit webhook processed (HTTP 200)' })
   handleKnitWebhook(
     @Body() payload: any,
     @Req() req: Request & { rawBody?: Buffer },
