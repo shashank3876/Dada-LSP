@@ -213,9 +213,9 @@ export default function LoginPage() {
 
       setAuthToken(res.accessToken);
       localStorage.setItem('dada_user_profile', JSON.stringify(res.user));
-      setSuccessMsg('OTP verified and account activated! Redirecting to employee portal...');
+      setSuccessMsg('Account activated! Redirecting to complete your KYC verification...');
       setTimeout(() => {
-        router.push('/employee/dashboard');
+        router.push('/employee/kyc');
       }, 1000);
     } catch (err: any) {
       setError(err.message || 'OTP verification failed');
