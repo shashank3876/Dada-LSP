@@ -75,6 +75,7 @@ const RESIDENCE_OPTIONS = [
 ];
 
 export default function PayrollLoanApplyPage() {
+  const [profile, setProfile] = useState<any>(null);
   const [eligibility, setEligibility] = useState<any>(null);
   const [loanAmount, setLoanAmount] = useState(150000);
   const [tenure, setTenure] = useState(18);
@@ -144,8 +145,18 @@ export default function PayrollLoanApplyPage() {
   useEffect(() => {
     async function loadData() {
       try {
-        const res = await apiRequest('/eligibility/payroll-loan');
+        const [res, me] = await Promise.all([
+          apiRequest('/eligibility/payroll-loan'),
+          apiRequest('/auth/me').catch(() => null),
+        ]);
         setEligibility(res);
+        setProfile(me);
+        if (me?.employee?.pincode) {
+          setPincode(String(me.employee.pincode).replace(/\D/g, '').slice(0, 6));
+        }
+        if (me?.employee?.residenceType) {
+          setResidenceType(me.employee.residenceType);
+        }
       } catch (err: any) {
         setError(err.message);
       } finally {
@@ -800,6 +811,33 @@ export default function PayrollLoanApplyPage() {
             <ShieldCheck className="w-4 h-4 text-emerald-600" />
             <span>Instant NBFC Offer Verification (InCred PL_OMNI)</span>
           </div>
+
+          {profile?.employee && (
+            <div className="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200 grid grid-cols-2 sm:grid-cols-4 gap-3 text-[11px]">
+              <div>
+                <div className="text-slate-500">Name (HRMS)</div>
+                <div className="font-bold text-slate-900">
+                  {profile.employee.firstName} {profile.employee.lastName}
+                </div>
+              </div>
+              <div>
+                <div className="text-slate-500">Mobile</div>
+                <div className="font-semibold text-slate-800">{profile.employee.mobileNumber || '—'}</div>
+              </div>
+              <div>
+                <div className="text-slate-500">DOB</div>
+                <div className="font-semibold text-slate-800">{profile.employee.dateOfBirth || 'Missing'}</div>
+              </div>
+              <div>
+                <div className="text-slate-500">Net Salary</div>
+                <div className="font-bold text-emerald-700">
+                  {profile.employee.salaryRecords?.[0]
+                    ? formatINR(profile.employee.salaryRecords[0].monthlyNetPaise)
+                    : 'Missing'}
+                </div>
+              </div>
+            </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">

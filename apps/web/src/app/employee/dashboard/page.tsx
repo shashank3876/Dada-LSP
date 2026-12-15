@@ -58,10 +58,16 @@ export default function EmployeeDashboard() {
             Verified Corporate Borrower
           </div>
           <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight">
-            Welcome back, {profile?.fullName || 'Rajesh Kumar'}
+            Welcome back, {profile?.fullName || (profile?.employee ? `${profile.employee.firstName} ${profile.employee.lastName}` : 'Employee')}
           </h1>
           <p className="text-xs text-slate-300">
-            Employer: <span className="font-semibold text-white">TechCorp Solutions India Pvt Ltd</span> • Employee Code: <span className="font-semibold text-white">{profile?.employee?.employeeCode || 'TC-1001'}</span>
+            Employer: <span className="font-semibold text-white">{profile?.organization?.name || 'Corporate Employer'}</span> • Employee Code:{' '}
+            <span className="font-semibold text-white">{profile?.employee?.employeeCode || '—'}</span>
+            {profile?.employee?.designation ? (
+              <>
+                {' '}• <span className="font-semibold text-white">{profile.employee.designation}</span>
+              </>
+            ) : null}
           </p>
         </div>
 
@@ -93,6 +99,73 @@ export default function EmployeeDashboard() {
           </div>
         </div>
       )}
+
+      {/* HRMS-Synced Employee Profile Summary (Auto-Prefilled from Knit / Corporate HRMS) */}
+      {profile?.employee && (() => {
+        const emp = profile.employee;
+        const latestSalary = emp.salaryRecords?.[0];
+        const salaryBank = emp.bankAccounts?.find((b: any) => b.isSalaryAccount) || emp.bankAccounts?.[0];
+        return (
+          <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                <h2 className="text-sm font-extrabold text-dada-950">
+                  Your HRMS-Synced Corporate Profile
+                </h2>
+              </div>
+              <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
+                {emp.employmentStatus || 'CONFIRMED'}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-xs">
+              <div>
+                <div className="text-[11px] text-slate-400">Official Email</div>
+                <div className="font-semibold text-slate-800 truncate">{emp.officialEmail}</div>
+              </div>
+              <div>
+                <div className="text-[11px] text-slate-400">Mobile Number</div>
+                <div className="font-semibold text-slate-800">{emp.mobileNumber || '—'}</div>
+              </div>
+              <div>
+                <div className="text-[11px] text-slate-400">Department &amp; Role</div>
+                <div className="font-semibold text-slate-800">
+                  {[emp.department, emp.designation].filter(Boolean).join(' • ') || '—'}
+                </div>
+              </div>
+              <div>
+                <div className="text-[11px] text-slate-400">Date of Joining</div>
+                <div className="font-semibold text-slate-800">
+                  {emp.dateOfJoining ? new Date(emp.dateOfJoining).toLocaleDateString('en-IN') : '—'}
+                </div>
+              </div>
+              <div>
+                <div className="text-[11px] text-slate-400">Date of Birth / Gender</div>
+                <div className="font-semibold text-slate-800">
+                  {emp.dateOfBirth || '—'}{emp.gender ? ` • ${emp.gender}` : ''}
+                </div>
+              </div>
+              <div>
+                <div className="text-[11px] text-slate-400">Residential PIN Code</div>
+                <div className="font-semibold text-slate-800 font-mono">{emp.pincode || '—'}</div>
+              </div>
+              <div>
+                <div className="text-[11px] text-slate-400">Latest Monthly Net Salary</div>
+                <div className="font-bold text-emerald-700">
+                  {latestSalary ? formatINR(latestSalary.monthlyNetPaise) : 'Pending HR sync'}
+                </div>
+              </div>
+              <div>
+                <div className="text-[11px] text-slate-400">Salary Bank Account</div>
+                <div className="font-semibold text-slate-800 truncate">
+                  {salaryBank ? `${salaryBank.bankName} (${salaryBank.ifscCode})` : 'Pending sync / KYC'}
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">

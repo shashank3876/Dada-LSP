@@ -674,6 +674,14 @@ export class AuthService {
           include: {
             bankAccounts: true,
             kycRecords: true,
+            salaryRecords: {
+              orderBy: [{ year: 'desc' }, { month: 'desc' }],
+              take: 3,
+            },
+            attendanceRecords: {
+              orderBy: [{ year: 'desc' }, { month: 'desc' }],
+              take: 1,
+            },
             loans: {
               include: {
                 repaymentSchedules: { orderBy: { installmentNumber: 'asc' } },

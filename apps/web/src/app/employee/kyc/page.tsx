@@ -21,13 +21,13 @@ export default function KycPage() {
   const [banner, setBanner] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const [consentChecked, setConsentChecked] = useState(true);
-  const [pan, setPan] = useState('ABCDE1234F');
+  const [pan, setPan] = useState('');
   const [bankMode, setBankMode] = useState<'IMPS_PENNY_DROP' | 'UPI_REVERSE_PENNY_DROP'>(
     'IMPS_PENNY_DROP',
   );
-  const [accountNumber, setAccountNumber] = useState('50100234984589');
-  const [ifscCode, setIfscCode] = useState('HDFC0000123');
-  const [upiVpa, setUpiVpa] = useState('rajesh.k@okhdfcbank');
+  const [accountNumber, setAccountNumber] = useState('');
+  const [ifscCode, setIfscCode] = useState('');
+  const [upiVpa, setUpiVpa] = useState('');
 
   const [aaSession, setAaSession] = useState<any>(null);
   const [breResult, setBreResult] = useState<any>(null);
@@ -37,12 +37,32 @@ export default function KycPage() {
 
   const refreshSession = async () => {
     try {
-      const [sess, latestAa] = await Promise.all([
+      const [sess, latestAa, me] = await Promise.all([
         apiRequest('/kyc/session'),
         apiRequest('/aa/sessions/latest').catch(() => null),
+        apiRequest('/auth/me').catch(() => null),
       ]);
       setSession(sess);
       setAaSession(latestAa);
+
+      // Prefill bank account & UPI handle from HRMS-synced employee record
+      const emp = me?.employee;
+      if (emp) {
+        const salaryBank =
+          emp.bankAccounts?.find((b: any) => b.isSalaryAccount) || emp.bankAccounts?.[0];
+        if (salaryBank?.accountNumber && !String(salaryBank.accountNumber).includes('XXXX')) {
+          setAccountNumber((prev) => prev || salaryBank.accountNumber);
+        }
+        if (salaryBank?.ifscCode) {
+          setIfscCode((prev) => prev || salaryBank.ifscCode);
+        }
+        if (emp.officialEmail) {
+          const handle = String(emp.officialEmail).split('@')[0].replace(/[^a-zA-Z0-9._-]/g, '');
+          if (handle) {
+            setUpiVpa((prev) => prev || `${handle}@okhdfcbank`);
+          }
+        }
+      }
     } catch (e: any) {
       setBanner({ type: 'err', text: e.message });
     } finally {
