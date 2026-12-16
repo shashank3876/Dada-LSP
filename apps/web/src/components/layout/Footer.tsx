@@ -53,7 +53,7 @@ export default function Footer() {
             </p>
             <div className="flex items-center gap-2 text-xs text-slate-300 font-semibold">
               <Shield className="w-4 h-4 shrink-0 text-orange-400" />
-              <span>RBI DLG Compliant • Direct NBFC Escrow</span>
+              <span>RBI Digital Lending Directions, 2025 • Direct Lender Bank Transfer</span>
             </div>
 
             {/* Social Media Channels (Permanent Full-Color Official Badges) */}
@@ -171,8 +171,24 @@ export default function Footer() {
                 <span className="block text-[10px] text-slate-500">LLPIN: {SITE_CONFIG.address.llpin}</span>
               </li>
               <li>
-                <span className="text-[11px] font-semibold text-slate-300 block">Institutional NBFC Partner:</span>
-                <span className="text-slate-200">InCred Financial Services Ltd</span>
+                <span className="text-[11px] font-semibold text-slate-300 block">Institutional Lender (RE) Partner:</span>
+                <a
+                  href={SITE_CONFIG.nbfcPartners[0].website}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-slate-200 hover:text-orange-400 inline-flex items-center gap-1 transition-colors"
+                >
+                  <span>{SITE_CONFIG.nbfcPartners[0].name}</span>
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+                <a
+                  href={SITE_CONFIG.nbfcPartners[0].dlaDisclosureUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="block text-[10px] text-orange-300 hover:underline mt-0.5"
+                >
+                  Lender DLA &amp; LSP Disclosure →
+                </a>
               </li>
               <li className="pt-1">
                 <Link href="/faq" className="hover:text-orange-400 transition-colors block">
@@ -257,18 +273,48 @@ export default function Footer() {
         <div className="mt-8 bg-slate-900/80 p-6 rounded-xl border border-slate-800 text-xs text-slate-400 leading-relaxed space-y-3">
           <div className="flex items-center gap-2 text-orange-400 font-semibold text-sm">
             <AlertCircle className="w-4 h-4 shrink-0" />
-            <span>Statutory Lending Service Provider (LSP) Disclosure</span>
+            <span>Statutory Lending Service Provider (LSP) Disclosure — RBI Digital Lending Directions, 2025</span>
           </div>
           <p>
-            <strong>MintBridge</strong> is the digital lending application and platform operated exclusively by <strong>Dada Advisory Services LLP</strong> as a registered Lending Service Provider (LSP) under the regulatory framework established by the Reserve Bank of India (RBI Circular: DOR.CRE.REC.66/21.04.048/2022-23). MintBridge / Dada Advisory Services LLP does not operate as a bank or NBFC, does not engage in balance-sheet lending, and never holds, pools, receives, or disburses borrower funds in its own accounts.
+            <strong>MintBridge</strong> is the Digital Lending App (DLA) operated exclusively by <strong>Dada Advisory Services LLP</strong> as a Lending Service Provider (LSP) in compliance with the <strong>Reserve Bank of India (Digital Lending) Directions, 2025</strong>. MintBridge / Dada Advisory Services LLP does not operate as a bank or NBFC, does not make binding credit underwriting decisions, and never holds, pools, receives, or disburses borrower funds in its own or any pass-through accounts.
           </p>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 text-[11px] text-slate-300 border-t border-slate-800/80">
             <div>
-              <strong>Partner NBFC:</strong> InCred Financial Services Ltd (RBI Reg: N-13.02186).
+              <strong>Partner Regulated Entity (RE):</strong>{' '}
+              <a
+                href={SITE_CONFIG.nbfcPartners[0].website}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-orange-300 hover:underline"
+              >
+                {SITE_CONFIG.nbfcPartners[0].name}
+              </a>{' '}
+              (RBI Reg: {SITE_CONFIG.nbfcPartners[0].rbiReg}) • Lender Grievance: {SITE_CONFIG.nbfcPartners[0].grievanceEmail}
             </div>
             <div>
-              <strong>Loan Disbursal & Escrow:</strong> 100% of sanctioned loan proceeds are credited directly from the partner NBFC escrow account into the borrower’s verified salary bank account.
+              <strong>Direct Bank-to-Bank Fund Flow:</strong> 100% of sanctioned loan proceeds are disbursed directly from the Regulated Entity&apos;s bank account to the borrower&apos;s verified bank account, and repayments flow directly to the Lender&apos;s bank account.
             </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-4 pt-2 text-[11px] text-slate-400 border-t border-slate-800/60">
+            <span>Regulatory Escalation:</span>
+            <a
+              href={SITE_CONFIG.rbiPortals.cms}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-orange-300 hover:underline inline-flex items-center gap-1"
+            >
+              <span>RBI CMS Portal (cms.rbi.org.in)</span>
+              <ExternalLink className="w-3 h-3" />
+            </a>
+            <a
+              href={SITE_CONFIG.rbiPortals.sachet}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-orange-300 hover:underline inline-flex items-center gap-1"
+            >
+              <span>RBI Sachet Portal (sachet.rbi.org.in)</span>
+              <ExternalLink className="w-3 h-3" />
+            </a>
           </div>
         </div>
 

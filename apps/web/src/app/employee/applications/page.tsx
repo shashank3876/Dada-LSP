@@ -3,8 +3,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { FileText, CheckCircle2, Clock, Landmark, AlertCircle, FileCheck, XCircle, ArrowRight, ShieldCheck, ExternalLink, Loader2, ChevronDown, ChevronUp } from 'lucide-react';
+import { calculateAprPercent, calculatePayrollLoanEmi } from '@dada/contracts';
 import { apiRequest } from '@/lib/api';
 import { formatINR } from '@/lib/utils';
+import { SITE_CONFIG } from '@/lib/constants';
 import {
   IncredLifecycleStepper,
   LifecycleStepModal,
@@ -603,17 +605,28 @@ export default function ApplicationsTrackerPage() {
                       }
                       return (
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                          {offers.map((o: any, idx: number) => (
-                            <div key={idx} className="p-3 bg-white rounded-lg border border-emerald-200 space-y-1">
-                              <div className="text-[10px] font-bold text-emerald-700 uppercase">{o.TYPE} OFFER</div>
-                              <div className="font-extrabold text-sm text-dada-950">
-                                Up to {formatINR(Number(o.LOAN_AMOUNT || 0) * 100)}
+                          {offers.map((o: any, idx: number) => {
+                            const offerAmountPaise = Number(o.LOAN_AMOUNT || 0) * 100;
+                            const offerEmi = calculatePayrollLoanEmi({
+                              principalPaise: offerAmountPaise > 0 ? offerAmountPaise : app.requestedAmountPaise,
+                              annualInterestRatePercent: Number(o.LOAN_RATE || 0),
+                              tenureMonths: Number(o.LOAN_MAX_TENURE || app.tenureMonths || 12),
+                              processingFeePercent: Number(o.PROCESSING_FEE || 0),
+                            });
+                            return (
+                              <div key={idx} className="p-3 bg-white rounded-lg border border-emerald-200 space-y-1">
+                                <div className="text-[10px] font-bold text-emerald-700 uppercase">
+                                  {app.nbfcPartner?.name || 'InCred Financial Services Ltd'} • {o.TYPE} OFFER
+                                </div>
+                                <div className="font-extrabold text-sm text-dada-950">
+                                  Up to {formatINR(offerAmountPaise)}
+                                </div>
+                                <div className="text-[11px] text-slate-600">
+                                  {o.LOAN_RATE}% p.a. • <strong className="text-emerald-700">APR {offerEmi.aprPercent}%</strong> • Max {o.LOAN_MAX_TENURE}m • {o.PROCESSING_FEE}% PF
+                                </div>
                               </div>
-                              <div className="text-[11px] text-slate-600">
-                                {o.LOAN_RATE}% p.a. • Max {o.LOAN_MAX_TENURE}m • {o.PROCESSING_FEE}% PF
-                              </div>
-                            </div>
-                          ))}
+                            );
+                          })}
                         </div>
                       );
                     })()}
@@ -718,25 +731,73 @@ export default function ApplicationsTrackerPage() {
                       <span>Statutory Key Fact Statement (KFS) Approved</span>
                     </div>
                     <p className="text-purple-800 text-xs">
-                      Under RBI Digital Lending Guidelines, please review your sanctioned terms before proceeding to agreement execution:
+                      Under RBI (Digital Lending) Directions, 2025, please review the Regulated Entity&apos;s Key Fact Statement (KFS) terms including APR and cooling-off period before proceeding to agreement execution:
                     </p>
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-3 p-3 bg-white rounded-lg border border-purple-200">
-                      <div>
-                        <span className="text-slate-400 text-[10px]">Sanctioned Amount:</span>
-                        <div className="font-bold text-slate-900">{formatINR(app.approvedAmountPaise || app.requestedAmountPaise)}</div>
-                      </div>
-                      <div>
-                        <span className="text-slate-400 text-[10px]">Interest Rate:</span>
-                        <div className="font-bold text-emerald-600">{app.interestRatePercent || 0}% p.a.</div>
-                      </div>
-                      <div>
-                        <span className="text-slate-400 text-[10px]">Tenure:</span>
-                        <div className="font-bold text-slate-900">{app.tenureMonths || 1} Month(s)</div>
-                      </div>
-                      <div>
-                        <span className="text-slate-400 text-[10px]">Monthly EMI:</span>
-                        <div className="font-bold text-slate-900">{formatINR(app.monthlyEmiPaise || app.requestedAmountPaise)}</div>
-                      </div>
+                    {(() => {
+                      const principalPaise = app.approvedAmountPaise || app.requestedAmountPaise;
+                      const apr = calculateAprPercent({
+                        principalPaise,
+                        tenureMonths: app.tenureMonths || 1,
+                        monthlyEmiPaise: app.monthlyEmiPaise || principalPaise,
+                        processingFeePaise: app.processingFeePaise || 0,
+                      });
+                      return (
+                        <div className="grid grid-cols-2 md:grid-cols-6 gap-3 p-3 bg-white rounded-lg border border-purple-200">
+                          <div>
+                            <span className="text-slate-400 text-[10px]">Sanctioned Amount:</span>
+                            <div className="font-bold text-slate-900">{formatINR(principalPaise)}</div>
+                          </div>
+                          <div>
+                            <span className="text-slate-400 text-[10px]">Interest Rate:</span>
+                            <div className="font-bold text-slate-900">{app.interestRatePercent || 0}% p.a.</div>
+                          </div>
+                          <div>
+                            <span className="text-slate-400 text-[10px]">Effective APR:</span>
+                            <div className="font-extrabold text-emerald-700">{apr}% p.a.</div>
+                          </div>
+                          <div>
+                            <span className="text-slate-400 text-[10px]">Processing Fee:</span>
+                            <div className="font-bold text-slate-900">{formatINR(app.processingFeePaise || 0)}</div>
+                          </div>
+                          <div>
+                            <span className="text-slate-400 text-[10px]">Tenure / EMI:</span>
+                            <div className="font-bold text-slate-900">
+                              {app.tenureMonths || 1}m • {formatINR(app.monthlyEmiPaise || principalPaise)}
+                            </div>
+                          </div>
+                          <div>
+                            <span className="text-slate-400 text-[10px]">Cooling-Off Period:</span>
+                            <div className="font-bold text-emerald-700">{SITE_CONFIG.nbfcPartners[0].coolingOffDays} Business Days</div>
+                          </div>
+                        </div>
+                      );
+                    })()}
+                    <div className="text-[11px] text-purple-900 flex flex-wrap items-center gap-3">
+                      <span>Lender: <strong>{app.nbfcPartner?.name || SITE_CONFIG.nbfcPartners[0].name}</strong></span>
+                      <a
+                        href={SITE_CONFIG.nbfcPartners[0].website}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="underline text-indigo-700"
+                      >
+                        Lender Website
+                      </a>
+                      <a
+                        href={SITE_CONFIG.rbiPortals.cms}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="underline text-indigo-700"
+                      >
+                        RBI CMS
+                      </a>
+                      <a
+                        href={SITE_CONFIG.rbiPortals.sachet}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="underline text-indigo-700"
+                      >
+                        RBI Sachet
+                      </a>
                     </div>
 
                     <div className="flex items-center gap-3 pt-1">
@@ -748,11 +809,11 @@ export default function ApplicationsTrackerPage() {
                         className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg text-xs flex items-center gap-1.5 transition-all shadow"
                       >
                         <ShieldCheck className="w-4 h-4" />
-                        <span>Accept KFS & Proceed</span>
+                        <span>Accept KFS &amp; Proceed</span>
                       </button>
                       <button
                         onClick={() =>
-                          handleTransition(app.id, 'REJECTED_BY_BORROWER', 'Borrower declined the sanctioned loan offer')
+                          handleTransition(app.id, 'CANCELLED', 'Borrower declined the sanctioned loan offer')
                         }
                         disabled={actionLoading === app.id}
                         className="px-4 py-2 bg-white border border-rose-200 hover:bg-rose-50 text-rose-700 font-bold rounded-lg text-xs flex items-center gap-1.5 transition-all"

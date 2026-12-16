@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Query, Req, UseGuards } from '@nestjs/common';
+import { Controller, ForbiddenException, Get, Post, Body, Query, Req, UseGuards } from '@nestjs/common';
 import {
   ApiTags,
   ApiOperation,
@@ -43,6 +43,13 @@ import { ErrorResponseDto } from '../../common/dto/swagger-responses.dto';
 export class KycController {
   constructor(private readonly service: KycService) {}
 
+  private resolveEmployeeId(user: any, requestedEmployeeId?: string): string {
+    if (user?.role === 'EMPLOYEE' && requestedEmployeeId && requestedEmployeeId !== user.employeeId) {
+      throw new ForbiddenException('Access denied: You can only perform KYC actions for your own profile.');
+    }
+    return requestedEmployeeId || user.employeeId;
+  }
+
   @Get('session')
   @ApiOperation({
     summary: 'Get resumable KYC onboarding session state and match scores',
@@ -52,7 +59,7 @@ export class KycController {
   @ApiQuery({ name: 'employeeId', required: false, description: 'Optional employee UUID' })
   @ApiOkResponse({ description: 'Current KYC onboarding session', type: OnboardingSessionResponseDto })
   getSession(@CurrentUser() user: any, @Query('employeeId') employeeId?: string) {
-    return this.service.getOnboardingSession(employeeId || user.employeeId);
+    return this.service.getOnboardingSession(this.resolveEmployeeId(user, employeeId));
   }
 
   @Post('consent')
@@ -70,7 +77,7 @@ export class KycController {
   ) {
     return this.service.captureConsent({
       userId: user.id,
-      employeeId: body.employeeId || user.employeeId,
+      employeeId: this.resolveEmployeeId(user, body.employeeId),
       accepted: body.accepted,
       consentVersion: body.consentVersion,
       ipAddress: req.ip,
@@ -88,7 +95,7 @@ export class KycController {
   @ApiBadRequestResponse({ description: 'Invalid/unlinked PAN or HRMS name mismatch', type: ErrorResponseDto })
   @ApiConflictResponse({ description: 'Duplicate PAN registered to another borrower', type: ErrorResponseDto })
   verifyPanV2(@CurrentUser() user: any, @Body() body: VerifyPanDto) {
-    return this.service.verifyPan(body.employeeId || user.employeeId, body.panNumber);
+    return this.service.verifyPan(this.resolveEmployeeId(user, body.employeeId), body.panNumber);
   }
 
   @Post('aadhaar/digilocker/init')
@@ -103,7 +110,7 @@ export class KycController {
   })
   initDigiLocker(@CurrentUser() user: any, @Body() body: InitDigiLockerDto) {
     return this.service.initDigiLockerAadhaar(
-      body.employeeId || user.employeeId,
+      this.resolveEmployeeId(user, body.employeeId),
       body.redirectUri,
     );
   }
@@ -121,7 +128,7 @@ export class KycController {
   @ApiBadRequestResponse({ description: 'Invalid PKCE state, invalid signature, or name mismatch', type: ErrorResponseDto })
   exchangeDigiLocker(@CurrentUser() user: any, @Body() body: ExchangeDigiLockerCallbackDto) {
     return this.service.exchangeDigiLockerCallback({
-      employeeId: body.employeeId || user.employeeId,
+      employeeId: this.resolveEmployeeId(user, body.employeeId),
       code: body.code,
       state: body.state,
       redirectUri: body.redirectUri,
@@ -141,7 +148,7 @@ export class KycController {
   @ApiBadRequestResponse({ description: 'Liveness spoof detected or face similarity below threshold', type: ErrorResponseDto })
   verifySelfie(@CurrentUser() user: any, @Body() body: VerifySelfieLivenessDto) {
     return this.service.verifySelfieLiveness(
-      body.employeeId || user.employeeId,
+      this.resolveEmployeeId(user, body.employeeId),
       body.selfieBase64,
     );
   }
@@ -159,7 +166,7 @@ export class KycController {
   @ApiBadRequestResponse({ description: 'Invalid IFSC/account or third-party name mismatch', type: ErrorResponseDto })
   verifyBankV2(@CurrentUser() user: any, @Body() body: VerifyBankAccountDto) {
     return this.service.verifyBankAccount(
-      body.employeeId || user.employeeId,
+      this.resolveEmployeeId(user, body.employeeId),
       body.accountNumber,
       body.ifscCode,
       body.mode || BankVerificationMode.IMPS_PENNY_DROP,
@@ -176,7 +183,7 @@ export class KycController {
   })
   @ApiCreatedResponse({ type: VerifyPanResponseDto })
   verifyPanLegacy(@CurrentUser() user: any, @Body() body: VerifyPanDto) {
-    return this.service.verifyPan(body.employeeId || user.employeeId, body.panNumber);
+    return this.service.verifyPan(this.resolveEmployeeId(user, body.employeeId), body.panNumber);
   }
 
   @Post('verify-bank-account')
@@ -186,7 +193,7 @@ export class KycController {
   @ApiCreatedResponse({ type: VerifyBankAccountResponseDto })
   verifyBankAccountLegacy(@CurrentUser() user: any, @Body() body: VerifyBankAccountDto) {
     return this.service.verifyBankAccount(
-      body.employeeId || user.employeeId,
+      this.resolveEmployeeId(user, body.employeeId),
       body.accountNumber,
       body.ifscCode,
       body.mode || BankVerificationMode.IMPS_PENNY_DROP,
@@ -201,7 +208,7 @@ export class KycController {
   })
   @ApiCreatedResponse({ type: SendAadhaarOtpResponseDto })
   sendAadhaarOtp(@CurrentUser() user: any, @Body() body: SendAadhaarOtpDto) {
-    return this.service.sendAadhaarOtp(body.employeeId || user.employeeId, body.aadhaarNumber);
+    return this.service.sendAadhaarOtp(this.resolveEmployeeId(user, body.employeeId), body.aadhaarNumber);
   }
 
   @Post('verify-aadhaar-otp')
@@ -212,7 +219,7 @@ export class KycController {
   @ApiCreatedResponse({ type: VerifyAadhaarOtpResponseDto })
   verifyAadhaarOtp(@CurrentUser() user: any, @Body() body: VerifyAadhaarOtpDto) {
     return this.service.verifyAadhaarOtp(
-      body.employeeId || user.employeeId,
+      this.resolveEmployeeId(user, body.employeeId),
       body.aadhaarNumber,
       body.otp,
     );

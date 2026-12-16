@@ -45,6 +45,7 @@ export class PayrollLoansService {
       where: { id: employeeId },
       include: {
         bankAccounts: { where: { isSalaryAccount: true } },
+        salaryRecords: { orderBy: [{ year: 'desc' }, { month: 'desc' }], take: 1 },
         organization: true,
       },
     });
@@ -74,7 +75,7 @@ export class PayrollLoansService {
 
     let breDecisionLogId: string | undefined;
     let recommendedNbfcCode: string | null = null;
-    let effectiveRate = eligibility.policy.annualInterestRatePercent;
+    const effectiveRate = eligibility.policy.annualInterestRatePercent;
     if (this.breService) {
       const breDecision = await this.breService.evaluateForEmployee({
         employeeId,
@@ -88,7 +89,6 @@ export class PayrollLoansService {
       }
       breDecisionLogId = breDecision.decisionLogId;
       recommendedNbfcCode = breDecision.recommendedNbfcCode;
-      effectiveRate = breDecision.assignedInterestRatePercent || effectiveRate;
     }
 
     const bank = employee.bankAccounts[0];
@@ -105,6 +105,13 @@ export class PayrollLoansService {
     });
 
     const appNumber = `DADA-PL-${Date.now().toString().slice(-6)}`;
+    const now = new Date();
+    const firstEmiDate = new Date(now.getFullYear(), now.getMonth() + 2, 0);
+    const latestSalaryPaise = employee.salaryRecords?.[0]?.monthlyNetPaise;
+    const foirPercentCalculated =
+      latestSalaryPaise && latestSalaryPaise > 0
+        ? Number(((emiDetails.monthlyEmiPaise / latestSalaryPaise) * 100).toFixed(2))
+        : null;
 
     const application = await this.prisma.loanApplication.create({
       data: {
@@ -115,22 +122,22 @@ export class PayrollLoansService {
         productType: 'PAYROLL_LOAN',
         status: ApplicationStatus.SENT_TO_NBFC,
         requestedAmountPaise: data.requestedAmountPaise,
-        approvedAmountPaise: data.requestedAmountPaise,
+        approvedAmountPaise: null,
         tenureMonths: data.tenureMonths,
         interestRatePercent: effectiveRate,
         processingFeePaise: emiDetails.processingFeePaise,
         monthlyEmiPaise: emiDetails.monthlyEmiPaise,
         disbursementAccountNo: bank?.accountNumber || 'XXXX-XXXX-4589',
         disbursementIfsc: bank?.ifscCode || 'HDFC0000123',
-        nbfcApplicationRef: `INCRED-PL-${appNumber}`,
+        nbfcApplicationRef: null,
         payrollLoanDetails: {
           create: {
             purpose: data.purpose,
-            creditBureauScore: 760,
-            foirPercentCalculated: 22.5,
+            creditBureauScore: null,
+            foirPercentCalculated,
             totalInterestPaise: emiDetails.totalInterestPaise,
             totalRepaymentPaise: emiDetails.totalRepaymentPaise,
-            firstEmiDate: new Date('2026-12-31'),
+            firstEmiDate,
           },
         },
         statusHistory: {

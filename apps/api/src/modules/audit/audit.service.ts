@@ -6,8 +6,10 @@ import { PaginationQuery, parsePagination, formatPaginatedResult } from '../../c
 export class AuditService {
   constructor(private prisma: PrismaService) {}
 
-  async findAll(organizationId?: string, query?: PaginationQuery) {
-    const where = organizationId ? { organizationId } : {};
+  async findAll(organizationId?: string, query?: PaginationQuery, resourceType?: string) {
+    const where: any = {};
+    if (organizationId) where.organizationId = organizationId;
+    if (resourceType) where.resourceType = resourceType;
     const parsed = parsePagination(query, {
       allowedSortFields: ['createdAt', 'action', 'resourceType'],
       defaultSortBy: 'createdAt',

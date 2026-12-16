@@ -328,7 +328,7 @@ export class MeriPehchaanDigiLockerAdapter implements KycProviderPort {
     ifscCode: string;
   }): Promise<PennyDropResult> {
     throw new BadRequestException(
-      'MeriPehchaanDigiLockerAdapter handles DigiLocker Aadhaar e-KYC only; configure RazorpayX/Setu bank verification.',
+      'MeriPehchaanDigiLockerAdapter handles DigiLocker Aadhaar e-KYC only; configure Digio/Setu bank verification.',
     );
   }
 

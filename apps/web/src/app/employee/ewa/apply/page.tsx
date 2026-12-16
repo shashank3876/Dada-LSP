@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Zap, ShieldCheck, AlertCircle, ArrowRight } from 'lucide-react';
+import { calculateAprPercent } from '@dada/contracts';
 import { apiRequest } from '@/lib/api';
 import { formatINR } from '@/lib/utils';
 import {
@@ -107,8 +108,21 @@ export default function EwaApplyPage() {
 
   const maxPaise = eligibility?.availableEwaPaise || 0;
   const maxRupees = maxPaise / 100;
-  const feeRupees = 99;
+  const feePaise = eligibility?.policy?.convenienceFeePaise ?? 9900;
+  const feeRupees = Math.round(feePaise / 100);
   const netPayout = Math.max(0, withdrawAmount - feeRupees);
+  const indicativeApr = calculateAprPercent({
+    principalPaise: withdrawAmount * 100,
+    tenureMonths: 1,
+    monthlyEmiPaise: withdrawAmount * 100,
+    processingFeePaise: feePaise,
+  });
+  const now = new Date();
+  const nextPaydayLabel = new Date(now.getFullYear(), now.getMonth() + 1, 0).toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
 
   return (
     <div className="max-w-2xl mx-auto space-y-8">
@@ -166,8 +180,12 @@ export default function EwaApplyPage() {
               <span className="font-semibold">{formatINR(withdrawAmount * 100)}</span>
             </div>
             <div className="flex justify-between text-slate-600">
-              <span>Platform Technology Fee:</span>
-              <span className="font-semibold text-emerald-600">Flat ₹99</span>
+              <span>Lender Processing Fee (disclosed in KFS):</span>
+              <span className="font-semibold text-emerald-600">Flat ₹{feeRupees}</span>
+            </div>
+            <div className="flex justify-between text-slate-600">
+              <span>Indicative Annual Percentage Rate (APR):</span>
+              <span className="font-semibold text-amber-700">{indicativeApr}% p.a.</span>
             </div>
             <div className="border-t border-slate-200 pt-2 flex justify-between font-bold text-dada-950 text-sm">
               <span>Net Disbursement to Salary Account:</span>
@@ -175,7 +193,7 @@ export default function EwaApplyPage() {
             </div>
             <div className="flex justify-between text-slate-500 text-[11px] pt-1">
               <span>Repayment Date:</span>
-              <span>Next Salary Day (30 Nov 2026 via Payroll Deduction)</span>
+              <span>Next Payday ({nextPaydayLabel})</span>
             </div>
           </div>
 
@@ -183,9 +201,9 @@ export default function EwaApplyPage() {
           <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-start gap-2.5">
             <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
             <div className="space-y-1">
-              <div className="font-bold">Compliant NBFC Direct Transfer</div>
+              <div className="font-bold">Compliant Direct Bank-to-Bank Lender Transfer</div>
               <p className="text-[11px] leading-relaxed text-emerald-800">
-                MintBridge facilitates initial verification only. The partner NBFC (InCred Financial Services Ltd) sanctions and transfers funds directly to your verified HDFC salary account.
+                MintBridge facilitates initial eligibility verification only. The partnered Regulated Entity (InCred Financial Services Ltd) underwrites, issues the Key Fact Statement (KFS), and transfers funds directly from its bank account to your verified salary bank account.
               </p>
             </div>
           </div>

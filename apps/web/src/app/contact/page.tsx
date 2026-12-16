@@ -270,41 +270,69 @@ export default function ContactPage() {
               Statutory Grievance Redressal Mechanism
             </h2>
             <p className="text-xs text-slate-600">
-              In accordance with Reserve Bank of India (Digital Lending) Guidelines, 2022.
+              In accordance with Reserve Bank of India (Digital Lending) Directions, 2025.
             </p>
           </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-xs text-slate-700">
           <div className="p-5 bg-white rounded-xl border border-slate-200 space-y-2">
-            <span className="font-extrabold text-amber-700 uppercase tracking-wider block text-[10px]">Level 1: Helpdesk</span>
-            <div className="font-bold text-sm text-slate-900">Customer Support Desk</div>
+            <span className="font-extrabold text-amber-700 uppercase tracking-wider block text-[10px]">Level 1: Platform (LSP) Helpdesk</span>
+            <div className="font-bold text-sm text-slate-900">MintBridge Nodal Support &amp; GRO</div>
+            <p className="text-slate-600">Nodal Officer: Mr. Rajeshwar Rao, Principal Compliance Officer</p>
             <p className="text-slate-600">Email: {SITE_CONFIG.supportEmail}</p>
             <p className="text-slate-600">Phone: {SITE_CONFIG.phone.display}</p>
-            <p className="text-slate-500">Response turnaround: 24 to 48 business hours.</p>
+            <p className="text-slate-500">Response turnaround: 24–48 hours (GRO SLA: max 7 business days).</p>
           </div>
 
           <div className="p-5 bg-white rounded-xl border border-slate-200 space-y-2">
-            <span className="font-extrabold text-amber-700 uppercase tracking-wider block text-[10px]">Level 2: Escalation</span>
-            <div className="font-bold text-sm text-slate-900">Grievance Redressal Officer (GRO)</div>
-            <p className="text-slate-600">Officer: Mr. Rajeshwar Rao, Principal Compliance Officer</p>
-            <p className="text-slate-600">Email: {SITE_CONFIG.supportEmail} (Subject: Attn GRO)</p>
-            <p className="text-slate-500">Resolution SLA: Maximum 7 business days.</p>
+            <span className="font-extrabold text-amber-700 uppercase tracking-wider block text-[10px]">Level 2: Regulated Entity (Lender)</span>
+            <div className="font-bold text-sm text-slate-900">{SITE_CONFIG.nbfcPartners[0].name}</div>
+            <p className="text-slate-600">RBI Reg: {SITE_CONFIG.nbfcPartners[0].rbiReg}</p>
+            <p className="text-slate-600">Lender GRO Email: {SITE_CONFIG.nbfcPartners[0].grievanceEmail}</p>
+            <div className="flex flex-col gap-1 pt-1">
+              <a
+                href={SITE_CONFIG.nbfcPartners[0].website}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-bold text-amber-700 hover:underline inline-flex items-center gap-1"
+              >
+                <span>Lender Official Website</span>
+                <ExternalLink className="w-3 h-3" />
+              </a>
+              <a
+                href={SITE_CONFIG.nbfcPartners[0].dlaDisclosureUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-bold text-amber-700 hover:underline inline-flex items-center gap-1"
+              >
+                <span>Lender DLA/LSP Disclosure</span>
+                <ExternalLink className="w-3 h-3" />
+              </a>
+            </div>
           </div>
 
           <div className="p-5 bg-white rounded-xl border border-slate-200 space-y-2">
-            <span className="font-extrabold text-amber-700 uppercase tracking-wider block text-[10px]">Level 3: Regulatory</span>
-            <div className="font-bold text-sm text-slate-900">RBI Ombudsman Scheme</div>
+            <span className="font-extrabold text-amber-700 uppercase tracking-wider block text-[10px]">Level 3: Regulatory Escalation</span>
+            <div className="font-bold text-sm text-slate-900">RBI Ombudsman &amp; Sachet</div>
             <p className="text-slate-600">
-              If the complaint is not resolved within 30 days, borrowers may lodge a complaint with the Reserve Bank of India:
+              If the complaint is not resolved within 30 days, borrowers may escalate via RBI portals:
             </p>
             <a
-              href="https://cms.rbi.org.in"
+              href={SITE_CONFIG.rbiPortals.cms}
               target="_blank"
               rel="noopener noreferrer"
               className="font-bold text-amber-700 hover:underline block pt-1"
             >
-              https://cms.rbi.org.in →
+              RBI CMS Portal (cms.rbi.org.in) →
+            </a>
+            <a
+              href={SITE_CONFIG.rbiPortals.sachet}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-bold text-amber-700 hover:underline block"
+            >
+              RBI Sachet Portal (sachet.rbi.org.in) →
             </a>
           </div>
         </div>

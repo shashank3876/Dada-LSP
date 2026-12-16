@@ -98,11 +98,16 @@ export class NbfcController {
   submitToIncred(
     @Param('applicationId') applicationId: string,
     @Body() body: IncredSubmitDto,
+    @CurrentUser() user: any,
   ) {
-    return this.service.submitToIncred(applicationId, {
-      ...body,
-      residenceType: body.residenceType as IncredResidenceType | undefined,
-    });
+    return this.service.submitToIncred(
+      applicationId,
+      {
+        ...body,
+        residenceType: body.residenceType as IncredResidenceType | undefined,
+      },
+      user,
+    );
   }
 
   @Post('incred/applications/:applicationId/submit-async')
@@ -114,11 +119,16 @@ export class NbfcController {
   submitToIncredAsync(
     @Param('applicationId') applicationId: string,
     @Body() body: IncredSubmitDto,
+    @CurrentUser() user: any,
   ) {
-    return this.service.enqueueIncredSubmit(applicationId, {
-      ...body,
-      residenceType: body.residenceType as IncredResidenceType | undefined,
-    });
+    return this.service.enqueueIncredSubmit(
+      applicationId,
+      {
+        ...body,
+        residenceType: body.residenceType as IncredResidenceType | undefined,
+      },
+      user,
+    );
   }
 
   @Get('incred/applications/:applicationId/status')
@@ -135,8 +145,8 @@ export class NbfcController {
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Generate a fresh 180-second InCred Web Journey SSO login link' })
   @ApiOkResponse({ description: 'InCred direct web journey URL and TTL' })
-  getIncredLoginLink(@Param('applicationId') applicationId: string) {
-    return this.service.getIncredLoginLink(applicationId);
+  getIncredLoginLink(@Param('applicationId') applicationId: string, @CurrentUser() user: any) {
+    return this.service.getIncredLoginLink(applicationId, user);
   }
 
   @Post('simulate-action')

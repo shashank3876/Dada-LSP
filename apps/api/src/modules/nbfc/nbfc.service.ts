@@ -459,7 +459,7 @@ export class NbfcService implements OnModuleInit {
               data: {
                 loanId: loan.id,
                 installmentNumber: i,
-                dueDate: new Date(2026, 10 + i, 30),
+                dueDate: new Date(disbursedDate.getFullYear(), disbursedDate.getMonth() + i + 1, 0),
                 principalPaise: Math.round(loan.principalPaise / tenure),
                 interestPaise: Math.round((loan.totalRepayablePaise - loan.principalPaise) / tenure),
                 totalDuePaise: loan.monthlyEmiPaise,
@@ -599,9 +599,20 @@ export class NbfcService implements OnModuleInit {
     return this.incredAdapter;
   }
 
+  private assertApplicationAccess(app: { employeeId: string; organizationId: string }, user?: any) {
+    if (!user) return;
+    if (user.role === 'EMPLOYEE' && app.employeeId !== user.employeeId) {
+      throw new ForbiddenException('Access denied: You can only manage your own applications.');
+    }
+    if (user.role?.startsWith('HR_') && app.organizationId !== user.organizationId) {
+      throw new ForbiddenException('Access denied: Application belongs to another organization.');
+    }
+  }
+
   private async loadAndValidateIncredContext(
     applicationId: string,
     pincodeOverride?: string,
+    user?: any,
   ) {
     const app = await this.prisma.loanApplication.findUnique({
       where: { id: applicationId },
@@ -618,6 +629,7 @@ export class NbfcService implements OnModuleInit {
     if (!app) {
       throw new NotFoundException(`Application ${applicationId} not found.`);
     }
+    this.assertApplicationAccess(app, user);
     if (app.productType !== 'PAYROLL_LOAN') {
       throw new BadRequestException(
         'InCred PL_OMNI only supports PAYROLL_LOAN products. EWA applications must route to an EWA-enabled NBFC.',
@@ -668,6 +680,7 @@ export class NbfcService implements OnModuleInit {
       bureauConsentAt?: string;
       skipDedupe?: boolean;
     },
+    user?: any,
   ) {
     if (!input?.unmaskedPan || !/^[A-Za-z]{5}[0-9]{4}[A-Za-z]$/.test(input.unmaskedPan.trim())) {
       throw new BadRequestException('Valid 10-character PAN is required.');
@@ -676,7 +689,7 @@ export class NbfcService implements OnModuleInit {
       throw new BadRequestException('Explicit Equifax credit bureau consent is required.');
     }
 
-    const { app } = await this.loadAndValidateIncredContext(applicationId, input.pincode);
+    const { app } = await this.loadAndValidateIncredContext(applicationId, input.pincode, user);
 
     if (!this.outboxQueue) {
       const result = await this.submitToIncred(applicationId, input);
@@ -789,10 +802,11 @@ export class NbfcService implements OnModuleInit {
       bureauConsentAt?: string;
       skipDedupe?: boolean;
     },
+    user?: any,
   ): Promise<IncredSubmitAndPollResult> {
     const adapter = this.getIncredAdapter();
     const { app, emp, pincode, dateOfBirth, netMonthlySalaryInr, gender } =
-      await this.loadAndValidateIncredContext(applicationId, input.pincode);
+      await this.loadAndValidateIncredContext(applicationId, input.pincode, user);
 
     // Settled state guard: already APPROVED with offers
     if (
@@ -1096,13 +1110,14 @@ export class NbfcService implements OnModuleInit {
   /**
    * Generates a fresh 180-second InCred Web Journey SSO Login Link for an initiated application.
    */
-  async getIncredLoginLink(applicationId: string) {
+  async getIncredLoginLink(applicationId: string, user?: any) {
     const app = await this.prisma.loanApplication.findUnique({
       where: { id: applicationId },
     });
     if (!app) {
       throw new NotFoundException(`Application ${applicationId} not found.`);
     }
+    this.assertApplicationAccess(app, user);
     if (!app.nbfcApplicationRef) {
       throw new BadRequestException(
         'Application has not been initiated with InCred yet (missing nbfcApplicationRef).',
@@ -1383,6 +1398,10 @@ export class NbfcService implements OnModuleInit {
           app.monthlyEmiPaise || Math.round(principalPaise / Math.max(tenure, 1));
         const totalRepayablePaise =
           app.payrollLoanDetails?.totalRepaymentPaise || monthlyEmiPaise * tenure;
+        const utrNumber =
+          (payload as any).UTR_NUMBER ||
+          (payload as any).UTR ||
+          `INCRED-${payload.APPLICATION_ID}`;
 
         await this.prisma.$transaction(async (tx) => {
           const loan = await tx.loan.create({
@@ -1399,11 +1418,27 @@ export class NbfcService implements OnModuleInit {
               totalRepayablePaise,
               totalPaidPaise: 0,
               outstandingPaise: totalRepayablePaise,
-              disbursementUtr: `INCRED-${payload.APPLICATION_ID}`,
+              disbursementUtr: utrNumber,
               disbursedAt,
               status: 'ACTIVE',
             },
           });
+
+          const totalInterestPaise = Math.max(0, totalRepayablePaise - principalPaise);
+          for (let i = 1; i <= tenure; i++) {
+            await tx.repaymentSchedule.create({
+              data: {
+                loanId: loan.id,
+                installmentNumber: i,
+                dueDate: new Date(disbursedAt.getFullYear(), disbursedAt.getMonth() + i + 1, 0),
+                principalPaise: Math.round(principalPaise / tenure),
+                interestPaise: Math.round(totalInterestPaise / tenure),
+                totalDuePaise: monthlyEmiPaise,
+                paidPaise: 0,
+                status: 'PENDING',
+              },
+            });
+          }
 
           await tx.loanApplication.update({
             where: { id: app.id },

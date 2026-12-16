@@ -235,7 +235,7 @@ describe('LoanApplicationsService - Multi-Tenant Isolation & State Machine Valid
       ).rejects.toThrow('Already disbursed (terminal state)');
     });
 
-    it('requires DADA_ADMIN manual override to provide explicit audit remarks (> 15 chars)', async () => {
+    it('blocks DADA_ADMIN (LSP) from approving or disbursing loans under RBI Digital Lending Directions, 2025', async () => {
       const adminUser = {
         id: 'user-admin',
         role: 'DADA_ADMIN',
@@ -246,16 +246,25 @@ describe('LoanApplicationsService - Multi-Tenant Isolation & State Machine Valid
         status: ApplicationStatus.SENT_TO_NBFC,
       });
 
-      // Attempting manual approval with short remarks throws
       await expect(
-        service.transitionStatus('app-1', ApplicationStatus.APPROVED, adminUser, 'too short'),
-      ).rejects.toThrow('Manual NBFC approval/disbursement override requires an explicit audit reason of at least 15 characters');
+        service.transitionStatus('app-1', ApplicationStatus.APPROVED, adminUser, 'Attempted LSP approval override'),
+      ).rejects.toThrow('Final lending approval and disbursement authority rests exclusively with partner NBFCs');
+
+      mockPrisma.loanApplication.findUnique.mockResolvedValue({
+        id: 'app-2',
+        status: ApplicationStatus.DISBURSEMENT_PENDING,
+        loan: null,
+      });
+
+      await expect(
+        service.transitionStatus('app-2', ApplicationStatus.DISBURSED, adminUser, 'Attempted LSP disbursement override'),
+      ).rejects.toThrow('Final lending approval and disbursement authority rests exclusively with partner NBFCs');
     });
 
-    it('records AuditEvent and DADA_ADMIN_OVERRIDE on authorized manual exception', async () => {
-      const adminUser = {
-        id: 'user-admin',
-        role: 'DADA_ADMIN',
+    it('allows NBFC_UNDERWRITER (RE) to approve an application and records changedByRole', async () => {
+      const nbfcUnderwriter = {
+        id: 'user-nbfc-1',
+        role: 'NBFC_UNDERWRITER',
       };
 
       mockPrisma.loanApplication.findUnique.mockResolvedValue({
@@ -265,25 +274,15 @@ describe('LoanApplicationsService - Multi-Tenant Isolation & State Machine Valid
       });
       mockPrisma.loanApplication.update.mockResolvedValue({ id: 'app-1', status: ApplicationStatus.APPROVED });
 
-      const auditReason = 'Regulatory audit exception confirmed by InCred Finance credit officer';
-      await service.transitionStatus('app-1', ApplicationStatus.APPROVED, adminUser, auditReason);
+      await service.transitionStatus('app-1', ApplicationStatus.APPROVED, nbfcUnderwriter, 'Underwriting approved by InCred credit officer');
 
-      expect(mockPrisma.auditEvent.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: expect.objectContaining({
-            action: 'DADA_ADMIN_MANUAL_OVERRIDE_EXCEPTION',
-            resourceType: 'LOAN_APPLICATION',
-            resourceId: 'app-1',
-          }),
-        }),
-      );
       expect(mockPrisma.loanApplication.update).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({
             status: ApplicationStatus.APPROVED,
             statusHistory: {
               create: expect.objectContaining({
-                changedByRole: 'DADA_ADMIN_OVERRIDE',
+                changedByRole: 'NBFC_UNDERWRITER',
               }),
             },
           }),

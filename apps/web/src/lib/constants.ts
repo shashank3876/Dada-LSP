@@ -62,8 +62,21 @@ export const SITE_CONFIG = {
     regRef: 'LSP/IN/2026/0488',
   },
   
-  // Regulatory Partners
+  // Regulatory Portals & Partners
+  rbiPortals: {
+    cms: 'https://cms.rbi.org.in',
+    sachet: 'https://sachet.rbi.org.in',
+  },
+
   nbfcPartners: [
-    { name: 'InCred Financial Services Ltd', rbiReg: 'N-13.02186' },
+    {
+      name: 'InCred Financial Services Ltd',
+      rbiReg: 'N-13.02186',
+      website: 'https://www.incred.com',
+      dlaDisclosureUrl: 'https://www.incred.com/digital-lending-partners/',
+      grievanceOfficer: 'Grievance Redressal Officer, InCred Financial Services Ltd',
+      grievanceEmail: 'care@incred.com',
+      coolingOffDays: 3,
+    },
   ],
 };

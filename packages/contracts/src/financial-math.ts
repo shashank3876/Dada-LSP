@@ -129,6 +129,69 @@ export function calculateEwaEligibility(input: EwaCalculationInput): EwaCalculat
   };
 }
 
+export interface AprCalculationInput {
+  principalPaise: number;
+  tenureMonths: number;
+  monthlyEmiPaise?: number;
+  totalRepaymentPaise?: number;
+  processingFeePaise?: number;
+  gstOnFeePaise?: number;
+}
+
+/**
+ * Computes annualized percentage rate (APR %) using RBI KFS Annexure A IRR methodology,
+ * factoring in upfront processing fees + GST deducted from net disbursement.
+ */
+export function calculateAprPercent(input: AprCalculationInput): number {
+  const {
+    principalPaise,
+    tenureMonths,
+    monthlyEmiPaise,
+    totalRepaymentPaise,
+    processingFeePaise = 0,
+    gstOnFeePaise = 0,
+  } = input;
+
+  const upfrontFeesPaise = processingFeePaise + gstOnFeePaise;
+  const netDisbursedPaise = principalPaise - upfrontFeesPaise;
+
+  if (principalPaise <= 0 || tenureMonths <= 0 || netDisbursedPaise <= 0) {
+    return 0;
+  }
+
+  const pmt =
+    monthlyEmiPaise ?? Math.round((totalRepaymentPaise ?? principalPaise) / tenureMonths);
+
+  if (pmt * tenureMonths <= netDisbursedPaise) {
+    return 0;
+  }
+
+  if (tenureMonths === 1) {
+    const monthlyRate = (pmt - netDisbursedPaise) / netDisbursedPaise;
+    return Number((monthlyRate * 12 * 100).toFixed(2));
+  }
+
+  let low = 0;
+  let high = 5;
+  for (let iter = 0; iter < 60; iter++) {
+    const mid = (low + high) / 2;
+    let pv = 0;
+    let discountFactor = 1;
+    for (let k = 1; k <= tenureMonths; k++) {
+      discountFactor *= 1 + mid;
+      pv += pmt / discountFactor;
+    }
+    if (pv > netDisbursedPaise) {
+      low = mid;
+    } else {
+      high = mid;
+    }
+  }
+
+  const monthlyIrr = (low + high) / 2;
+  return Number((monthlyIrr * 12 * 100).toFixed(2));
+}
+
 export interface PayrollLoanEmiInput {
   principalPaise: number;
   annualInterestRatePercent: number;
@@ -142,6 +205,7 @@ export interface PayrollLoanEmiResult {
   totalRepaymentPaise: number;
   processingFeePaise: number;
   principalPaise: number;
+  aprPercent: number;
 }
 
 /**
@@ -158,12 +222,19 @@ export function calculatePayrollLoanEmi(input: PayrollLoanEmiInput): PayrollLoan
   if (annualInterestRatePercent <= 0) {
     // 0% interest edge case
     const monthlyEmiPaise = Math.ceil(principalPaise / tenureMonths);
+    const processingFeePaise = Math.round((principalPaise * processingFeePercent) / 100);
     return {
       monthlyEmiPaise,
       totalInterestPaise: 0,
       totalRepaymentPaise: principalPaise,
-      processingFeePaise: Math.round((principalPaise * processingFeePercent) / 100),
+      processingFeePaise,
       principalPaise,
+      aprPercent: calculateAprPercent({
+        principalPaise,
+        tenureMonths,
+        monthlyEmiPaise,
+        processingFeePaise,
+      }),
     };
   }
 
@@ -181,6 +252,12 @@ export function calculatePayrollLoanEmi(input: PayrollLoanEmiInput): PayrollLoan
   const totalRepaymentPaise = monthlyEmiPaise * n;
   const totalInterestPaise = totalRepaymentPaise - principalPaise;
   const processingFeePaise = Math.round((principalPaise * processingFeePercent) / 100);
+  const aprPercent = calculateAprPercent({
+    principalPaise,
+    tenureMonths,
+    monthlyEmiPaise,
+    processingFeePaise,
+  });
 
   return {
     monthlyEmiPaise,
@@ -188,6 +265,7 @@ export function calculatePayrollLoanEmi(input: PayrollLoanEmiInput): PayrollLoan
     totalRepaymentPaise,
     processingFeePaise,
     principalPaise,
+    aprPercent,
   };
 }
 

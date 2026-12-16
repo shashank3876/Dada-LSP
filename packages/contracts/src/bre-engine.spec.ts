@@ -76,9 +76,10 @@ describe('In-House BRE & Identity Utilities (FinBox Replacement)', () => {
     expect(res.maxEligibleAmountPaise).toBe(18000000);
     expect(res.assignedInterestRatePercent).toBe(14.5);
     expect(res.recommendedNbfcCode).toBe('APEX_CAPITAL');
+    expect(res.matchedNbfcCodes).toEqual(['APEX_CAPITAL', 'DMI_FINANCE']);
   });
 
-  it('flags MANUAL_REVIEW when name match is fuzzy (75%) and adjusts Near-Prime pricing', () => {
+  it('flags MANUAL_REVIEW when name match is fuzzy (75%) without applying LSP risk-pricing markup', () => {
     const res = evaluateBreDecision({
       productType: ProductType.PAYROLL_LOAN,
       employmentStatus: EmploymentStatus.CONFIRMED,
@@ -93,15 +94,44 @@ describe('In-House BRE & Identity Utilities (FinBox Replacement)', () => {
       isDuplicateIdentityHash: false,
       monthlyNetSalaryPaise: 6000000,
       internalActiveEmisPaise: 0,
-      creditBureauScore: 715, // Near-prime (+1.5%)
+      creditBureauScore: 715,
       ewaPolicy: defaultEwaPolicy,
       payrollLoanPolicy: defaultPlPolicy,
     });
 
     expect(res.outcome).toBe(BreDecisionOutcome.MANUAL_REVIEW);
     expect(res.riskTier).toBe(BreRiskTier.NEAR_PRIME);
-    expect(res.assignedInterestRatePercent).toBe(16);
+    expect(res.assignedInterestRatePercent).toBe(14.5);
     expect(res.manualReviewReasons.length).toBeGreaterThan(0);
+  });
+
+  it('defers credit bureau evaluation to RE without fabricating a synthetic score', () => {
+    const res = evaluateBreDecision({
+      productType: ProductType.PAYROLL_LOAN,
+      requestedAmountPaise: 10000000,
+      employmentStatus: EmploymentStatus.CONFIRMED,
+      serviceTenureMonths: 12,
+      onboardingStatus: OnboardingStepStatus.KYC_VERIFIED,
+      aadhaarPanLinked: true,
+      panNameMatchScore: 100,
+      aadhaarNameMatchScore: 95,
+      faceMatchScore: 92,
+      livenessScore: 98,
+      bankNameMatchScore: 96,
+      isDuplicateIdentityHash: false,
+      monthlyNetSalaryPaise: 6000000,
+      internalActiveEmisPaise: 0,
+      ewaPolicy: defaultEwaPolicy,
+      payrollLoanPolicy: defaultPlPolicy,
+      availableNbfcCodes: ['INCRED_FINANCE', 'APEX_CAPITAL'],
+    });
+
+    expect(res.outcome).toBe(BreDecisionOutcome.APPROVED);
+    expect(res.matchedNbfcCodes).toEqual(['INCRED_FINANCE', 'APEX_CAPITAL']);
+    const bureauDeferredRule = res.rulesTrace.find((r) => r.ruleCode === 'BUREAU_DEFERRED_TO_RE');
+    expect(bureauDeferredRule).toBeDefined();
+    expect(bureauDeferredRule?.outcome).toBe('PASS');
+    expect(bureauDeferredRule?.actualValue).toBe('DEFERRED_TO_RE');
   });
 
   it('hard-rejects duplicate identity hash or unverified KYC', () => {

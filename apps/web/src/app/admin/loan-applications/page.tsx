@@ -291,7 +291,7 @@ export default function AdminApplicationsPage() {
             <form onSubmit={handleOverrideTransition} className="space-y-3 pt-2 border-t border-slate-100 text-xs">
               <div className="p-2.5 rounded-lg bg-purple-50 border border-purple-200 text-purple-950 text-[11px]">
                 <ShieldAlert className="w-4 h-4 text-purple-700 inline mr-1" />
-                Administrative manual overrides require a mandatory audit justification (min 15 chars).
+                Under RBI Digital Lending Directions, 2025, LSP Admins cannot approve or disburse loans (only operational routing or cancellation with a 15+ char audit justification is permitted).
               </div>
 
               <div>

@@ -98,7 +98,7 @@ export class BreService {
       externalAaOrBureauEmisPaise: latestAa?.detectedExternalEmisPaise ?? 0,
       aaAvgSalaryCreditPaise: latestAa?.avgMonthlySalaryPaise ?? undefined,
       aaChequeBounceCount6m: latestAa?.chequeBounceCount6m ?? undefined,
-      creditBureauScore: params.creditBureauScore ?? 765,
+      creditBureauScore: params.creditBureauScore,
       bureauMaxDpdLast12m: 0,
       ewaPolicy: {
         maxEwaPercentage: policy.maxEwaPercentage,

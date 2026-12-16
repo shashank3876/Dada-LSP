@@ -71,6 +71,13 @@ export class KycVaultService {
     const authTag = cipher.getAuthTag();
     const sha256Checksum = crypto.createHash('sha256').update(params.plaintext).digest('hex');
 
+    const region = process.env.AWS_REGION || 'ap-south-1';
+    if (process.env.NODE_ENV === 'production' && !region.startsWith('ap-south-')) {
+      throw new BadGatewayException(
+        'RBI Data Localization Policy: KYC vault storage must reside in an India region (ap-south-1 / ap-south-2).',
+      );
+    }
+
     const requestedDriver = (process.env.KYC_VAULT_DRIVER || 'LOCAL_ENCRYPTED').toUpperCase();
     const objectKey = `kyc-vault/${params.employeeId}/${params.artifactType}_${Date.now()}.enc`;
     let effectiveDriver = 'LOCAL_ENCRYPTED';

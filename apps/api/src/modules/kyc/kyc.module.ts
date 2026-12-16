@@ -7,6 +7,7 @@ import { SandboxKycAdapter } from './providers/sandbox-kyc.adapter';
 import { SetuKycAdapter } from './providers/setu-kyc.adapter';
 import { KarzaKycAdapter } from './providers/karza-kyc.adapter';
 import { MeriPehchaanDigiLockerAdapter } from './providers/meripehchaan-digilocker.adapter';
+import { DigioKycAdapter } from './providers/digio-kyc.adapter';
 import { KycProviderRouterService } from './providers/kyc-provider-router.service';
 
 @Module({
@@ -18,6 +19,7 @@ import { KycProviderRouterService } from './providers/kyc-provider-router.servic
     SetuKycAdapter,
     KarzaKycAdapter,
     MeriPehchaanDigiLockerAdapter,
+    DigioKycAdapter,
     KycProviderRouterService,
     PrismaService,
   ],

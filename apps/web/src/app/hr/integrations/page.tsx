@@ -20,7 +20,6 @@ const SUPPORTED_INDIAN_HRMS = [
   { code: 'GREYTHR', label: 'greytHR' },
   { code: 'HRONE', label: 'HROne' },
   { code: 'ZOHO_PEOPLE', label: 'Zoho People' },
-  { code: 'RAZORPAYX_PAYROLL', label: 'RazorpayX Payroll' },
   { code: 'SAP_SUCCESSFACTORS', label: 'SAP SuccessFactors' },
   { code: 'WORKDAY', label: 'Workday' },
 ];

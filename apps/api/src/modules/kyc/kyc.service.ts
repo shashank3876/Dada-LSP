@@ -2,6 +2,7 @@ import * as crypto from 'crypto';
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -25,6 +26,10 @@ export class KycService {
     private readonly vault: KycVaultService,
     private readonly providerRouter: KycProviderRouterService,
   ) {}
+
+  private get vaultTtlDays(): number {
+    return Math.max(1, Number(process.env.KYC_VAULT_TTL_DAYS || 7));
+  }
 
   private async ensureEmployee(employeeId: string) {
     if (!employeeId) {
@@ -207,6 +212,7 @@ export class KycService {
         'utf8',
       ),
       mimeType: 'application/json',
+      ttlDays: this.vaultTtlDays,
     });
 
     await this.prisma.employeeIdentityHash.upsert({
@@ -385,6 +391,7 @@ export class KycService {
       artifactType: 'DIGILOCKER_EAADHAAR_XML',
       plaintext: dlResult.signedXmlBuffer,
       mimeType: 'application/xml',
+      ttlDays: this.vaultTtlDays,
     });
 
     if (dlResult.photoBase64) {
@@ -393,6 +400,7 @@ export class KycService {
         artifactType: 'AADHAAR_PHOTO',
         plaintext: Buffer.from(dlResult.photoBase64, 'utf8'),
         mimeType: 'text/plain',
+        ttlDays: this.vaultTtlDays,
       });
     }
 
@@ -503,6 +511,7 @@ export class KycService {
       artifactType: 'SELFIE_FRAME',
       plaintext: Buffer.from(cleanSelfie, 'utf8'),
       mimeType: 'text/plain',
+      ttlDays: this.vaultTtlDays,
     });
 
     const nextStatus =
@@ -702,6 +711,11 @@ export class KycService {
   // Legacy Demo Endpoints (Preserved for Backwards Compatibility)
   // ===========================================================================
   async sendAadhaarOtp(employeeId: string, aadhaarNumber: string) {
+    if (process.env.NODE_ENV === 'production' || process.env.NODE_ENV === 'staging') {
+      throw new ForbiddenException(
+        'Legacy simulated Aadhaar OTP is disabled in production and staging environments. Use MeitY DigiLocker OAuth 2.0.',
+      );
+    }
     if (!aadhaarNumber || aadhaarNumber.replace(/\s+/g, '').length !== 12) {
       throw new BadRequestException('Aadhaar must be a 12-digit number');
     }
@@ -714,6 +728,11 @@ export class KycService {
   }
 
   async verifyAadhaarOtp(employeeId: string, aadhaarNumber: string, otp: string) {
+    if (process.env.NODE_ENV === 'production' || process.env.NODE_ENV === 'staging') {
+      throw new ForbiddenException(
+        'Legacy simulated Aadhaar OTP is disabled in production and staging environments. Use MeitY DigiLocker OAuth 2.0.',
+      );
+    }
     if (otp !== '123456') {
       throw new BadRequestException('Invalid OTP. Please enter demo OTP: 123456');
     }

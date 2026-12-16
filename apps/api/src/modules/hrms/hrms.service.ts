@@ -15,7 +15,6 @@ const KNIT_SUPPORTED_PROVIDERS = [
   'GREYTHR',
   'HRONE',
   'ZOHO_PEOPLE',
-  'RAZORPAYX_PAYROLL',
   'SAP_SUCCESSFACTORS',
   'WORKDAY',
 ];
@@ -27,7 +26,7 @@ export class HrmsService {
   constructor(
     private prisma: PrismaService,
     @Optional() private knitAdapter?: KnitHrmsAdapter,
-  ) {}
+  ) { }
 
   private get adapter(): KnitHrmsAdapter {
     if (!this.knitAdapter) {
@@ -150,26 +149,26 @@ export class HrmsService {
 
     const integration = existing
       ? await this.prisma.hRMSIntegration.update({
-          where: { id: existing.id },
-          data: {
-            provider: normalizedProvider,
-            apiUrl: `knit://${payload.integrationId.trim()}`,
-            status: 'CONNECTED',
-            lastSyncStatus: 'SYNC_QUEUED',
-            syncErrorLog: null,
-            autoSyncDaily: true,
-          },
-        })
+        where: { id: existing.id },
+        data: {
+          provider: normalizedProvider,
+          apiUrl: `knit://${payload.integrationId.trim()}`,
+          status: 'CONNECTED',
+          lastSyncStatus: 'SYNC_QUEUED',
+          syncErrorLog: null,
+          autoSyncDaily: true,
+        },
+      })
       : await this.prisma.hRMSIntegration.create({
-          data: {
-            organizationId,
-            provider: normalizedProvider,
-            apiUrl: `knit://${payload.integrationId.trim()}`,
-            status: 'CONNECTED',
-            lastSyncStatus: 'SYNC_QUEUED',
-            autoSyncDaily: true,
-          },
-        });
+        data: {
+          organizationId,
+          provider: normalizedProvider,
+          apiUrl: `knit://${payload.integrationId.trim()}`,
+          status: 'CONNECTED',
+          lastSyncStatus: 'SYNC_QUEUED',
+          autoSyncDaily: true,
+        },
+      });
 
     const syncJob = await this.adapter.startSync(payload.integrationId.trim());
 
@@ -371,10 +370,10 @@ export class HrmsService {
     const recordId = payload?.recordId ? String(payload.recordId).trim() : undefined;
     const knitIntegrationId = String(
       integrationIdHeader ||
-        payload?.integrationId ||
-        payload?.event?.integrationId ||
-        payload?.integrationDetails?.id ||
-        '',
+      payload?.integrationId ||
+      payload?.event?.integrationId ||
+      payload?.integrationDetails?.id ||
+      '',
     ).trim();
 
     // Always acknowledge Knit heartbeat / synthetic test pings with HTTP 200
@@ -465,7 +464,7 @@ export class HrmsService {
               responseJson: JSON.stringify({ status: 'SYNC_COMPLETED' }),
             },
           })
-          .catch(() => {});
+          .catch(() => { });
       }
       return {
         status: 'SYNC_COMPLETED',
@@ -512,7 +511,7 @@ export class HrmsService {
               responseJson: JSON.stringify({ status: 'PROCESSED', terminatedCount }),
             },
           })
-          .catch(() => {});
+          .catch(() => { });
       }
 
       return {
@@ -528,8 +527,8 @@ export class HrmsService {
     const rawRecords: any[] = Array.isArray(rawSource)
       ? rawSource
       : rawSource
-      ? [rawSource]
-      : [];
+        ? [rawSource]
+        : [];
 
     let upsertedEmployees = 0;
 
@@ -663,7 +662,7 @@ export class HrmsService {
             responseJson: JSON.stringify({ status: 'PROCESSED', upsertedEmployees }),
           },
         })
-        .catch(() => {});
+        .catch(() => { });
     }
 
     return {

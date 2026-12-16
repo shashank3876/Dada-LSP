@@ -472,5 +472,69 @@ describe('NbfcService - Webhook Security, Replay Windows & Idempotency', () => {
       expect(res.offerStatus?.offers).toHaveLength(1);
       expect(res.loginLink?.url).toBe('https://incred.example/sso-fresh');
     });
+
+    it('generates RepaymentSchedule installments when InCred disbursalCompleteConfirmation fires', async () => {
+      mockPrisma.idempotencyRecord.findUnique.mockResolvedValue(null);
+      mockPrisma.webhookEvent.findUnique.mockResolvedValue(null);
+      mockPrisma.webhookEvent.create.mockResolvedValue({ id: 'wh-incred-disb' });
+      mockPrisma.loanApplication.findFirst = jest.fn().mockResolvedValue({
+        id: 'app-disb-1',
+        applicationNumber: 'DADA-PL-888',
+        employeeId: 'emp-1',
+        nbfcPartnerId: 'incred-id',
+        productType: 'PAYROLL_LOAN',
+        status: ApplicationStatus.READY_FOR_DISBURSEMENT,
+        requestedAmountPaise: 12000000,
+        approvedAmountPaise: 12000000,
+        interestRatePercent: 14.5,
+        tenureMonths: 3,
+        monthlyEmiPaise: 4100000,
+        payrollLoanDetails: { totalRepaymentPaise: 12300000 },
+        loan: null,
+      });
+      mockPrisma.loan.create.mockResolvedValue({ id: 'loan-incred-1' });
+
+      const result = await service.processIncredWebhook(
+        {
+          APPLICATION_ID: 'INCRED-APP-888',
+          EVENT: 'disbursalCompleteConfirmation',
+          WITHDRAWN_AMOUNT: 120000,
+          ROI: 14.5,
+          TENURE: 3,
+          UTR_NUMBER: 'HDFCN26123456789',
+        } as any,
+        'incred_webhook_secret_token_2026',
+        undefined,
+        '15.207.200.115',
+      );
+
+      expect(result.status).toBe('PROCESSED');
+      expect(mockPrisma.loan.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            disbursementUtr: 'HDFCN26123456789',
+          }),
+        }),
+      );
+      expect(mockPrisma.repaymentSchedule.create).toHaveBeenCalledTimes(3);
+    });
+
+    it('blocks EMPLOYEE from accessing another borrower InCred login link', async () => {
+      mockPrisma.loanApplication.findUnique.mockResolvedValue({
+        id: 'app-other',
+        employeeId: 'emp-other',
+        organizationId: 'org-1',
+        nbfcApplicationRef: 'INCRED-OTHER',
+      });
+
+      await expect(
+        service.getIncredLoginLink('app-other', {
+          id: 'u-1',
+          role: 'EMPLOYEE',
+          employeeId: 'emp-1',
+          organizationId: 'org-1',
+        }),
+      ).rejects.toThrow(ForbiddenException);
+    });
   });
 });

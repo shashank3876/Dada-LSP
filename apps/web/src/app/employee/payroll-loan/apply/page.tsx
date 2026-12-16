@@ -15,8 +15,9 @@ import {
   Landmark,
 } from 'lucide-react';
 import { apiRequest } from '@/lib/api';
-import { calculatePayrollLoanEmi } from '@dada/contracts';
+import { calculateAprPercent, calculatePayrollLoanEmi } from '@dada/contracts';
 import { formatINR } from '@/lib/utils';
+import { SITE_CONFIG } from '@/lib/constants';
 import {
   IncredLifecycleStepper,
   LifecycleStepModal,
@@ -542,43 +543,74 @@ export default function PayrollLoanApplyPage() {
               </div>
             </div>
 
+            <div className="p-3.5 rounded-xl bg-blue-50/70 border border-blue-200 text-xs text-blue-950">
+              <strong>Unbiased Lender Offer Display (RBI Digital Lending Directions, 2025):</strong> All matching offers returned by partnered Regulated Entities are presented neutrally with full APR, tenor, fees, and Lender KFS links—without dark patterns or preferential steering.
+            </div>
+
             <div className="space-y-3">
-              {offers.map((offer, idx) => (
-                <div
-                  key={idx}
-                  className="p-5 rounded-xl bg-slate-50 border border-slate-200 space-y-3"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
-                      <Landmark className="w-3.5 h-3.5" />
-                      {offer.TYPE} OFFER
-                    </span>
-                    <span className="text-xs text-slate-500">
-                      InCred Ref: <span className="font-mono font-semibold">{incredResult.init?.applicationId}</span>
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-1">
-                    <div>
-                      <div className="text-[11px] text-slate-500">Max Sanction Amount</div>
-                      <div className="text-lg font-extrabold text-dada-950">
-                        {formatINR(offer.LOAN_AMOUNT * 100)}
+              {offers.map((offer, idx) => {
+                const offerPrincipalPaise = Math.round((offer.LOAN_AMOUNT || 0) * 100);
+                const offerTenure = offer.LOAN_MAX_TENURE || tenure;
+                const offerEmi = calculatePayrollLoanEmi({
+                  principalPaise: offerPrincipalPaise > 0 ? offerPrincipalPaise : loanAmount * 100,
+                  annualInterestRatePercent: offer.LOAN_RATE || 0,
+                  tenureMonths: offerTenure,
+                  processingFeePercent: offer.PROCESSING_FEE || 0,
+                });
+
+                return (
+                  <div
+                    key={idx}
+                    className="p-5 rounded-xl bg-slate-50 border border-slate-200 space-y-3"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                        <Landmark className="w-3.5 h-3.5" />
+                        InCred Financial Services Ltd • {offer.TYPE} OFFER
+                      </span>
+                      <span className="text-xs text-slate-500">
+                        InCred Ref: <span className="font-mono font-semibold">{incredResult.init?.applicationId}</span>
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-4 pt-1">
+                      <div>
+                        <div className="text-[11px] text-slate-500">Max Sanction Amount</div>
+                        <div className="text-lg font-extrabold text-dada-950">
+                          {formatINR(offerPrincipalPaise)}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-[11px] text-slate-500">Interest Rate</div>
+                        <div className="text-base font-bold text-slate-900">{offer.LOAN_RATE}% p.a.</div>
+                      </div>
+                      <div>
+                        <div className="text-[11px] text-slate-500">Effective APR</div>
+                        <div className="text-base font-extrabold text-emerald-700">{offerEmi.aprPercent}% p.a.</div>
+                      </div>
+                      <div>
+                        <div className="text-[11px] text-slate-500">Max Tenure</div>
+                        <div className="text-base font-bold text-slate-900">{offer.LOAN_MAX_TENURE} Months</div>
+                      </div>
+                      <div>
+                        <div className="text-[11px] text-slate-500">Processing Fee</div>
+                        <div className="text-base font-bold text-slate-900">{offer.PROCESSING_FEE}%</div>
                       </div>
                     </div>
-                    <div>
-                      <div className="text-[11px] text-slate-500">Interest Rate</div>
-                      <div className="text-base font-bold text-emerald-700">{offer.LOAN_RATE}% p.a.</div>
-                    </div>
-                    <div>
-                      <div className="text-[11px] text-slate-500">Max Tenure</div>
-                      <div className="text-base font-bold text-slate-900">{offer.LOAN_MAX_TENURE} Months</div>
-                    </div>
-                    <div>
-                      <div className="text-[11px] text-slate-500">Processing Fee</div>
-                      <div className="text-base font-bold text-slate-900">{offer.PROCESSING_FEE}%</div>
+                    <div className="pt-2 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
+                      <span>Standardized Key Fact Statement (KFS) is issued by InCred Financial Services Ltd prior to eSign.</span>
+                      <a
+                        href={SITE_CONFIG.nbfcPartners[0].dlaDisclosureUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-indigo-700 font-semibold hover:underline inline-flex items-center gap-1"
+                      >
+                        <span>Lender KFS &amp; DLA Disclosure</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
                     </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
 
             <div className="flex flex-col sm:flex-row gap-3 pt-2">
@@ -910,8 +942,12 @@ export default function PayrollLoanApplyPage() {
             <span className="font-semibold">{formatINR(emiDetails.totalRepaymentPaise)}</span>
           </div>
           <div className="flex justify-between text-slate-600">
-            <span>Processing Fee (1.5%):</span>
+            <span>Processing Fee ({eligibility?.policy?.processingFeePercent || 1.5}%):</span>
             <span className="font-semibold">{formatINR(emiDetails.processingFeePaise)}</span>
+          </div>
+          <div className="flex justify-between text-amber-800 font-bold pt-1 border-t border-slate-200">
+            <span>Indicative Annual Percentage Rate (APR):</span>
+            <span>{emiDetails.aprPercent}% p.a.</span>
           </div>
         </div>
 

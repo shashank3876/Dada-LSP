@@ -2,6 +2,7 @@ import {
   calculateEwaEligibility,
   calculatePayrollLoanEmi,
   calculatePayrollLoanEligibility,
+  calculateAprPercent,
 } from './financial-math';
 import {
   canTransitionApplication,
@@ -151,6 +152,38 @@ describe('Payroll Loan Reducing-Balance EMI Engine', () => {
     expect(result.totalRepaymentPaise).toBe(result.monthlyEmiPaise * 12);
     expect(result.totalInterestPaise).toBe(result.totalRepaymentPaise - 10000000);
     expect(result.processingFeePaise).toBe(150000); // 1.5% of 100,000 = Rs 1,500
+    expect(result.aprPercent).toBeGreaterThan(14.5);
+  });
+
+  it('calculates RBI KFS IRR-based APR accurately across 0% loans, 12m PL, and 1-month EWA', () => {
+    // 0% loan with 0 fee => 0% APR
+    expect(
+      calculateAprPercent({
+        principalPaise: 10000000,
+        tenureMonths: 12,
+        monthlyEmiPaise: Math.ceil(10000000 / 12),
+        processingFeePaise: 0,
+      }),
+    ).toBe(0);
+
+    // 14.5% 12-month loan with 1.5% PF => APR around 17.2% - 17.5%
+    const plEmi = calculatePayrollLoanEmi({
+      principalPaise: 10000000,
+      annualInterestRatePercent: 14.5,
+      tenureMonths: 12,
+      processingFeePercent: 1.5,
+    });
+    expect(plEmi.aprPercent).toBeGreaterThanOrEqual(17.0);
+    expect(plEmi.aprPercent).toBeLessThanOrEqual(17.8);
+
+    // 1-month EWA Rs 15,000 with Rs 99 fee => (99 / 14901) * 12 * 100 = ~7.97%
+    const ewaApr = calculateAprPercent({
+      principalPaise: 1500000,
+      tenureMonths: 1,
+      monthlyEmiPaise: 1500000,
+      processingFeePaise: 9900,
+    });
+    expect(ewaApr).toBeCloseTo(7.97, 1);
   });
 
   it('checks FOIR and salary multiplier eligibility', () => {

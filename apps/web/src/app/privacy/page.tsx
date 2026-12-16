@@ -28,7 +28,7 @@ export default function PrivacyPolicyPage() {
       <div className="text-center space-y-3 pb-8 border-b border-slate-200">
         <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-bold">
           <ShieldCheck className="w-4 h-4 text-emerald-600" />
-          <span>MintBridge • RBI Digital Lending Guidelines (DLG) Compliant</span>
+          <span>MintBridge • RBI (Digital Lending) Directions, 2025 Compliant</span>
         </div>
         <h1 className="text-3xl sm:text-4xl font-extrabold text-dada-950 tracking-tight">
           Privacy Policy & Data Protection Charter
@@ -61,7 +61,7 @@ export default function PrivacyPolicyPage() {
             MintBridge (&ldquo;MintBridge&rdquo;, &ldquo;we&rdquo;, &ldquo;us&rdquo;, or &ldquo;our&rdquo;) is the digital lending application (DLA) developed and operated by Dada Advisory Services LLP, registered under the Limited Liability Partnership Act (LLPIN: {SITE_CONFIG.address.llpin}), having its principal office at {SITE_CONFIG.address.line1}, {SITE_CONFIG.address.line2}.
           </p>
           <p>
-            This Privacy Policy describes how we collect, store, process, and disclose your personal and financial information when you access the MintBridge portal at <code>dadaadvisoryservices.com</code>. We are fully committed to adhering to the <strong>Reserve Bank of India Guidelines on Digital Lending (RBI/2022-23/111 DOR.CRE.REC.66/21.04.048/2022-23)</strong> and the Digital Personal Data Protection Act (DPDP Act 2023).
+            This Privacy Policy describes how we collect, store, process, and disclose your personal and financial information when you access the MintBridge portal at <code>dadaadvisoryservices.com</code>. We are fully committed to adhering to the <strong>Reserve Bank of India (Digital Lending) Directions, 2025</strong> and the Digital Personal Data Protection Act (DPDP Act 2023).
           </p>
         </section>
 
@@ -131,7 +131,16 @@ export default function PrivacyPolicyPage() {
           </p>
           <ul className="list-disc pl-5 space-y-1 text-xs text-slate-600">
             <li>
-              <strong>Partner NBFC:</strong> InCred Financial Services Ltd for sanctioning, loan contract generation, and escrow disbursals.
+              <strong>Partner Regulated Entity (Lender):</strong>{' '}
+              <a
+                href={SITE_CONFIG.nbfcPartners[0].website}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-blue-600 underline"
+              >
+                {SITE_CONFIG.nbfcPartners[0].name}
+              </a>{' '}
+              (RBI Reg: {SITE_CONFIG.nbfcPartners[0].rbiReg}) for bureau underwriting, binding credit sanction, KFS issuance, and direct bank-to-bank loan disbursal &amp; repayment collection.
             </li>
             <li>
               <strong>Statutory & Regulatory Bodies:</strong> Reserve Bank of India (RBI), Credit Information Companies (CIBIL, Experian, CRIF High Mark), and UIDAI for statutory verification.
@@ -189,8 +198,27 @@ export default function PrivacyPolicyPage() {
             <div className="text-slate-700">
               Email Address: <a href={`mailto:${SITE_CONFIG.supportEmail}`} className="text-emerald-700 font-bold hover:underline">{SITE_CONFIG.supportEmail}</a>
             </div>
-            <div className="text-[11px] text-slate-500 pt-2 border-t border-slate-200">
-              If your grievance is not resolved within 30 days, you may escalate your complaint to the Reserve Bank of India CMS Portal at <a href="https://sachet.rbi.org.in" target="_blank" rel="noopener noreferrer" className="text-blue-600 underline">sachet.rbi.org.in</a> or the RBI Ombudsman.
+            <div className="text-[11px] text-slate-600 pt-2 border-t border-slate-200 space-y-1.5">
+              <div>
+                <strong>Partner Lender (RE) Grievance Desk:</strong> {SITE_CONFIG.nbfcPartners[0].grievanceOfficer} • Email:{' '}
+                <a href={`mailto:${SITE_CONFIG.nbfcPartners[0].grievanceEmail}`} className="text-emerald-700 font-bold hover:underline">
+                  {SITE_CONFIG.nbfcPartners[0].grievanceEmail}
+                </a>{' '}
+                • Website:{' '}
+                <a href={SITE_CONFIG.nbfcPartners[0].website} target="_blank" rel="noopener noreferrer" className="text-blue-600 underline">
+                  {SITE_CONFIG.nbfcPartners[0].website}
+                </a>
+              </div>
+              <div>
+                If your grievance is not resolved within 30 days, you may escalate your complaint on the{' '}
+                <a href={SITE_CONFIG.rbiPortals.cms} target="_blank" rel="noopener noreferrer" className="text-blue-600 underline">
+                  RBI Complaint Management System (cms.rbi.org.in)
+                </a>{' '}
+                or report unauthorized lending activity on the{' '}
+                <a href={SITE_CONFIG.rbiPortals.sachet} target="_blank" rel="noopener noreferrer" className="text-blue-600 underline">
+                  RBI Sachet Portal (sachet.rbi.org.in)
+                </a>.
+              </div>
             </div>
           </div>
         </section>

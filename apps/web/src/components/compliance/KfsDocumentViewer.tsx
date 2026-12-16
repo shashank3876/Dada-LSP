@@ -13,8 +13,23 @@ import {
   Stamp,
   Printer,
   HelpCircle,
+  ExternalLink,
 } from 'lucide-react';
+import { calculateAprPercent } from '@dada/contracts';
 import { SITE_CONFIG } from '@/lib/constants';
+
+export interface LiveKfsApplication {
+  applicationNumber: string;
+  productType: string;
+  approvedAmountPaise?: number | null;
+  requestedAmountPaise: number;
+  tenureMonths?: number | null;
+  interestRatePercent?: number | null;
+  processingFeePaise?: number | null;
+  monthlyEmiPaise?: number | null;
+  nbfcPartner?: { name?: string | null } | null;
+  borrowerName?: string;
+}
 
 interface KfsPreset {
   id: string;
@@ -43,7 +58,13 @@ const KFS_PRESETS: KfsPreset[] = [
     interestRateAnnual: 0,
     processingFee: 99,
     gst: 18,
-    apr: 0,
+    apr: calculateAprPercent({
+      principalPaise: 1500000,
+      tenureMonths: 1,
+      monthlyEmiPaise: 1500000,
+      processingFeePaise: 9900,
+      gstOnFeePaise: 1800,
+    }),
     monthlyEmi: 15000,
     totalInterest: 0,
     netDisbursal: 14883,
@@ -58,7 +79,13 @@ const KFS_PRESETS: KfsPreset[] = [
     interestRateAnnual: 18,
     processingFee: 1000,
     gst: 180,
-    apr: 19.8,
+    apr: calculateAprPercent({
+      principalPaise: 5000000,
+      tenureMonths: 3,
+      monthlyEmiPaise: 1716900,
+      processingFeePaise: 100000,
+      gstOnFeePaise: 18000,
+    }),
     monthlyEmi: 17169,
     totalInterest: 1507,
     netDisbursal: 48820,
@@ -73,15 +100,60 @@ const KFS_PRESETS: KfsPreset[] = [
     interestRateAnnual: 14.5,
     processingFee: 3000,
     gst: 540,
-    apr: 16.2,
+    apr: calculateAprPercent({
+      principalPaise: 15000000,
+      tenureMonths: 12,
+      monthlyEmiPaise: 1350600,
+      processingFeePaise: 300000,
+      gstOnFeePaise: 54000,
+    }),
     monthlyEmi: 13506,
     totalInterest: 12072,
     netDisbursal: 146460,
   },
 ];
 
-export default function KfsDocumentViewer() {
+export default function KfsDocumentViewer({ liveApplication }: { liveApplication?: LiveKfsApplication } = {}) {
   const [selectedPreset, setSelectedPreset] = useState<KfsPreset>(KFS_PRESETS[1]);
+
+  const activeTerms: KfsPreset = liveApplication
+    ? (() => {
+        const principalPaise = liveApplication.approvedAmountPaise || liveApplication.requestedAmountPaise;
+        const tenureMonths = liveApplication.tenureMonths || 1;
+        const processingFeePaise = liveApplication.processingFeePaise || 0;
+        const gstPaise = Math.round(processingFeePaise * 0.18);
+        const monthlyEmiPaise = liveApplication.monthlyEmiPaise || principalPaise;
+        const apr = calculateAprPercent({
+          principalPaise,
+          tenureMonths,
+          monthlyEmiPaise,
+          processingFeePaise,
+          gstOnFeePaise: gstPaise,
+        });
+        return {
+          id: liveApplication.applicationNumber,
+          name: liveApplication.applicationNumber,
+          productType:
+            liveApplication.productType === 'EWA'
+              ? 'Earned Wage Access (EWA)'
+              : 'Corporate Payroll Loan',
+          loanAmount: Math.round(principalPaise / 100),
+          tenure: `${tenureMonths} Month(s)`,
+          emiMonths: tenureMonths,
+          interestRateAnnual: liveApplication.interestRatePercent || 0,
+          processingFee: Math.round(processingFeePaise / 100),
+          gst: Math.round(gstPaise / 100),
+          apr,
+          monthlyEmi: Math.round(monthlyEmiPaise / 100),
+          totalInterest: Math.max(0, Math.round((monthlyEmiPaise * tenureMonths - principalPaise) / 100)),
+          netDisbursal: Math.round((principalPaise - processingFeePaise - gstPaise) / 100),
+        };
+      })()
+    : selectedPreset;
+
+  const lenderName = liveApplication?.nbfcPartner?.name || SITE_CONFIG.nbfcPartners[0].name;
+  const borrowerDisplay = liveApplication?.borrowerName || 'Rahul S. Sharma (Sample)';
+  const refNo = liveApplication ? `KFS/${liveApplication.applicationNumber}` : 'KFS/MB/2026/09481';
 
   return (
     <div className="bg-white rounded-3xl border border-slate-200 shadow-xl overflow-hidden space-y-0">
@@ -96,26 +168,28 @@ export default function KfsDocumentViewer() {
             Standard Key Fact Statement (KFS) Viewer
           </h3>
           <p className="text-xs text-slate-400 mt-1 max-w-xl">
-            Adhering strictly to RBI Digital Lending Circular (RBI/2022-23/111). Every borrower inspects and digital e-Signs this standardized KFS prior to loan sanction.
+            Adhering strictly to the RBI (Digital Lending) Directions, 2025. The Regulated Entity (Lender) issues this standardized KFS with exact APR prior to contract execution.
           </p>
         </div>
 
-        {/* Product Tier Switcher */}
-        <div className="flex flex-wrap gap-1.5 bg-slate-800 p-1.5 rounded-xl border border-slate-700 self-start md:self-auto">
-          {KFS_PRESETS.map((pr) => (
-            <button
-              key={pr.id}
-              onClick={() => setSelectedPreset(pr)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                selectedPreset.id === pr.id
-                  ? 'bg-amber-600 text-white shadow-sm'
-                  : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              {pr.name}
-            </button>
-          ))}
-        </div>
+        {/* Product Tier Switcher (shown in sample preview mode) */}
+        {!liveApplication && (
+          <div className="flex flex-wrap gap-1.5 bg-slate-800 p-1.5 rounded-xl border border-slate-700 self-start md:self-auto">
+            {KFS_PRESETS.map((pr) => (
+              <button
+                key={pr.id}
+                onClick={() => setSelectedPreset(pr)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                  selectedPreset.id === pr.id
+                    ? 'bg-amber-600 text-white shadow-sm'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                {pr.name}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Document Body (Styled like an authentic legal/compliance document) */}
@@ -138,12 +212,12 @@ export default function KfsDocumentViewer() {
                 Key Fact Statement (KFS) for Digital Lending
               </h4>
               <p className="text-[11px] text-slate-600">
-                Under RBI Circular: RBI/2022-23/111 DOR.CRE.REC.66/21.04.048/2022-23
+                Under RBI (Digital Lending) Directions, 2025 • Issued by Regulated Entity
               </p>
             </div>
             <div className="text-left sm:text-right text-[11px] text-slate-600 font-mono">
-              <div>Ref No: <span className="font-bold text-slate-900">KFS/MB/2026/09481</span></div>
-              <div>Date: <span className="font-bold text-slate-900">28-Nov-2026</span></div>
+              <div>Ref No: <span className="font-bold text-slate-900">{refNo}</span></div>
+              <div>Date: <span className="font-bold text-slate-900">{new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</span></div>
               <div className="text-emerald-700 font-bold">Status: Sanction Ready</div>
             </div>
           </div>
@@ -152,8 +226,18 @@ export default function KfsDocumentViewer() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3 p-3.5 bg-slate-50 rounded-xl border border-slate-200 text-xs">
             <div>
               <span className="text-slate-400 block text-[9px] uppercase font-bold">1. Regulated Entity (Lender)</span>
-              <span className="font-bold text-slate-900">InCred Financial Services Ltd</span>
-              <span className="text-[10px] text-slate-500 block">RBI Reg No: N-13.02186</span>
+              <span className="font-bold text-slate-900">{lenderName}</span>
+              <span className="text-[10px] text-slate-500 block">
+                RBI Reg: {SITE_CONFIG.nbfcPartners[0].rbiReg} •{' '}
+                <a
+                  href={SITE_CONFIG.nbfcPartners[0].website}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-indigo-700 underline"
+                >
+                  Lender Website
+                </a>
+              </span>
             </div>
             <div>
               <span className="text-slate-400 block text-[9px] uppercase font-bold">2. Lending Service Provider (LSP)</span>
@@ -162,7 +246,7 @@ export default function KfsDocumentViewer() {
             </div>
             <div>
               <span className="text-slate-400 block text-[9px] uppercase font-bold">3. Verified Borrower</span>
-              <span className="font-bold text-slate-900">Rahul S. Sharma</span>
+              <span className="font-bold text-slate-900">{borrowerDisplay}</span>
               <span className="text-[10px] text-slate-500 block">Aadhaar (UIDAI) &amp; PAN Verified</span>
             </div>
           </div>
@@ -182,48 +266,48 @@ export default function KfsDocumentViewer() {
                   <td className="py-2.5 px-3 text-center font-bold text-slate-400">1</td>
                   <td className="py-2.5 px-3 font-semibold text-slate-900">Loan Sanctioned Amount</td>
                   <td className="py-2.5 px-3 text-right font-mono font-bold text-slate-900">
-                    ₹{selectedPreset.loanAmount.toLocaleString('en-IN')}
+                    ₹{activeTerms.loanAmount.toLocaleString('en-IN')}
                   </td>
                 </tr>
                 <tr>
                   <td className="py-2.5 px-3 text-center font-bold text-slate-400">2</td>
                   <td className="py-2.5 px-3">
                     Upfront Processing Fee + GST (18%)
-                    <span className="text-[10px] text-slate-400 block">Deducted at source from disbursement</span>
+                    <span className="text-[10px] text-slate-400 block">RE-disclosed upfront fee deducted at disbursement</span>
                   </td>
                   <td className="py-2.5 px-3 text-right font-mono">
-                    ₹{selectedPreset.processingFee} + ₹{selectedPreset.gst} = ₹{selectedPreset.processingFee + selectedPreset.gst}
+                    ₹{activeTerms.processingFee} + ₹{activeTerms.gst} = ₹{activeTerms.processingFee + activeTerms.gst}
                   </td>
                 </tr>
                 <tr className="bg-emerald-50/50">
                   <td className="py-2.5 px-3 text-center font-bold text-emerald-700">3</td>
                   <td className="py-2.5 px-3 font-bold text-emerald-950">
-                    Net Disbursed Amount (Escrow IMPS)
-                    <span className="text-[10px] text-emerald-700 block font-normal">Credited directly to verified salary account</span>
+                    Net Disbursed Amount (Direct RE Bank Transfer)
+                    <span className="text-[10px] text-emerald-700 block font-normal">Credited directly from Lender&apos;s bank account to borrower&apos;s verified account</span>
                   </td>
                   <td className="py-2.5 px-3 text-right font-mono font-black text-emerald-800 text-sm">
-                    ₹{selectedPreset.netDisbursal.toLocaleString('en-IN')}
+                    ₹{activeTerms.netDisbursal.toLocaleString('en-IN')}
                   </td>
                 </tr>
                 <tr>
                   <td className="py-2.5 px-3 text-center font-bold text-slate-400">4</td>
                   <td className="py-2.5 px-3 font-semibold text-slate-900">Annualized Percentage Rate (APR)</td>
                   <td className="py-2.5 px-3 text-right font-mono font-bold text-amber-700">
-                    {selectedPreset.apr}% p.a.
+                    {activeTerms.apr}% p.a.
                   </td>
                 </tr>
                 <tr>
                   <td className="py-2.5 px-3 text-center font-bold text-slate-400">5</td>
                   <td className="py-2.5 px-3">Loan Tenure &amp; Repayment Mode</td>
                   <td className="py-2.5 px-3 text-right font-medium text-slate-900">
-                    {selectedPreset.tenure}
+                    {activeTerms.tenure}
                   </td>
                 </tr>
                 <tr>
                   <td className="py-2.5 px-3 text-center font-bold text-slate-400">6</td>
                   <td className="py-2.5 px-3">Monthly Repayment Installment (EMI)</td>
                   <td className="py-2.5 px-3 text-right font-mono font-bold text-slate-900">
-                    ₹{selectedPreset.monthlyEmi.toLocaleString('en-IN')} / month
+                    ₹{activeTerms.monthlyEmi.toLocaleString('en-IN')} / month
                   </td>
                 </tr>
                 <tr>
@@ -253,21 +337,30 @@ export default function KfsDocumentViewer() {
                 <tr>
                   <td className="py-2.5 px-3 text-center font-bold text-slate-400">9</td>
                   <td className="py-2.5 px-3">
-                    Nodal Grievance Redressal Officer
+                    Nodal Grievance Redressal Officers (LSP &amp; Lender)
                     <span className="text-[10px] text-slate-500 block font-normal">
-                      Designated statutory point of contact for complaints
+                      Designated statutory contacts for platform and loan grievances
                     </span>
                   </td>
                   <td className="py-2.5 px-3 text-right text-[11px]">
-                    Mr. Rajeshwar Rao<br />
-                    <span className="text-amber-700 font-bold">{SITE_CONFIG.phone.display}</span>
+                    LSP: Mr. Rajeshwar Rao ({SITE_CONFIG.phone.display})<br />
+                    Lender: <span className="text-amber-700 font-bold">{SITE_CONFIG.nbfcPartners[0].grievanceEmail}</span>
                   </td>
                 </tr>
                 <tr>
                   <td className="py-2.5 px-3 text-center font-bold text-slate-400">10</td>
-                  <td className="py-2.5 px-3">Regulatory Escalation Channel</td>
-                  <td className="py-2.5 px-3 text-right text-[11px] font-mono text-indigo-700">
-                    sachet.rbi.org.in (RBI CMS)
+                  <td className="py-2.5 px-3">Regulatory Escalation Portals</td>
+                  <td className="py-2.5 px-3 text-right text-[11px] font-mono text-indigo-700 space-y-0.5">
+                    <div>
+                      <a href={SITE_CONFIG.rbiPortals.cms} target="_blank" rel="noopener noreferrer" className="underline">
+                        cms.rbi.org.in (RBI CMS)
+                      </a>
+                    </div>
+                    <div>
+                      <a href={SITE_CONFIG.rbiPortals.sachet} target="_blank" rel="noopener noreferrer" className="underline">
+                        sachet.rbi.org.in (RBI Sachet)
+                      </a>
+                    </div>
                   </td>
                 </tr>
               </tbody>

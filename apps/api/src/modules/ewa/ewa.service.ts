@@ -93,6 +93,10 @@ export class EwaService {
     const appNumber = `DADA-EWA-${Date.now().toString().slice(-6)}`;
     const feePaise = eligibility.policy.convenienceFeePaise;
     const netDisbursementPaise = requestedAmountPaise - feePaise;
+    const now = new Date();
+    const salaryCycleMonth = now.getMonth() + 1;
+    const salaryCycleYear = now.getFullYear();
+    const repaymentDueDate = new Date(salaryCycleYear, salaryCycleMonth, 0);
 
     // Create loan application with state machine: DRAFT -> SUBMITTED -> SENT_TO_NBFC
     const application = await this.prisma.loanApplication.create({
@@ -104,23 +108,23 @@ export class EwaService {
         productType: 'EWA',
         status: ApplicationStatus.SENT_TO_NBFC,
         requestedAmountPaise,
-        approvedAmountPaise: requestedAmountPaise,
+        approvedAmountPaise: null,
         tenureMonths: 1,
         interestRatePercent: 0,
         processingFeePaise: feePaise,
         monthlyEmiPaise: requestedAmountPaise,
         disbursementAccountNo: bank.accountNumber,
         disbursementIfsc: bank.ifscCode,
-        nbfcApplicationRef: `INCRED-EWA-${appNumber}`,
+        nbfcApplicationRef: null,
         ewaDetails: {
           create: {
-            salaryCycleMonth: 11,
-            salaryCycleYear: 2026,
+            salaryCycleMonth,
+            salaryCycleYear,
             approvedDaysWorked: eligibility.attendance.totalApprovedWorkedDays,
             grossEarnedPaise: eligibility.grossEarnedWagePaise,
             convenienceFeePaise: feePaise,
             netDisbursementPaise,
-            repaymentDueDate: new Date('2026-11-30'),
+            repaymentDueDate,
           },
         },
         statusHistory: {

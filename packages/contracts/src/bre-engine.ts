@@ -65,14 +65,16 @@ export interface BreEvaluationResult {
   assignedProcessingFeePercent: number;
   flatFeePaise: number;
   recommendedNbfcCode: string | null;
+  matchedNbfcCodes: string[];
   rejectionReasons: string[];
   manualReviewReasons: string[];
   rulesTrace: BreRuleEvaluation[];
 }
 
 /**
- * Deterministic 4-Stage In-House Business Rules Engine (BRE)
- * Replaces FinBox BRE for both Earned Wage Access (EWA) and Corporate Payroll Loans.
+ * Deterministic 4-Stage Preliminary Eligibility & Unbiased Lender Matching Engine.
+ * Under RBI Digital Lending Directions, 2025, final credit underwriting, bureau pulls,
+ * and binding pricing remain exclusively with the Regulated Entity (Lender).
  */
 export function evaluateBreDecision(input: BreEvaluationInput): BreEvaluationResult {
   const rulesTrace: BreRuleEvaluation[] = [];
@@ -148,32 +150,43 @@ export function evaluateBreDecision(input: BreEvaluationInput): BreEvaluationRes
   });
 
   if (input.productType === ProductType.PAYROLL_LOAN) {
-    const score = input.creditBureauScore ?? 750;
-    const bureauPass = score >= 650;
-    recordRule({
-      stage: 'KNOCKOUT',
-      ruleCode: 'BUREAU_MIN_SCORE',
-      description: 'Minimum Credit Bureau score cutoff for multi-month Payroll Loan',
-      outcome: bureauPass ? 'PASS' : 'FAIL',
-      actualValue: score,
-      thresholdValue: 650,
-      remarks: bureauPass ? undefined : `Credit bureau score (${score}) is below cutoff (650).`,
-    });
+    if (input.creditBureauScore !== undefined) {
+      const score = input.creditBureauScore;
+      const bureauPass = score >= 650;
+      recordRule({
+        stage: 'KNOCKOUT',
+        ruleCode: 'BUREAU_MIN_SCORE',
+        description: 'Minimum Credit Bureau score cutoff for multi-month Payroll Loan',
+        outcome: bureauPass ? 'PASS' : 'FAIL',
+        actualValue: score,
+        thresholdValue: 650,
+        remarks: bureauPass ? undefined : `Credit bureau score (${score}) is below cutoff (650).`,
+      });
 
-    const dpd = input.bureauMaxDpdLast12m ?? 0;
-    const dpdOutcome = dpd <= 30 ? 'PASS' : dpd <= 60 ? 'REVIEW' : 'FAIL';
-    recordRule({
-      stage: 'KNOCKOUT',
-      ruleCode: 'BUREAU_DPD_12M',
-      description: 'Maximum Days Past Due (DPD) in active tradelines over trailing 12 months',
-      outcome: dpdOutcome,
-      actualValue: dpd,
-      thresholdValue: 30,
-      remarks:
-        dpdOutcome === 'PASS'
-          ? undefined
-          : `Trailing 12-month bureau DPD of ${dpd} days exceeds automated pass limit (30d).`,
-    });
+      const dpd = input.bureauMaxDpdLast12m ?? 0;
+      const dpdOutcome = dpd <= 30 ? 'PASS' : dpd <= 60 ? 'REVIEW' : 'FAIL';
+      recordRule({
+        stage: 'KNOCKOUT',
+        ruleCode: 'BUREAU_DPD_12M',
+        description: 'Maximum Days Past Due (DPD) in active tradelines over trailing 12 months',
+        outcome: dpdOutcome,
+        actualValue: dpd,
+        thresholdValue: 30,
+        remarks:
+          dpdOutcome === 'PASS'
+            ? undefined
+            : `Trailing 12-month bureau DPD of ${dpd} days exceeds automated pass limit (30d).`,
+      });
+    } else {
+      recordRule({
+        stage: 'KNOCKOUT',
+        ruleCode: 'BUREAU_DEFERRED_TO_RE',
+        description: 'Credit bureau pull and underwriting delegated exclusively to Regulated Entity (Lender)',
+        outcome: 'PASS',
+        actualValue: 'DEFERRED_TO_RE',
+        thresholdValue: 'RE_UNDERWRITING',
+      });
+    }
   }
 
   // =========================================================================
@@ -327,7 +340,7 @@ export function evaluateBreDecision(input: BreEvaluationInput): BreEvaluationRes
   }
 
   // =========================================================================
-  // STAGE 4: RISK TIERING, PRICING & MULTI-NBFC ROUTING
+  // STAGE 4: PRELIMINARY SCREENING BAND & UNBIASED LENDER MATCHING
   // =========================================================================
   const hasFail = rulesTrace.some((r) => r.outcome === 'FAIL');
   const hasReview = rulesTrace.some((r) => r.outcome === 'REVIEW');
@@ -338,29 +351,26 @@ export function evaluateBreDecision(input: BreEvaluationInput): BreEvaluationRes
       ? BreDecisionOutcome.MANUAL_REVIEW
       : BreDecisionOutcome.APPROVED;
 
-  const bureauScore = input.creditBureauScore ?? 760;
   let riskTier: BreRiskTier = BreRiskTier.PRIME;
-  let rateAdjustment = 0;
-
   if (outcome === BreDecisionOutcome.REJECTED) {
     riskTier = BreRiskTier.INELIGIBLE;
-  } else if (input.productType === ProductType.PAYROLL_LOAN) {
-    if (bureauScore >= 750 && !hasReview) {
+  } else if (input.creditBureauScore !== undefined && input.productType === ProductType.PAYROLL_LOAN) {
+    if (input.creditBureauScore >= 750 && !hasReview) {
       riskTier = BreRiskTier.PRIME;
-      rateAdjustment = 0;
-    } else if (bureauScore >= 700) {
+    } else if (input.creditBureauScore >= 700) {
       riskTier = BreRiskTier.NEAR_PRIME;
-      rateAdjustment = 1.5; // +150 bps for Near-Prime
     } else {
       riskTier = BreRiskTier.SUB_PRIME;
-      rateAdjustment = 3.0; // +300 bps for Sub-Prime (650-699)
     }
+  } else if (outcome === BreDecisionOutcome.MANUAL_REVIEW) {
+    riskTier = BreRiskTier.NEAR_PRIME;
   }
 
+  // Indicative policy rate only — LSP never applies risk-based pricing markups.
   const assignedInterestRatePercent =
     input.productType === ProductType.EWA
       ? 0
-      : Number((input.payrollLoanPolicy.annualInterestRatePercent + rateAdjustment).toFixed(2));
+      : Number(input.payrollLoanPolicy.annualInterestRatePercent.toFixed(2));
   const assignedProcessingFeePercent =
     input.productType === ProductType.EWA ? 0 : input.payrollLoanPolicy.processingFeePercent;
   const flatFeePaise =
@@ -370,19 +380,15 @@ export function evaluateBreDecision(input: BreEvaluationInput): BreEvaluationRes
     input.availableNbfcCodes && input.availableNbfcCodes.length > 0
       ? input.availableNbfcCodes
       : ['APEX_CAPITAL', 'DMI_FINANCE'];
-  const recommendedNbfcCode =
-    outcome === BreDecisionOutcome.REJECTED
-      ? null
-      : riskTier === BreRiskTier.SUB_PRIME && nbfcPool.length > 1
-        ? nbfcPool[1]
-        : nbfcPool[0];
+  const matchedNbfcCodes = outcome === BreDecisionOutcome.REJECTED ? [] : [...nbfcPool];
+  const recommendedNbfcCode = matchedNbfcCodes[0] ?? null;
 
   recordRule({
     stage: 'PRICING_ROUTING',
     ruleCode: 'RISK_TIER_NBFC_ASSIGNMENT',
-    description: 'Risk-tier pricing and partner NBFC allocation',
+    description: 'Preliminary eligibility band and unbiased partner RE matching',
     outcome: outcome === BreDecisionOutcome.REJECTED ? 'FAIL' : 'PASS',
-    actualValue: `${riskTier} -> ${recommendedNbfcCode || 'NONE'}`,
+    actualValue: `${riskTier} -> ${matchedNbfcCodes.join(', ') || 'NONE'}`,
     thresholdValue: 'ACTIVE_NBFC_MATCH',
   });
 
@@ -395,6 +401,7 @@ export function evaluateBreDecision(input: BreEvaluationInput): BreEvaluationRes
     assignedProcessingFeePercent,
     flatFeePaise,
     recommendedNbfcCode,
+    matchedNbfcCodes,
     rejectionReasons,
     manualReviewReasons,
     rulesTrace,

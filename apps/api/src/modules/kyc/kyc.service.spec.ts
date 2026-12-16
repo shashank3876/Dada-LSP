@@ -1,5 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import { ForbiddenException } from '@nestjs/common';
+import { KycController } from './kyc.controller';
 import { BankVerificationMode, OnboardingStepStatus } from '@dada/contracts';
 import { KycService } from './kyc.service';
 import { KycVaultService } from './vault/kyc-vault.service';
@@ -159,5 +161,33 @@ describe('KycService — FinBox-Free Direct KYC & Encrypted Vault', () => {
     );
     expect(bankRes.onboardingStatus).toBe(OnboardingStepStatus.KYC_VERIFIED);
     expect(bankRes.verifiedAccount?.accountNumber).toBe('XXXX-XXXX-4589');
+
+    // Verify all vaulted artifacts enforce bounded TTL (expiresAt set)
+    const createCalls = mockPrisma.kycVaultArtifact.create.mock.calls;
+    expect(createCalls.length).toBeGreaterThanOrEqual(4);
+    for (const call of createCalls) {
+      expect(call[0].data.expiresAt).toBeInstanceOf(Date);
+    }
+  });
+
+  it('blocks legacy simulated Aadhaar OTP endpoints in production and staging', async () => {
+    const origEnv = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'production';
+    try {
+      await expect(service.sendAadhaarOtp('emp-101', '123456789012')).rejects.toThrow(
+        ForbiddenException,
+      );
+      await expect(service.verifyAadhaarOtp('emp-101', '123456789012', '123456')).rejects.toThrow(
+        ForbiddenException,
+      );
+    } finally {
+      process.env.NODE_ENV = origEnv;
+    }
+  });
+
+  it('prevents EMPLOYEE users from querying or modifying another employee KYC via KycController', async () => {
+    const controller = new KycController(service);
+    const empUser = { id: 'u-1', role: 'EMPLOYEE', employeeId: 'emp-101' };
+    expect(() => controller.getSession(empUser, 'emp-999')).toThrow(ForbiddenException);
   });
 });

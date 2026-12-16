@@ -28,6 +28,15 @@ export default function LoansPage() {
     return <div className="p-8 text-center text-sm font-semibold text-slate-500">Loading active credit facilities...</div>;
   }
 
+  const hasSandboxLoans =
+    process.env.NEXT_PUBLIC_APP_ENV === 'sandbox' ||
+    loans.some(
+      (l) =>
+        !l.disbursementUtr ||
+        l.disbursementUtr.startsWith('MOCK-') ||
+        l.disbursementUtr.startsWith('SIM'),
+    );
+
   return (
     <div className="max-w-4xl mx-auto space-y-8">
       <div className="space-y-2">
@@ -37,12 +46,14 @@ export default function LoansPage() {
         </p>
       </div>
 
-      <div className="p-3.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-600 text-[11px] flex items-center gap-2">
-        <AlertCircle className="w-4 h-4 text-slate-500 shrink-0" />
-        <span>
-          <strong>Staging Sandbox Note:</strong> Partner NBFC (InCred Financial Services Ltd) and bank UTRs are simulated demonstration artifacts in this environment. Zero custody of funds is maintained.
-        </span>
-      </div>
+      {hasSandboxLoans && (
+        <div className="p-3.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-600 text-[11px] flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 text-slate-500 shrink-0" />
+          <span>
+            <strong>Sandbox Environment Notice:</strong> One or more displayed loans carry simulated demonstration UTR references. Zero custody of funds is maintained by MintBridge (LSP).
+          </span>
+        </div>
+      )}
 
       {loans.length === 0 ? (
         <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center shadow-sm space-y-4">
@@ -110,7 +121,11 @@ export default function LoansPage() {
                   <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
                     <span className="text-slate-500">Disbursement UTR:</span>
                     <div className="font-mono font-bold text-slate-800 truncate">
-                      {loan.disbursementUtr ? `${loan.disbursementUtr} (Simulated UTR)` : 'CMS-PENDING (Demo)'}
+                      {loan.disbursementUtr
+                        ? loan.disbursementUtr.startsWith('MOCK-') || loan.disbursementUtr.startsWith('SIM')
+                          ? `${loan.disbursementUtr} (Simulated UTR)`
+                          : loan.disbursementUtr
+                        : 'Pending Bank UTR'}
                     </div>
                   </div>
                   <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
@@ -132,8 +147,12 @@ export default function LoansPage() {
                     </div>
                   </div>
                   <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-                    <span className="text-slate-500">Deduction Method:</span>
-                    <div className="font-bold text-slate-800">Payroll Deduction</div>
+                    <span className="text-slate-500">Repayment Rail:</span>
+                    <div className="font-bold text-slate-800">
+                      {loan.productType === 'PAYROLL_LOAN'
+                        ? 'Direct Lender AutoPay / eNACH'
+                        : 'Direct Repayment / Payroll Mandate'}
+                    </div>
                   </div>
                 </div>
 

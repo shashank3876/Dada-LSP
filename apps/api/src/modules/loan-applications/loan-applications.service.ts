@@ -227,27 +227,21 @@ export class LoanApplicationsService {
       }
     }
 
-    let isManualOverride = false;
     let effectiveRole = user.role;
 
-    // 5. NBFC Approval & Disbursement Authority
+    // 5. NBFC Approval & Disbursement Authority (Exclusive to Regulated Entities under RBI Digital Lending Directions, 2025)
     if (toStatus === ApplicationStatus.APPROVED || toStatus === ApplicationStatus.DISBURSED) {
-      if (user.role !== 'NBFC_WEBHOOK') {
-        if (user.role !== 'DADA_ADMIN' && user.role !== 'DADA_SUPER_ADMIN') {
-          throw new ForbiddenException(
-            `Final lending approval and disbursement authority rests exclusively with partner NBFCs. Role ${user.role} is not permitted to approve or disburse loans.`,
-          );
-        }
-
-        // DADA_ADMIN manual override requires rigorous audit reason
-        if (!remarks || remarks.trim().length < 15) {
-          throw new BadRequestException(
-            'Manual NBFC approval/disbursement override requires an explicit audit reason of at least 15 characters.',
-          );
-        }
-
-        isManualOverride = true;
-        effectiveRole = 'DADA_ADMIN_OVERRIDE';
+      const allowedReRoles = [
+        'NBFC_WEBHOOK',
+        'INCRED_WEBHOOK',
+        'NBFC_ADMIN',
+        'NBFC_UNDERWRITER',
+        'NBFC_OPERATIONS',
+      ];
+      if (!allowedReRoles.includes(user.role)) {
+        throw new ForbiddenException(
+          'Final lending approval and disbursement authority rests exclusively with partner NBFCs under RBI Digital Lending Directions, 2025. LSP/employer roles cannot approve or disburse loans.',
+        );
       }
     }
 
@@ -262,26 +256,6 @@ export class LoanApplicationsService {
     }
 
     const updated = await this.prisma.$transaction(async (tx) => {
-      if (isManualOverride) {
-        await tx.auditEvent.create({
-          data: {
-            organizationId: app.organizationId,
-            userId: user.id,
-            action: 'DADA_ADMIN_MANUAL_OVERRIDE_EXCEPTION',
-            resourceType: 'LOAN_APPLICATION',
-            resourceId: app.id,
-            metadataJson: JSON.stringify({
-              fromStatus: currentStatus,
-              toStatus,
-              remarks,
-              actorUserId: user.id,
-              actorRole: user.role,
-              timestamp: new Date().toISOString(),
-            }),
-          },
-        });
-      }
-
       if (toStatus === ApplicationStatus.OFFER_ACCEPTED) {
         if (!app.approvedAmountPaise || app.approvedAmountPaise <= 0) {
           throw new BadRequestException(
