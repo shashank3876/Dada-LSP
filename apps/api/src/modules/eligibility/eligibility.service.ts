@@ -6,9 +6,60 @@ import {
   EmploymentStatus,
 } from '@dada/contracts';
 
+export const TERMINAL_APPLICATION_STATUSES = [
+  'DISBURSED',
+  'REJECTED',
+  'REJECTED_BY_BORROWER',
+  'CANCELLED',
+  'FAILED',
+  'CLOSED',
+  'EXPIRED',
+];
+
+export interface ActiveInProgressApplication {
+  id: string;
+  applicationNumber: string;
+  productType: string;
+  status: string;
+  requestedAmountPaise: number;
+  createdAt: Date | string;
+}
+
+export function formatActiveApplicationLockMessage(
+  app: Pick<ActiveInProgressApplication, 'applicationNumber' | 'productType' | 'status'>,
+): string {
+  const productLabel = app.productType === 'EWA' ? 'EWA Advance' : 'Salary-Linked Loan';
+  const statusLabel = app.status.replace(/_/g, ' ');
+  return `You already have an in-progress ${productLabel} application (${app.applicationNumber}, status: ${statusLabel}). Only one loan application is permitted at a time until it is passed/disbursed or closed.`;
+}
+
 @Injectable()
 export class EligibilityService {
   constructor(private prisma: PrismaService) {}
+
+  async findActiveInProgressApplication(
+    employeeId: string,
+  ): Promise<ActiveInProgressApplication | null> {
+    if (typeof (this.prisma as any)?.loanApplication?.findFirst !== 'function') {
+      return null;
+    }
+
+    return this.prisma.loanApplication.findFirst({
+      where: {
+        employeeId,
+        status: { notIn: TERMINAL_APPLICATION_STATUSES },
+      },
+      orderBy: { createdAt: 'desc' },
+      select: {
+        id: true,
+        applicationNumber: true,
+        productType: true,
+        status: true,
+        requestedAmountPaise: true,
+        createdAt: true,
+      },
+    });
+  }
 
   async checkEwaEligibility(employeeId: string, month = 11, year = 2026) {
     const employee = await this.prisma.employee.findUnique({
@@ -61,6 +112,12 @@ export class EligibilityService {
       },
     });
 
+    const activeInProgressApplication = await this.findActiveInProgressApplication(employeeId);
+    const isEligible = Boolean(calculation.isEligible && !activeInProgressApplication);
+    const ineligibilityReason = activeInProgressApplication
+      ? formatActiveApplicationLockMessage(activeInProgressApplication)
+      : calculation.ineligibilityReason;
+
     return {
       employee: {
         id: employee.id,
@@ -79,6 +136,9 @@ export class EligibilityService {
         payrollCutoffDay: policy.payrollCutoffDay,
       },
       ...calculation,
+      isEligible,
+      ineligibilityReason,
+      activeInProgressApplication,
     };
   }
 
@@ -134,6 +194,12 @@ export class EligibilityService {
       },
     });
 
+    const activeInProgressApplication = await this.findActiveInProgressApplication(employeeId);
+    const isEligible = Boolean(result.isEligible && !activeInProgressApplication);
+    const ineligibilityReason = activeInProgressApplication
+      ? formatActiveApplicationLockMessage(activeInProgressApplication)
+      : result.ineligibilityReason;
+
     return {
       employee: {
         id: employee.id,
@@ -152,6 +218,9 @@ export class EligibilityService {
         considerEwaInFoir: policy.considerEwaInFoir,
       },
       ...result,
+      isEligible,
+      ineligibilityReason,
+      activeInProgressApplication,
     };
   }
 }

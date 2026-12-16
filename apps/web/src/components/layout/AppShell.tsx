@@ -5,6 +5,8 @@ import { usePathname } from 'next/navigation';
 import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
 import FloatingWhatsApp from '@/components/common/FloatingWhatsApp';
+import PortalBackLogoutGuard from '@/components/layout/PortalBackLogoutGuard';
+import SessionTimeoutGuard from '@/components/layout/SessionTimeoutGuard';
 
 const PORTAL_PREFIXES = ['/employee', '/hr', '/admin'];
 
@@ -16,6 +18,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <>
+      <SessionTimeoutGuard />
+      {isPortalRoute && <PortalBackLogoutGuard />}
       {!isPortalRoute && <Navbar />}
       <main className="flex-grow">{children}</main>
       {!isPortalRoute && <Footer />}

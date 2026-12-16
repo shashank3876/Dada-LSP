@@ -1,7 +1,15 @@
 import { Controller, Post, Body, Get, UseGuards, Req } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiCreatedResponse, ApiOkResponse } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
-import { LoginDto, OtpVerifyDto, ForgotPasswordDto, ResetPasswordDto, RegisterEmployeeDto, InitiateEmployeeRegistrationDto } from './dto/login.dto';
+import {
+  LoginDto,
+  OtpVerifyDto,
+  ForgotPasswordDto,
+  ResetPasswordDto,
+  RegisterEmployeeDto,
+  InitiateEmployeeRegistrationDto,
+  AcceptSalaryDeductionUndertakingDto,
+} from './dto/login.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 
@@ -63,5 +71,25 @@ export class AuthController {
   @ApiOkResponse({ description: 'Authenticated user profile' })
   getProfile(@CurrentUser() user: any) {
     return this.authService.getProfile(user.id);
+  }
+
+  @Post('salary-deduction-undertaking')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Record employee HR Salary Deduction Undertaking acceptance' })
+  @ApiCreatedResponse({ description: 'Salary deduction undertaking recorded' })
+  acceptSalaryDeductionUndertaking(
+    @CurrentUser() user: any,
+    @Body() dto: AcceptSalaryDeductionUndertakingDto,
+    @Req() req: any,
+  ) {
+    const ip = req?.ip || req?.headers?.['x-forwarded-for'] || '127.0.0.1';
+    const userAgent = req?.headers?.['user-agent'] || 'DADA_PORTAL_WEB';
+    return this.authService.acceptSalaryDeductionUndertaking(
+      user.id,
+      dto,
+      String(ip),
+      String(userAgent),
+    );
   }
 }

@@ -6,7 +6,10 @@ import {
   Optional,
 } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma.service';
-import { EligibilityService } from '../eligibility/eligibility.service';
+import {
+  EligibilityService,
+  formatActiveApplicationLockMessage,
+} from '../eligibility/eligibility.service';
 import { BreService } from '../bre/bre.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import {
@@ -59,6 +62,13 @@ export class PayrollLoansService {
       }
       if (user.role.startsWith('HR_') && employee.organizationId !== user.organizationId) {
         throw new ForbiddenException('Access denied: Employee belongs to another organization.');
+      }
+    }
+
+    if (typeof this.eligibilityService?.findActiveInProgressApplication === 'function') {
+      const inProgressApp = await this.eligibilityService.findActiveInProgressApplication(employeeId);
+      if (inProgressApp) {
+        throw new BadRequestException(formatActiveApplicationLockMessage(inProgressApp));
       }
     }
 

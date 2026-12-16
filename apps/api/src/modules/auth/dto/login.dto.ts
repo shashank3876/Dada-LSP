@@ -122,3 +122,28 @@ export class RegisterEmployeeDto {
   @IsBoolean()
   consentCommunicationAccepted?: boolean;
 }
+
+export class AcceptSalaryDeductionUndertakingDto {
+  @ApiProperty({
+    example: true,
+    description: 'Explicit acceptance of the HR Salary Deduction Undertaking',
+  })
+  @IsBoolean()
+  accepted!: boolean;
+
+  @ApiPropertyOptional({
+    example: 'Vikram Joshi',
+    description: 'Full name entered by employee as electronic signature confirmation',
+  })
+  @IsOptional()
+  @IsString()
+  signedName?: string;
+
+  @ApiPropertyOptional({
+    example: 'v1.0',
+    description: 'Version identifier of the salary deduction undertaking',
+  })
+  @IsOptional()
+  @IsString()
+  consentVersion?: string;
+}

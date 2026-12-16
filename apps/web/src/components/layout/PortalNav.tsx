@@ -35,6 +35,7 @@ export default function PortalNav({ portalType }: PortalNavProps) {
     { name: 'Applications Tracker', href: '/employee/applications', icon: FileText },
     { name: 'Active Loans', href: '/employee/loans', icon: CreditCard },
     { name: 'Repayment Schedule', href: '/employee/repayments', icon: RotateCcw },
+    { name: 'Salary Undertaking', href: '/employee/undertaking', icon: FileCheck2 },
     { name: 'Digital KYC', href: '/employee/kyc', icon: ShieldCheck },
   ];
 

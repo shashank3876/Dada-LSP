@@ -3,25 +3,68 @@
  * Connects to NestJS Backend (http://localhost:3001) with automatic token inclusion
  */
 
+import {
+  AUTH_CHANGED_EVENT,
+  AUTH_TOKEN_KEY,
+  clearSessionActivity,
+  clearSessionExpiredAt,
+  consumeSessionExpiredNotice,
+  getLastActivityTimestamp,
+  isSessionIdleExpired,
+  markSessionExpiredAt,
+  markSessionExpiredNotice,
+  recordSessionActivity,
+  SESSION_EXPIRED_EVENT,
+  USER_PROFILE_KEY,
+} from '@/lib/session';
+
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+
+export function expireAuthSession() {
+  if (typeof window === 'undefined') return;
+  markSessionExpiredNotice();
+  markSessionExpiredAt();
+  localStorage.removeItem(AUTH_TOKEN_KEY);
+  localStorage.removeItem(USER_PROFILE_KEY);
+  clearSessionActivity();
+  window.dispatchEvent(new Event(AUTH_CHANGED_EVENT));
+  window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+}
 
 export function getAuthToken(): string | null {
   if (typeof window === 'undefined') return null;
-  return localStorage.getItem('dada_auth_token');
+  const token = localStorage.getItem(AUTH_TOKEN_KEY);
+  if (!token) return null;
+
+  if (isSessionIdleExpired()) {
+    expireAuthSession();
+    return null;
+  }
+
+  if (getLastActivityTimestamp() === null) {
+    recordSessionActivity();
+  }
+
+  return token;
 }
 
 export function setAuthToken(token: string) {
   if (typeof window !== 'undefined') {
-    localStorage.setItem('dada_auth_token', token);
-    window.dispatchEvent(new Event('dada-auth-changed'));
+    localStorage.setItem(AUTH_TOKEN_KEY, token);
+    recordSessionActivity();
+    clearSessionExpiredAt();
+    consumeSessionExpiredNotice();
+    window.dispatchEvent(new Event(AUTH_CHANGED_EVENT));
   }
 }
 
 export function clearAuthToken() {
   if (typeof window !== 'undefined') {
-    localStorage.removeItem('dada_auth_token');
-    localStorage.removeItem('dada_user_profile');
-    window.dispatchEvent(new Event('dada-auth-changed'));
+    localStorage.removeItem(AUTH_TOKEN_KEY);
+    localStorage.removeItem(USER_PROFILE_KEY);
+    clearSessionActivity();
+    clearSessionExpiredAt();
+    window.dispatchEvent(new Event(AUTH_CHANGED_EVENT));
   }
 }
 

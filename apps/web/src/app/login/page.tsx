@@ -4,9 +4,10 @@ import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
-import { Lock, Mail, ArrowRight, UserCheck, Shield, KeyRound, AlertCircle, Building2, UserPlus, LogIn, Eye, EyeOff, Check, X } from 'lucide-react';
+import { Lock, Mail, ArrowRight, UserCheck, Shield, KeyRound, AlertCircle, Building2, UserPlus, LogIn, Eye, EyeOff, Check, X, Clock } from 'lucide-react';
 import { apiRequest, setAuthToken } from '@/lib/api';
 import { REGISTRATION_CONSENTS } from '@/lib/registration-consents';
+import { consumeSessionExpiredNotice } from '@/lib/session';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -59,6 +60,24 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [sessionExpiredMsg, setSessionExpiredMsg] = useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const hasReasonParam = params.get('reason') === 'session_expired';
+    const hasExpiredNotice = consumeSessionExpiredNotice();
+
+    if (hasReasonParam || hasExpiredNotice) {
+      setSessionExpiredMsg(
+        'Your session expired after 5 minutes of inactivity. Please sign in again.',
+      );
+    }
+
+    if (hasReasonParam) {
+      window.history.replaceState(window.history.state, '', '/login');
+    }
+  }, []);
 
   // Demo accounts for instant 1-click test login
   const demoAccounts = [
@@ -117,6 +136,7 @@ export default function LoginPage() {
     setLoading(true);
     setError(null);
     setSuccessMsg(null);
+    setSessionExpiredMsg(null);
 
     try {
       const res = await apiRequest('/auth/login', {
@@ -149,6 +169,7 @@ export default function LoginPage() {
     setLoading(true);
     setError(null);
     setSuccessMsg(null);
+    setSessionExpiredMsg(null);
 
     try {
       const res = await apiRequest('/auth/initiate-registration', {
@@ -213,9 +234,9 @@ export default function LoginPage() {
 
       setAuthToken(res.accessToken);
       localStorage.setItem('dada_user_profile', JSON.stringify(res.user));
-      setSuccessMsg('Account activated! Redirecting to complete your KYC verification...');
+      setSuccessMsg('Account activated! Redirecting to your HR Salary Deduction Undertaking...');
       setTimeout(() => {
-        router.push('/employee/kyc');
+        router.push('/employee/undertaking?onboarding=1');
       }, 1000);
     } catch (err: any) {
       setError(err.message || 'OTP verification failed');
@@ -230,6 +251,7 @@ export default function LoginPage() {
     setLoading(true);
     setError(null);
     setSuccessMsg(null);
+    setSessionExpiredMsg(null);
 
     try {
       const res = await apiRequest('/auth/login', {
@@ -276,6 +298,7 @@ export default function LoginPage() {
             onClick={() => {
               setAuthMode('LOGIN');
               setError(null);
+              setSessionExpiredMsg(null);
               setRegConsents({
                 termsAndPrivacy: false,
                 employerAndNbfcDataSharing: false,
@@ -293,6 +316,7 @@ export default function LoginPage() {
             onClick={() => {
               setAuthMode('REGISTER');
               setError(null);
+              setSessionExpiredMsg(null);
             }}
             className={`flex-1 py-2 rounded-lg transition-all flex items-center justify-center gap-1.5 ${authMode === 'REGISTER' ? 'bg-white text-dada-950 shadow-sm font-bold' : 'text-slate-600 hover:text-slate-900'
               }`}
@@ -301,6 +325,13 @@ export default function LoginPage() {
             <span>Employee Registration</span>
           </button>
         </div>
+
+        {sessionExpiredMsg && (
+          <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-center gap-2">
+            <Clock className="w-4 h-4 shrink-0 text-amber-600" />
+            <span>{sessionExpiredMsg}</span>
+          </div>
+        )}
 
         {error && (
           <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2">

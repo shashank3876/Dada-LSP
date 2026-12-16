@@ -12,9 +12,20 @@ import {
   ShieldCheck,
   Clock,
   CheckCircle2,
+  Lock,
 } from 'lucide-react';
 import { apiRequest } from '@/lib/api';
 import { formatINR } from '@/lib/utils';
+
+const TERMINAL_STATUSES = [
+  'DISBURSED',
+  'REJECTED',
+  'REJECTED_BY_BORROWER',
+  'CANCELLED',
+  'FAILED',
+  'CLOSED',
+  'EXPIRED',
+];
 
 export default function EmployeeDashboard() {
   const [profile, setProfile] = useState<any>(null);
@@ -49,6 +60,12 @@ export default function EmployeeDashboard() {
     return <div className="p-8 text-center text-sm font-semibold text-slate-500">Loading dashboard...</div>;
   }
 
+  const activeInProgressApp =
+    ewaEligibility?.activeInProgressApplication ||
+    plEligibility?.activeInProgressApplication ||
+    applications.find((app: any) => !TERMINAL_STATUSES.includes(app.status)) ||
+    null;
+
   return (
     <div className="space-y-8 max-w-6xl">
       {/* Welcome & Employer Header */}
@@ -72,22 +89,77 @@ export default function EmployeeDashboard() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <Link
-            href="/employee/ewa/apply"
-            className="px-4 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-dada-950 font-bold rounded-xl text-xs transition-all flex items-center gap-1.5 shadow"
-          >
-            <Zap className="w-4 h-4" />
-            <span>Withdraw EWA</span>
-          </Link>
-          <Link
-            href="/employee/payroll-loan/apply"
-            className="px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white font-semibold rounded-xl text-xs transition-all border border-white/20 flex items-center gap-1.5"
-          >
-            <TrendingUp className="w-4 h-4 text-emerald-400" />
-            <span>Apply Payroll Loan</span>
-          </Link>
+          {activeInProgressApp ? (
+            <Link
+              href="/employee/applications"
+              className="px-4 py-2.5 bg-amber-400 hover:bg-amber-300 text-dada-950 font-bold rounded-xl text-xs transition-all flex items-center gap-1.5 shadow"
+            >
+              <Clock className="w-4 h-4" />
+              <span>Track Active Application ({activeInProgressApp.applicationNumber}) →</span>
+            </Link>
+          ) : (
+            <>
+              <Link
+                href="/employee/ewa/apply"
+                className="px-4 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-dada-950 font-bold rounded-xl text-xs transition-all flex items-center gap-1.5 shadow"
+              >
+                <Zap className="w-4 h-4" />
+                <span>Withdraw EWA</span>
+              </Link>
+              <Link
+                href="/employee/payroll-loan/apply"
+                className="px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white font-semibold rounded-xl text-xs transition-all border border-white/20 flex items-center gap-1.5"
+              >
+                <TrendingUp className="w-4 h-4 text-emerald-400" />
+                <span>Apply Payroll Loan</span>
+              </Link>
+            </>
+          )}
         </div>
       </div>
+
+      {/* Single Active Loan Lock Banner */}
+      {activeInProgressApp && (
+        <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start sm:items-center gap-3">
+            <Lock className="w-5 h-5 text-amber-700 shrink-0 mt-0.5 sm:mt-0" />
+            <div>
+              <span className="font-bold">Active Application In Progress ({activeInProgressApp.applicationNumber}): </span>
+              You currently have an ongoing{' '}
+              <span className="font-semibold">
+                {activeInProgressApp.productType === 'EWA' ? 'EWA Advance' : 'Salary-Linked Loan'}
+              </span>{' '}
+              ({String(activeInProgressApp.status).replace(/_/g, ' ')}). Only one loan can be applied at a time — new applications unlock once this loan is passed/disbursed or closed.
+            </div>
+          </div>
+          <Link
+            href="/employee/applications"
+            className="inline-flex items-center gap-1 font-bold text-amber-900 hover:text-amber-950 whitespace-nowrap shrink-0 underline underline-offset-2"
+          >
+            Track Application →
+          </Link>
+        </div>
+      )}
+
+      {/* HR Salary Deduction Undertaking Callout */}
+      {profile && profile.salaryDeductionUndertakingAccepted === false && (
+        <div className="p-4 rounded-xl bg-sky-50 border border-sky-200 text-sky-950 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start sm:items-center gap-3">
+            <ShieldCheck className="w-5 h-5 text-sky-700 shrink-0 mt-0.5 sm:mt-0" />
+            <div>
+              <span className="font-bold">HR Salary Deduction Undertaking Pending: </span>
+              Please review and electronically accept your employer payroll deduction authorization for EWA and
+              Salary-Linked Loan repayments.
+            </div>
+          </div>
+          <Link
+            href="/employee/undertaking"
+            className="inline-flex items-center gap-1 font-bold text-sky-900 hover:text-sky-950 whitespace-nowrap shrink-0 underline underline-offset-2"
+          >
+            Review &amp; Accept Undertaking →
+          </Link>
+        </div>
+      )}
 
       {/* Notice Period Warning Alert if applicable */}
       {profile?.employee?.employmentStatus === 'NOTICE_PERIOD' && (
@@ -173,7 +245,7 @@ export default function EmployeeDashboard() {
         <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
           <div className="flex justify-between items-center">
             <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-              Available EWA Advance
+              EWA (Earned Wage Access)
             </span>
             <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-800 flex items-center justify-center">
               <Zap className="w-4 h-4 text-emerald-600" />
@@ -189,9 +261,15 @@ export default function EmployeeDashboard() {
           </div>
           <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
             <span className="text-slate-500">Gross Earned: {formatINR(ewaEligibility?.grossEarnedWagePaise || 0)}</span>
-            <Link href="/employee/ewa/apply" className="font-bold text-emerald-600 hover:text-emerald-700">
-              Withdraw →
-            </Link>
+            {activeInProgressApp ? (
+              <Link href="/employee/applications" className="font-bold text-amber-700 hover:text-amber-800">
+                Track Application →
+              </Link>
+            ) : (
+              <Link href="/employee/ewa/apply" className="font-bold text-emerald-600 hover:text-emerald-700">
+                Withdraw →
+              </Link>
+            )}
           </div>
         </div>
 
@@ -199,7 +277,7 @@ export default function EmployeeDashboard() {
         <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
           <div className="flex justify-between items-center">
             <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-              Payroll Loan Limit
+              Salary-Linked Loan Limit
             </span>
             <div className="w-8 h-8 rounded-lg bg-dada-100 text-dada-900 flex items-center justify-center">
               <TrendingUp className="w-4 h-4 text-dada-700" />
@@ -215,9 +293,15 @@ export default function EmployeeDashboard() {
           </div>
           <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
             <span className="text-slate-500">Max FOIR: 50%</span>
-            <Link href="/employee/payroll-loan/apply" className="font-bold text-dada-700 hover:text-dada-900">
-              Calculate EMI →
-            </Link>
+            {activeInProgressApp ? (
+              <Link href="/employee/applications" className="font-bold text-amber-700 hover:text-amber-800">
+                Track Application →
+              </Link>
+            ) : (
+              <Link href="/employee/payroll-loan/apply" className="font-bold text-dada-700 hover:text-dada-900">
+                Calculate EMI →
+              </Link>
+            )}
           </div>
         </div>
 
@@ -225,7 +309,7 @@ export default function EmployeeDashboard() {
         <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
           <div className="flex justify-between items-center">
             <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-              Upcoming Payroll Deduction
+              Upcoming Salary Deduction
             </span>
             <div className="w-8 h-8 rounded-lg bg-amber-100 text-amber-900 flex items-center justify-center">
               <Calendar className="w-4 h-4 text-amber-700" />

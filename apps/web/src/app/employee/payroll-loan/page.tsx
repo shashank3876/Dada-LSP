@@ -29,7 +29,7 @@ export default function EmployeePayrollLoanOverviewPage() {
   }
 
   const isEligible = eligibility?.isEligible;
-  const maxLoanPaise = eligibility?.maxEligibleAmountPaise || 0;
+  const maxLoanPaise = eligibility?.maxLoanAmountPaise ?? eligibility?.maxEligibleAmountPaise ?? 0;
 
   return (
     <div className="max-w-4xl mx-auto space-y-8">
@@ -68,9 +68,19 @@ export default function EmployeePayrollLoanOverviewPage() {
         </div>
 
         {!isEligible && eligibility?.ineligibilityReason && (
-          <div className="p-3 rounded-xl bg-rose-950/60 border border-rose-800 text-rose-200 text-xs flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0" />
-            <span>{eligibility.ineligibilityReason}</span>
+          <div className="p-3 rounded-xl bg-rose-950/60 border border-rose-800 text-rose-200 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{eligibility.ineligibilityReason}</span>
+            </div>
+            {eligibility?.activeInProgressApplication && (
+              <Link
+                href="/employee/applications"
+                className="font-bold text-amber-300 hover:text-amber-200 underline underline-offset-2 whitespace-nowrap shrink-0"
+              >
+                Track Active Application →
+              </Link>
+            )}
           </div>
         )}
       </div>

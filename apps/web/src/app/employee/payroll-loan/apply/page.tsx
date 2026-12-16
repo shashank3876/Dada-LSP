@@ -771,7 +771,30 @@ export default function PayrollLoanApplyPage() {
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="bg-white p-8 rounded-2xl border border-slate-200 shadow-sm space-y-6">
+      {!eligibility?.isEligible ? (
+        <div className="bg-white p-8 rounded-2xl border border-slate-200 text-center space-y-4">
+          <div className="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto">
+            <AlertCircle className="w-6 h-6" />
+          </div>
+          <h3 className="text-lg font-bold text-dada-950">Loan Application Unavailable</h3>
+          <p className="text-xs text-slate-500 max-w-md mx-auto">
+            {eligibility?.ineligibilityReason ||
+              'You are currently not eligible to submit a new Salary-Linked Loan application.'}
+          </p>
+          {eligibility?.activeInProgressApplication && (
+            <div className="pt-2">
+              <Link
+                href="/employee/applications"
+                className="inline-flex items-center gap-2 px-5 py-2.5 bg-dada-900 hover:bg-dada-800 text-white font-bold rounded-xl text-xs transition-all"
+              >
+                <span>Track Active Application ({eligibility.activeInProgressApplication.applicationNumber})</span>
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+            </div>
+          )}
+        </div>
+      ) : (
+        <form onSubmit={handleSubmit} className="bg-white p-8 rounded-2xl border border-slate-200 shadow-sm space-y-6">
         {/* Loan Amount Slider */}
         <div className="space-y-3">
           <div className="flex justify-between items-center">
@@ -1045,6 +1068,7 @@ export default function PayrollLoanApplyPage() {
           )}
         </button>
       </form>
+      )}
     </div>
   );
 }

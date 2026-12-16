@@ -125,6 +125,21 @@ const newEmployees = [
     grossMonthlyInr: 90000,
     panMasked: 'EEXXXXX2H',
   },
+  {
+    code: 'TC-3304',
+    firstName: 'Arjun',
+    lastName: 'Verma',
+    email: 'incred.6781060198@yopmail.com',
+    phone: '+916781060198',
+    dob: '1992-07-18',
+    gender: 'M',
+    pincode: '411001',
+    department: 'Engineering',
+    designation: 'Staff Software Engineer',
+    netMonthlyInr: 85000,
+    grossMonthlyInr: 102000,
+    panMasked: 'EEXXXXX3H',
+  },
 ];
 
 async function main() {
@@ -157,6 +172,7 @@ async function main() {
       ? await prisma.employee.update({
           where: { id: existingEmp.id },
           data: {
+            mobileNumber: p.phone,
             pincode: p.pincode,
             panNumberMasked: p.panMasked,
             dateOfJoining: new Date('2023-06-01'),

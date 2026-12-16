@@ -25,6 +25,15 @@ export const CHART_PALETTE = {
   cyan: '#0891b2',
   slate: '#475569',
   indigo: '#4f46e5',
+  teal: '#0d9488',
+  sky: '#0284c7',
+  violet: '#8b5cf6',
+  orange: '#ea580c',
+  fuchsia: '#c026d3',
+  lime: '#65a30d',
+  pink: '#db2777',
+  red: '#dc2626',
+  zinc: '#71717a',
 } as const;
 
 export const CHART_COLOR_LIST = [
@@ -36,23 +45,57 @@ export const CHART_COLOR_LIST = [
   CHART_PALETTE.rose,
   CHART_PALETTE.indigo,
   CHART_PALETTE.slate,
+  CHART_PALETTE.teal,
+  CHART_PALETTE.sky,
+  CHART_PALETTE.orange,
+  CHART_PALETTE.fuchsia,
+  CHART_PALETTE.lime,
+  CHART_PALETTE.pink,
 ];
+
+const STATUS_COLOR_MAP: Record<string, string> = {
+  DISBURSED: CHART_PALETTE.emerald,
+  MATCHED: CHART_PALETTE.emerald,
+  CONFIRMED: CHART_PALETTE.emerald,
+  RESOLVED: CHART_PALETTE.emerald,
+  ACTIVE: CHART_PALETTE.emerald,
+  APPROVED: CHART_PALETTE.blue,
+  READY_FOR_DISBURSEMENT: CHART_PALETTE.teal,
+  OFFER_ACCEPTED: CHART_PALETTE.lime,
+  SENT_TO_NBFC: CHART_PALETTE.indigo,
+  NBFC_REVIEW_PENDING: CHART_PALETTE.amber,
+  SUBMITTED: CHART_PALETTE.sky,
+  GENERATED: CHART_PALETTE.sky,
+  ELIGIBLE: CHART_PALETTE.cyan,
+  KYC_VERIFIED: CHART_PALETTE.cyan,
+  KYC_PENDING: CHART_PALETTE.purple,
+  ELIGIBILITY_CHECK_PENDING: CHART_PALETTE.purple,
+  ESIGN_PENDING: CHART_PALETTE.fuchsia,
+  MANDATE_PENDING: CHART_PALETTE.violet,
+  DISBURSEMENT_PENDING: CHART_PALETTE.orange,
+  REJECTED: CHART_PALETTE.rose,
+  MISMATCH: CHART_PALETTE.rose,
+  NOTICE_PERIOD: CHART_PALETTE.rose,
+  OPEN: CHART_PALETTE.rose,
+  REJECTED_BY_BORROWER: CHART_PALETTE.pink,
+  FAILED: CHART_PALETTE.red,
+  INELIGIBLE: CHART_PALETTE.red,
+  CANCELLED: CHART_PALETTE.slate,
+  DRAFT: CHART_PALETTE.slate,
+  CLOSED: CHART_PALETTE.zinc,
+  EXPIRED: CHART_PALETTE.zinc,
+};
 
 export function getStatusChartColor(status?: string): string {
   const s = (status || '').toUpperCase();
-  if (s === 'DISBURSED' || s === 'MATCHED' || s === 'CONFIRMED' || s === 'RESOLVED' || s === 'ACTIVE') {
-    return CHART_PALETTE.emerald;
+  if (!s) return CHART_PALETTE.slate;
+  if (STATUS_COLOR_MAP[s]) return STATUS_COLOR_MAP[s];
+
+  let hash = 0;
+  for (let i = 0; i < s.length; i += 1) {
+    hash = (hash * 31 + s.charCodeAt(i)) >>> 0;
   }
-  if (s === 'APPROVED' || s === 'READY_FOR_DISBURSEMENT' || s === 'OFFER_ACCEPTED' || s === 'GENERATED') {
-    return CHART_PALETTE.blue;
-  }
-  if (s === 'REJECTED' || s === 'FAILED' || s === 'MISMATCH' || s === 'NOTICE_PERIOD' || s === 'OPEN') {
-    return CHART_PALETTE.rose;
-  }
-  if (s === 'CANCELLED') {
-    return CHART_PALETTE.slate;
-  }
-  return CHART_PALETTE.amber;
+  return CHART_COLOR_LIST[hash % CHART_COLOR_LIST.length];
 }
 
 export function formatRupeesCompact(rupees: number): string {

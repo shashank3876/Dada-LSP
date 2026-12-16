@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Zap, ShieldCheck, AlertCircle, ArrowRight } from 'lucide-react';
 import { calculateAprPercent } from '@dada/contracts';
@@ -149,6 +150,17 @@ export default function EwaApplyPage() {
           <p className="text-xs text-slate-500 max-w-md mx-auto">
             {eligibility?.ineligibilityReason || 'You are currently not eligible for new EWA withdrawals.'}
           </p>
+          {eligibility?.activeInProgressApplication && (
+            <div className="pt-2">
+              <Link
+                href="/employee/applications"
+                className="inline-flex items-center gap-2 px-5 py-2.5 bg-dada-900 hover:bg-dada-800 text-white font-bold rounded-xl text-xs transition-all"
+              >
+                <span>Track Active Application ({eligibility.activeInProgressApplication.applicationNumber})</span>
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+            </div>
+          )}
         </div>
       ) : (
         <form onSubmit={handleWithdraw} className="bg-white p-8 rounded-2xl border border-slate-200 shadow-sm space-y-6">

@@ -354,4 +354,121 @@ describe('AuthService - Hardening, Lockout & Password Reset', () => {
       ).rejects.toThrow('All three registration consents must be accepted');
     });
   });
+
+  describe('acceptSalaryDeductionUndertaking & profile undertaking status', () => {
+    it('rejects when accepted is false', async () => {
+      await expect(
+        service.acceptSalaryDeductionUndertaking('user-1', { accepted: false }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('creates ConsentRecord and AuditEvent when accepted', async () => {
+      mockPrisma.user.findUnique.mockResolvedValue({
+        id: 'user-1',
+        fullName: 'Vikram Joshi',
+        organizationId: 'org-1',
+        employee: { employeeCode: 'TC-1001' },
+        organization: { name: 'TechCorp' },
+      });
+      mockPrisma.consentRecord = {
+        findFirst: jest.fn().mockResolvedValue(null),
+        create: jest.fn().mockResolvedValue({
+          id: 'consent-1',
+          userId: 'user-1',
+          purpose: 'HR_SALARY_DEDUCTION_UNDERTAKING',
+          consentVersion: 'v1.0',
+          timestamp: new Date('2026-12-17T00:00:00Z'),
+          ipAddress: '10.0.0.1',
+        }),
+      };
+      mockPrisma.auditEvent = {
+        create: jest.fn().mockResolvedValue({ id: 'audit-1' }),
+      };
+
+      const res = await service.acceptSalaryDeductionUndertaking(
+        'user-1',
+        { accepted: true, signedName: 'Vikram Joshi', consentVersion: 'v1.0' },
+        '10.0.0.1',
+        'Mozilla/5.0',
+      );
+
+      expect(res.success).toBe(true);
+      expect(res.alreadyAccepted).toBe(false);
+      expect(mockPrisma.consentRecord.create).toHaveBeenCalledWith({
+        data: {
+          userId: 'user-1',
+          purpose: 'HR_SALARY_DEDUCTION_UNDERTAKING',
+          consentVersion: 'v1.0',
+          ipAddress: '10.0.0.1',
+          userAgent: 'Mozilla/5.0',
+        },
+      });
+      expect(mockPrisma.auditEvent.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          organizationId: 'org-1',
+          userId: 'user-1',
+          action: 'SALARY_DEDUCTION_UNDERTAKING_ACCEPTED',
+          resourceType: 'CONSENT_RECORD',
+          resourceId: 'consent-1',
+          ipAddress: '10.0.0.1',
+        }),
+      });
+    });
+
+    it('returns alreadyAccepted idempotently without creating a duplicate', async () => {
+      const existing = {
+        id: 'consent-existing',
+        userId: 'user-1',
+        purpose: 'HR_SALARY_DEDUCTION_UNDERTAKING',
+        consentVersion: 'v1.0',
+        timestamp: new Date('2026-12-16T00:00:00Z'),
+        ipAddress: '10.0.0.1',
+      };
+      mockPrisma.user.findUnique.mockResolvedValue({
+        id: 'user-1',
+        fullName: 'Vikram Joshi',
+        organizationId: 'org-1',
+        employee: { employeeCode: 'TC-1001' },
+      });
+      mockPrisma.consentRecord = {
+        findFirst: jest.fn().mockResolvedValue(existing),
+        create: jest.fn(),
+      };
+      mockPrisma.auditEvent = {
+        create: jest.fn(),
+      };
+
+      const res = await service.acceptSalaryDeductionUndertaking('user-1', {
+        accepted: true,
+        signedName: 'Vikram Joshi',
+      });
+
+      expect(res.success).toBe(true);
+      expect(res.alreadyAccepted).toBe(true);
+      expect(res.undertaking).toEqual(existing);
+      expect(mockPrisma.consentRecord.create).not.toHaveBeenCalled();
+      expect(mockPrisma.auditEvent.create).not.toHaveBeenCalled();
+    });
+
+    it('includes salaryDeductionUndertakingAccepted flag on getProfile', async () => {
+      mockPrisma.user.findUnique.mockResolvedValue({
+        id: 'user-1',
+        email: 'vikram.j@techcorp.in',
+        passwordHash: 'secret',
+      });
+      mockPrisma.consentRecord = {
+        findFirst: jest.fn().mockResolvedValue({
+          id: 'consent-99',
+          consentVersion: 'v1.0',
+          timestamp: new Date('2026-12-17T00:00:00Z'),
+          ipAddress: '127.0.0.1',
+        }),
+      };
+
+      const profile = await service.getProfile('user-1');
+
+      expect(profile.salaryDeductionUndertakingAccepted).toBe(true);
+      expect(profile.salaryDeductionUndertaking?.id).toBe('consent-99');
+    });
+  });
 });

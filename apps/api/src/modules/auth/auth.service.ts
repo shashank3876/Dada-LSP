@@ -17,10 +17,14 @@ import {
   ResetPasswordDto,
   RegisterEmployeeDto,
   InitiateEmployeeRegistrationDto,
+  AcceptSalaryDeductionUndertakingDto,
   STRONG_PASSWORD_REGEX,
   STRONG_PASSWORD_MESSAGE,
 } from './dto/login.dto';
 import { NotificationsService } from '../notifications/notifications.service';
+
+export const HR_SALARY_DEDUCTION_UNDERTAKING_PURPOSE = 'HR_SALARY_DEDUCTION_UNDERTAKING';
+export const HR_SALARY_DEDUCTION_UNDERTAKING_VERSION = 'v1.0';
 
 const MAX_FAILED_ATTEMPTS = 5;
 const LOCKOUT_DURATION_MS = 15 * 60 * 1000; // 15 minutes
@@ -697,8 +701,110 @@ export class AuthService {
       throw new UnauthorizedException('User not found.');
     }
 
+    let undertakingRecord: any = null;
+    const consentFinder = (this.prisma as any)?.consentRecord?.findFirst;
+    if (typeof consentFinder === 'function') {
+      undertakingRecord = await (this.prisma as any).consentRecord.findFirst({
+        where: {
+          userId,
+          purpose: HR_SALARY_DEDUCTION_UNDERTAKING_PURPOSE,
+          isRevoked: false,
+        },
+        orderBy: { timestamp: 'desc' },
+      });
+    }
+
     const { passwordHash, ...safeUser } = user;
-    return safeUser;
+    return {
+      ...safeUser,
+      salaryDeductionUndertakingAccepted: Boolean(undertakingRecord),
+      salaryDeductionUndertaking: undertakingRecord
+        ? {
+            id: undertakingRecord.id,
+            consentVersion: undertakingRecord.consentVersion,
+            timestamp: undertakingRecord.timestamp,
+            ipAddress: undertakingRecord.ipAddress,
+          }
+        : null,
+    };
+  }
+
+  async acceptSalaryDeductionUndertaking(
+    userId: string,
+    dto: AcceptSalaryDeductionUndertakingDto,
+    ipAddress = '127.0.0.1',
+    userAgent = 'DADA_PORTAL_WEB',
+  ) {
+    if (!dto?.accepted) {
+      throw new BadRequestException('You must accept the HR Salary Deduction Undertaking to proceed.');
+    }
+
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      include: { organization: true, employee: true },
+    });
+
+    if (!user) {
+      throw new UnauthorizedException('User not found.');
+    }
+
+    const consentFinder = (this.prisma as any)?.consentRecord?.findFirst;
+    if (typeof consentFinder === 'function') {
+      const existing = await (this.prisma as any).consentRecord.findFirst({
+        where: {
+          userId,
+          purpose: HR_SALARY_DEDUCTION_UNDERTAKING_PURPOSE,
+          isRevoked: false,
+        },
+        orderBy: { timestamp: 'desc' },
+      });
+
+      if (existing) {
+        return {
+          success: true,
+          alreadyAccepted: true,
+          undertaking: existing,
+          message: 'HR Salary Deduction Undertaking is already accepted and recorded.',
+        };
+      }
+    }
+
+    const record = await this.prisma.consentRecord.create({
+      data: {
+        userId,
+        purpose: HR_SALARY_DEDUCTION_UNDERTAKING_PURPOSE,
+        consentVersion: dto.consentVersion || HR_SALARY_DEDUCTION_UNDERTAKING_VERSION,
+        ipAddress,
+        userAgent,
+      },
+    });
+
+    const auditCreator = (this.prisma as any)?.auditEvent?.create;
+    if (typeof auditCreator === 'function') {
+      await (this.prisma as any).auditEvent.create({
+        data: {
+          organizationId: user.organizationId,
+          userId,
+          action: 'SALARY_DEDUCTION_UNDERTAKING_ACCEPTED',
+          resourceType: 'CONSENT_RECORD',
+          resourceId: record.id,
+          ipAddress,
+          metadataJson: JSON.stringify({
+            purpose: HR_SALARY_DEDUCTION_UNDERTAKING_PURPOSE,
+            consentVersion: record.consentVersion,
+            signedName: dto.signedName?.trim() || user.fullName,
+            employeeCode: user.employee?.employeeCode || null,
+          }),
+        },
+      });
+    }
+
+    return {
+      success: true,
+      alreadyAccepted: false,
+      undertaking: record,
+      message: 'HR Salary Deduction Undertaking accepted and recorded successfully.',
+    };
   }
 
   private generateToken(user: any) {
