@@ -38,7 +38,7 @@ import KfsDocumentViewer from '@/components/compliance/KfsDocumentViewer';
 export const metadata = {
   title: 'About Us | MintBridge',
   description:
-    'MintBridge, powered by Dada Advisory Services LLP, is a comprehensive B2B2C Employee Financial & Health Wellness Platform partnering with RBI-regulated NBFCs to deliver Earned Wage Access, social security insurance, health wellness, and banker-led financial education to India’s workforce.',
+    'MintBridge, powered by Dada Advisory Services LLP, is a comprehensive B2B2C Employee Financial & Health Wellness Platform partnering with RBI-regulated Lenders to deliver Earned Wage Access, social security insurance, health wellness, and banker-led financial education to India’s workforce.',
 };
 
 export default function AboutPage() {
@@ -54,7 +54,7 @@ export default function AboutPage() {
           Empowering India’s Organizations Through <span className="text-amber-700">Holistic Financial &amp; Workplace Wellness</span>
         </h1>
         <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-3xl mx-auto">
-          <strong>MintBridge</strong> is an enterprise <strong>B2B2C Financial Inclusion &amp; Wellness Platform</strong> developed and operated by <strong>Dada Advisory Services LLP</strong>. In institutional partnership with RBI-regulated Non-Banking Financial Companies (NBFCs), we eliminate workplace financial stress through instant earned wage access, flexible salary advances, health and nutrition consultations, and banker-led financial literacy—with zero cost and zero balance-sheet risk to employers.
+          <strong>MintBridge</strong> is an enterprise <strong>B2B2C Financial Inclusion &amp; Wellness Platform</strong> developed and operated by <strong>Dada Advisory Services LLP</strong>. In institutional partnership with RBI-regulated Institutional Lenders, we eliminate workplace financial stress through instant earned wage access, flexible salary advances, health and nutrition consultations, and banker-led financial literacy—with zero cost and zero balance-sheet risk to employers.
         </p>
 
         {/* Real People & Workplace Trust Strip */}
@@ -98,7 +98,7 @@ export default function AboutPage() {
             <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-slate-950/15 to-transparent" />
             <div className="absolute bottom-3 left-3.5 right-3.5 text-left">
               <div className="text-xs font-bold text-white">Human-First Advisory</div>
-              <div className="text-[11px] text-slate-200">Backed by ex-bankers &amp; RBI-regulated NBFCs</div>
+              <div className="text-[11px] text-slate-200">Backed by ex-bankers &amp; RBI-regulated Lenders</div>
             </div>
           </div>
         </div>
@@ -122,8 +122,8 @@ export default function AboutPage() {
           </div>
           <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-xs hover:border-amber-400 transition-all">
             <div className="text-2xl sm:text-3xl font-extrabold text-purple-700">100%</div>
-            <div className="text-xs font-bold text-slate-900 mt-1">Direct NBFC Escrow</div>
-            <div className="text-[11px] text-slate-500 mt-0.5">Funds disburse direct from RBI-regulated NBFC accounts into salary accounts.</div>
+            <div className="text-xs font-bold text-slate-900 mt-1">Direct Lender Escrow</div>
+            <div className="text-[11px] text-slate-500 mt-0.5">Funds disburse direct from RBI-regulated Lender accounts into salary accounts.</div>
           </div>
         </div>
       </div>
@@ -136,20 +136,20 @@ export default function AboutPage() {
             <span>Corporate Identity &amp; Standing</span>
           </div>
           <h2 className="text-2xl sm:text-3xl font-extrabold text-dada-950 leading-snug">
-            Bridging Corporate Employers, Salaried Employees, and Institutional NBFC Capital
+            Bridging Corporate Employers, Salaried Employees, and Institutional Lender Capital
           </h2>
           <p className="text-sm text-slate-600 leading-relaxed">
             MintBridge functions as the digital front-office and technology orchestration layer of <strong>Dada Advisory Services LLP</strong> (incorporated under the Limited Liability Partnership Act, LLPIN: <span className="font-semibold text-slate-900">{SITE_CONFIG.address.llpin}</span>). The platform operates strictly in adherence to the <strong>Reserve Bank of India Digital Lending Guidelines (RBI Circular: DOR.CRE.REC.66/21.04.048/2022-23)</strong>.
           </p>
           <p className="text-sm text-slate-600 leading-relaxed">
-            By connecting directly with corporate HRMS suites (such as Keka, Darwinbox, Zoho, and GreytHR), MintBridge verifies real-time employee attendance and accrued wages, enabling partner NBFCs to sanction instantaneous workplace credit without predatory interest rates or manual paperwork hurdles.
+            By connecting directly with corporate HRMS suites (such as Keka, Darwinbox, Zoho, and GreytHR), MintBridge verifies real-time employee attendance and accrued wages, enabling partner Lenders to sanction instantaneous workplace credit without predatory interest rates or manual paperwork hurdles.
           </p>
 
           <div className="grid grid-cols-2 gap-4 pt-2">
             <div className="p-4 rounded-xl bg-slate-50 border border-slate-200">
               <div className="text-2xl font-extrabold text-emerald-700">Risk-Free</div>
               <div className="text-xs font-bold text-slate-700 mt-0.5">No Balance-Sheet Burden</div>
-              <div className="text-[11px] text-slate-500 mt-1">Zero balance sheet lending; funds move direct from NBFC to borrower.</div>
+              <div className="text-[11px] text-slate-500 mt-1">Zero balance sheet lending; funds move direct from Lender to borrower.</div>
             </div>
             <div className="p-4 rounded-xl bg-slate-50 border border-slate-200">
               <div className="text-2xl font-extrabold text-amber-600">&lt; 10 Mins</div>
@@ -590,7 +590,7 @@ export default function AboutPage() {
             Our Regulated Entity (RE) Lending Partners
           </h2>
           <p className="text-xs sm:text-sm text-slate-600">
-            All credit facilities, loan sanction letters, and Key Fact Statements (KFS) are issued directly by our partner RBI-registered NBFCs.
+            All credit facilities, loan sanction letters, and Key Fact Statements (KFS) are issued directly by our partner RBI-registered Lenders.
           </p>
         </div>
 
@@ -603,7 +603,7 @@ export default function AboutPage() {
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 text-[11px] font-extrabold border border-emerald-200 uppercase tracking-wider">
-                    Authorized NBFC Partner
+                    Authorized Lending Partner
                   </span>
                   <Landmark className="w-5 h-5 text-amber-600" />
                 </div>
@@ -639,7 +639,7 @@ export default function AboutPage() {
             </div>
             <h3 className="font-bold text-sm text-dada-950">RBI DLG 2022 Compliance</h3>
             <p className="text-xs text-slate-600 leading-relaxed">
-              We never hold borrower funds. Loan disbursements flow directly from NBFC escrow to the employee’s salary account, and repayments return straight to the lender.
+              We never hold borrower funds. Loan disbursements flow directly from Lender escrow to the employee’s salary account, and repayments return straight to the lender.
             </p>
           </div>
 

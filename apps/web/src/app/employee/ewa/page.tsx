@@ -36,7 +36,7 @@ export default function EmployeeEwaOverviewPage() {
       <div className="space-y-2">
         <h1 className="text-2xl font-extrabold text-dada-950">Earned Wage Access (EWA)</h1>
         <p className="text-xs text-slate-500">
-          Instant liquidity on your earned salary. Zero interest, statutory transparency, direct NBFC disbursement.
+          Instant liquidity on your earned salary. Zero interest, statutory transparency, direct Lender disbursement.
         </p>
       </div>
 

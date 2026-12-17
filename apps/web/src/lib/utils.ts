@@ -24,3 +24,28 @@ export function maskPAN(pan: string = ''): string {
   if (!pan || pan.length < 4) return 'XXXXX0000X';
   return `${pan.slice(0, 2)}XXXXX${pan.slice(-2)}`;
 }
+
+const APPLICATION_STATUS_LABELS: Record<string, string> = {
+  SENT_TO_NBFC: 'Sent to Lender',
+  NBFC_REVIEW_PENDING: 'Lender Review Pending',
+};
+
+export function formatApplicationStatus(status?: string): string {
+  const s = (status || '').trim();
+  if (!s) return '—';
+  const upper = s.toUpperCase();
+  if (APPLICATION_STATUS_LABELS[upper]) {
+    return APPLICATION_STATUS_LABELS[upper];
+  }
+  return s.replace(/NBFC/g, 'Lender').replace(/_/g, ' ');
+}
+
+export function sanitizeLenderLabel(label?: string): string {
+  const s = (label || '').trim();
+  if (!s) return '';
+  const upper = s.toUpperCase();
+  if (APPLICATION_STATUS_LABELS[upper]) {
+    return APPLICATION_STATUS_LABELS[upper];
+  }
+  return s.replace(/\bNBFCs\b/g, 'Lenders').replace(/\bNBFC\b/g, 'Lender');
+}

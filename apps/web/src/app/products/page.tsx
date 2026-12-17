@@ -61,15 +61,15 @@ const PRODUCTS: ProductSpec[] = [
     badge: 'Instant Liquidity • Under 10 Mins',
     badgeVariant: 'emerald',
     targetSegment: 'Corporate salaried employees (via HRMS/employer tie-up)',
-    loanTicketSize: '₹5,000 – ₹50,000',
-    minAmount: 5000,
+    loanTicketSize: '₹10,000 – ₹50,000',
+    minAmount: 10000,
     maxAmount: 50000,
-    cappingLoanAmount: '50%–70% of accrued monthly net salary',
+    cappingLoanAmount: '60%–70% of accrued monthly net salary',
     tenureRepayment: 'Up to 30 Days (Bullet repayment on next salary credit date)',
-    pricingInterest: '26% p.a.',
-    baseInterestRate: 26,
-    processingFeePercent: 3,
-    processingFees: 'Flat upfront Processing fee (e.g., 3% of loan amount)',
+    pricingInterest: 'Starting from 13% p.a.',
+    baseInterestRate: 13,
+    processingFeePercent: 4,
+    processingFees: 'Flat upfront transaction fees (e.g., 4% of loan amount)',
     repaymentMode: 'Employer payroll deduction OR e-NACH / UPI AutoPay on salary date',
     underwritingInputs: 'HR attendance/payroll API + PAN/Aadhaar KYC',
     disbursalTime: 'Under 10 Minutes (24x7 instant IMPS/UPI)',
@@ -86,16 +86,16 @@ const PRODUCTS: ProductSpec[] = [
     loanTicketSize: '₹20,000 – ₹1,00,000',
     minAmount: 20000,
     maxAmount: 100000,
-    cappingLoanAmount: 'Up to 2x monthly net salary (subject to max Loan Ticket Size)',
+    cappingLoanAmount: 'Up to full monthly net salary and subject to max Loan Ticket Size',
     tenureRepayment: 'Up to 3 Months (Equal Monthly Installments – EMIs)',
-    pricingInterest: '28% p.a. (reducing balance)',
-    baseInterestRate: 28,
+    pricingInterest: 'Starting from 13% p.a. (reducing balance)',
+    baseInterestRate: 13,
     processingFeePercent: 4,
     processingFees: 'Flat upfront Processing fee (e.g., 4% of loan amount)',
     repaymentMode: 'e-NACH Mandate / UPI AutoPay from salary bank account',
     underwritingInputs: "6 months' bank statement (AA/BankConnect) + salary slip + CIBIL Bureau score",
     disbursalTime: 'Under 30 Minutes (During working hours)',
-    applyHref: '/employee/payroll-loan/apply',
+    applyHref: '/employee/payroll-loan/apply?product=salary-advance',
   },
   {
     id: 'product-c',
@@ -108,16 +108,16 @@ const PRODUCTS: ProductSpec[] = [
     loanTicketSize: '₹50,000 – ₹2,00,000',
     minAmount: 50000,
     maxAmount: 200000,
-    cappingLoanAmount: 'Up to 3x monthly net salary (subject to max Loan Ticket Size)',
+    cappingLoanAmount: 'Up to 3x monthly net salary and subject to max Loan Ticket Size',
     tenureRepayment: '3 to 10 Months (Equal Monthly Installments – EMIs)',
-    pricingInterest: '24% – 30% p.a. (reducing balance)',
-    baseInterestRate: 26,
+    pricingInterest: 'Starting from 13% p.a. (reducing balance)',
+    baseInterestRate: 13,
     processingFeePercent: 4,
     processingFees: 'Flat upfront Processing fee (e.g., 4% of loan amount)',
     repaymentMode: 'e-NACH Mandate / UPI AutoPay',
-    underwritingInputs: "6 months' bank statement (AA/BankConnect) + salary slip + CIBIL Bureau score (CIBIL 680+) + 12 months' AA bank statement",
+    underwritingInputs: "6 months' bank statement (AA/BankConnect) + salary slip + CIBIL Bureau score (CIBIL 700+) + 12 months' AA bank statement",
     disbursalTime: 'Under 2 Hours (During working hours)',
-    applyHref: '/employee/payroll-loan/apply',
+    applyHref: '/employee/payroll-loan/apply?product=personal-loan',
   },
 ];
 
@@ -128,31 +128,33 @@ export default function ProductsPage() {
   // Calculator State for Product A (EWA)
   const [ewaAmount, setEwaAmount] = useState<number>(20000);
   const [ewaDays, setEwaDays] = useState<number>(15);
+  const [ewaRate, setEwaRate] = useState<number>(13);
 
   // Calculator State for Product B (Salary Advance)
   const [advanceAmount, setAdvanceAmount] = useState<number>(50000);
   const [advanceTenure, setAdvanceTenure] = useState<number>(3); // 1, 2, or 3 months
+  const [advanceRate, setAdvanceRate] = useState<number>(13);
 
   // Calculator State for Product C (Personal Loan)
   const [personalAmount, setPersonalAmount] = useState<number>(100000);
   const [personalTenure, setPersonalTenure] = useState<number>(6); // 3 to 10 months
-  const [personalRate, setPersonalRate] = useState<number>(26); // 24% to 30%
+  const [personalRate, setPersonalRate] = useState<number>(13); // Starting from 13% p.a.
 
   // Real-time Calculations
   const ewaCalculation = useMemo(() => {
-    const pf = Math.round((ewaAmount * 3) / 100);
+    const pf = Math.round((ewaAmount * 4) / 100);
     const gst = Math.round(pf * 0.18);
     const netDisbursed = ewaAmount - (pf + gst);
-    const interest = Math.round((ewaAmount * (26 / 100) * ewaDays) / 365);
+    const interest = Math.round((ewaAmount * (ewaRate / 100) * ewaDays) / 365);
     const bulletRepayment = ewaAmount + interest;
     return { pf, gst, totalFees: pf + gst, netDisbursed, interest, bulletRepayment };
-  }, [ewaAmount, ewaDays]);
+  }, [ewaAmount, ewaDays, ewaRate]);
 
   const advanceCalculation = useMemo(() => {
     const pf = Math.round((advanceAmount * 4) / 100);
     const gst = Math.round(pf * 0.18);
     const netDisbursed = advanceAmount - (pf + gst);
-    const monthlyRate = 0.28 / 12;
+    const monthlyRate = advanceRate / 100 / 12;
     const emi = Math.round(
       (advanceAmount * monthlyRate * Math.pow(1 + monthlyRate, advanceTenure)) /
         (Math.pow(1 + monthlyRate, advanceTenure) - 1)
@@ -160,7 +162,7 @@ export default function ProductsPage() {
     const totalRepay = emi * advanceTenure;
     const totalInterest = totalRepay - advanceAmount;
     return { pf, gst, totalFees: pf + gst, netDisbursed, emi, totalRepay, totalInterest };
-  }, [advanceAmount, advanceTenure]);
+  }, [advanceAmount, advanceTenure, advanceRate]);
 
   const personalCalculation = useMemo(() => {
     const pf = Math.round((personalAmount * 4) / 100);
@@ -495,7 +497,7 @@ export default function ProductsPage() {
                       </div>
                       <input
                         type="range"
-                        min={5000}
+                        min={10000}
                         max={50000}
                         step={1000}
                         value={ewaAmount}
@@ -503,7 +505,7 @@ export default function ProductsPage() {
                         className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-emerald-600"
                       />
                       <div className="flex justify-between text-[11px] text-slate-400 font-semibold">
-                        <span>Min: ₹5,000</span>
+                        <span>Min: ₹10,000</span>
                         <span>Max (accrued cap): ₹50,000</span>
                       </div>
                     </div>
@@ -532,6 +534,32 @@ export default function ProductsPage() {
                         <span>Next Salary Cycle (30 Days)</span>
                       </div>
                     </div>
+
+                    {/* EWA Interest Rate Slider */}
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                          Interest Rate (Starting from 13% p.a.)
+                        </label>
+                        <span className="text-base font-extrabold text-emerald-700">
+                          {ewaRate.toFixed(1)}% p.a.
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={13}
+                        max={26}
+                        step={0.5}
+                        value={ewaRate}
+                        onChange={(e) => setEwaRate(Number(e.target.value))}
+                        className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-emerald-600"
+                      />
+                      <div className="flex justify-between text-[11px] text-slate-400 font-semibold">
+                        <span>13.0%</span>
+                        <span>19.5%</span>
+                        <span>26.0%</span>
+                      </div>
+                    </div>
                   </div>
 
                   {/* Outputs Breakdown */}
@@ -544,7 +572,7 @@ export default function ProductsPage() {
                         ₹{ewaCalculation.netDisbursed.toLocaleString('en-IN')}
                       </div>
                       <div className="text-[10px] text-slate-500">
-                        Sanction minus upfront fee & GST
+                        Sanction minus upfront fee &amp; GST
                       </div>
                     </div>
 
@@ -556,13 +584,13 @@ export default function ProductsPage() {
                         ₹{ewaCalculation.bulletRepayment.toLocaleString('en-IN')}
                       </div>
                       <div className="text-[10px] text-slate-500">
-                        Principal + {selectedProduct.pricingInterest} for {ewaDays} days
+                        Principal + {ewaRate.toFixed(1)}% p.a. for {ewaDays} days
                       </div>
                     </div>
 
                     <div className="space-y-1 pt-3 border-t border-emerald-200/60">
                       <span className="text-[11px] font-semibold text-slate-500">
-                        Processing Fee (3% + 18% GST)
+                        Transaction Fee (4% + 18% GST)
                       </span>
                       <div className="text-sm font-bold text-slate-800">
                         ₹{ewaCalculation.pf} + ₹{ewaCalculation.gst} = ₹{ewaCalculation.totalFees}
@@ -649,6 +677,32 @@ export default function ProductsPage() {
                         ))}
                       </div>
                     </div>
+
+                    {/* Advance Interest Rate Slider */}
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                          Interest Rate (Starting from 13% p.a.)
+                        </label>
+                        <span className="text-base font-extrabold text-amber-700">
+                          {advanceRate.toFixed(1)}% p.a.
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={13}
+                        max={28}
+                        step={0.5}
+                        value={advanceRate}
+                        onChange={(e) => setAdvanceRate(Number(e.target.value))}
+                        className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-amber-600"
+                      />
+                      <div className="flex justify-between text-[11px] text-slate-400 font-semibold">
+                        <span>13.0%</span>
+                        <span>20.5%</span>
+                        <span>28.0%</span>
+                      </div>
+                    </div>
                   </div>
 
                   {/* Outputs Breakdown */}
@@ -674,7 +728,7 @@ export default function ProductsPage() {
                         ₹{advanceCalculation.netDisbursed.toLocaleString('en-IN')}
                       </div>
                       <div className="text-[10px] text-slate-500">
-                        After deducting 4% PF & GST upfront
+                        After deducting 4% PF &amp; GST upfront
                       </div>
                     </div>
 
@@ -689,7 +743,7 @@ export default function ProductsPage() {
 
                     <div className="space-y-1 pt-3 border-t border-amber-200/60">
                       <span className="text-[11px] font-semibold text-slate-500">
-                        Total Interest (28% p.a. Reducing)
+                        Total Interest ({advanceRate.toFixed(1)}% p.a. Reducing)
                       </span>
                       <div className="text-sm font-bold text-amber-700">
                         ₹{advanceCalculation.totalInterest.toLocaleString('en-IN')}
@@ -771,12 +825,26 @@ export default function ProductsPage() {
                     </div>
 
                     {/* Interest Rate Selector */}
-                    <div className="space-y-2">
-                      <label className="text-xs font-bold text-slate-700 uppercase tracking-wider block">
-                        Interest Tier (Based on CIBIL & Tenure)
-                      </label>
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between">
+                        <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                          Interest Rate (Starting from 13% p.a.)
+                        </label>
+                        <span className="text-base font-extrabold text-blue-700">
+                          {personalRate.toFixed(1)}% p.a.
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={13}
+                        max={30}
+                        step={0.5}
+                        value={personalRate}
+                        onChange={(e) => setPersonalRate(Number(e.target.value))}
+                        className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-blue-600"
+                      />
                       <div className="grid grid-cols-4 gap-2">
-                        {[24, 26, 28, 30].map((r) => (
+                        {[13, 16, 20, 24].map((r) => (
                           <button
                             key={r}
                             type="button"
@@ -817,7 +885,7 @@ export default function ProductsPage() {
                         ₹{personalCalculation.netDisbursed.toLocaleString('en-IN')}
                       </div>
                       <div className="text-[10px] text-slate-500">
-                        Direct credit from partner NBFC escrow
+                        Direct credit from partner Lender escrow
                       </div>
                     </div>
 
@@ -832,7 +900,7 @@ export default function ProductsPage() {
 
                     <div className="space-y-1 pt-3 border-t border-blue-200/60">
                       <span className="text-[11px] font-semibold text-slate-500">
-                        Total Interest ({personalRate}% p.a. Reducing)
+                        Total Interest ({personalRate.toFixed(1)}% p.a. Reducing)
                       </span>
                       <div className="text-sm font-bold text-blue-700">
                         ₹{personalCalculation.totalInterest.toLocaleString('en-IN')}
@@ -1017,7 +1085,7 @@ export default function ProductsPage() {
 
               {/* Processing Fees */}
               <tr className="hover:bg-slate-50/70 transition-colors">
-                <td className="py-3.5 px-6 font-bold text-slate-900 bg-slate-50/50">Processing Fees (PF)</td>
+                <td className="py-3.5 px-6 font-bold text-slate-900 bg-slate-50/50">Processing / Transaction Fees (PF)</td>
                 <td className={`py-3.5 px-6 ${hoveredColumn === 'product-a' || selectedProduct.id === 'product-a' ? 'bg-emerald-50/40' : ''}`}>
                   {PRODUCTS[0].processingFees}
                 </td>

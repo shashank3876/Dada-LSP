@@ -55,19 +55,19 @@ export default function HomePage() {
               </h1>
 
               <p className="text-base md:text-lg text-slate-700 leading-relaxed max-w-2xl">
-                <strong className="text-amber-700 font-extrabold">MintBridge</strong> is an enterprise financial wellness platform powered by <strong>Dada Advisory Services LLP</strong> (registered LSP). In partnership with RBI-regulated NBFC <strong>InCred Financial Services Ltd</strong>, we deliver instant Earned Wage Access and low-cost credit with zero balance-sheet liability for employers.
+                <strong className="text-amber-700 font-extrabold">MintBridge</strong> is an enterprise financial wellness platform powered by <strong>Dada Advisory Services LLP</strong> (registered LSP). In partnership with RBI-regulated Lender <strong>InCred Financial Services Ltd</strong>, we deliver instant Earned Wage Access and low-cost credit with zero balance-sheet liability for employers.
               </p>
 
               {/* Quick Feature Chips */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1 text-xs font-semibold text-slate-800">
                 <div className="p-3 rounded-xl bg-white border border-slate-200 shadow-xs flex flex-col justify-center">
                   <span className="text-[10px] text-slate-500 uppercase tracking-wider">Interest Rate</span>
-                  <span className="text-base font-extrabold text-amber-700">From 11.5%</span>
+                  <span className="text-base font-extrabold text-amber-700">From 13%</span>
                   <span className="text-[10px] text-slate-500">Reducing p.a.</span>
                 </div>
                 <div className="p-3 rounded-xl bg-white border border-slate-200 shadow-xs flex flex-col justify-center">
                   <span className="text-[10px] text-slate-500 uppercase tracking-wider">Loan Tenure</span>
-                  <span className="text-base font-extrabold text-slate-900">6 to 36</span>
+                  <span className="text-base font-extrabold text-slate-900">1 to 10</span>
                   <span className="text-[10px] text-slate-500">Months EMI</span>
                 </div>
                 <div className="p-3 rounded-xl bg-white border border-slate-200 shadow-xs flex flex-col justify-center">
@@ -167,7 +167,7 @@ export default function HomePage() {
             Our Recommended Platform Architecture for Corporate Lending
           </h2>
           <p className="text-sm text-slate-600">
-            A battle-tested digital pipeline integrating corporate HRMS, automated KYC underwriting, and direct NBFC escrow disbursement.
+            A battle-tested digital pipeline integrating corporate HRMS, automated KYC underwriting, and direct Lender escrow disbursement.
           </p>
         </div>
 
@@ -199,7 +199,7 @@ export default function HomePage() {
               step: 'Regulated Escrow Disbursal',
               software: 'InCred Finance LOS',
               sub: 'RBI-mandated Direct Disbursal',
-              desc: 'Direct-to-bank IMPS transfer from registered NBFC escrow accounts directly to the employee salary bank account.',
+              desc: 'Direct-to-bank IMPS transfer from registered Lender escrow accounts directly to the employee salary bank account.',
               icon: Landmark,
               badgeColor: 'bg-emerald-100 text-emerald-900 border-emerald-200',
             },
@@ -393,7 +393,7 @@ export default function HomePage() {
                 <div>
                   <h3 className="font-bold text-sm text-slate-900">0% Balance Sheet Liability</h3>
                   <p className="text-xs text-slate-600 mt-0.5">
-                    All disbursements are financed directly by our RBI-registered NBFC partner <strong>InCred Financial Services Ltd</strong>.
+                    All disbursements are financed directly by our RBI-registered Lending partner <strong>InCred Financial Services Ltd</strong>.
                   </p>
                 </div>
               </div>
@@ -485,14 +485,14 @@ export default function HomePage() {
             <tbody className="divide-y divide-slate-100 text-slate-700 text-xs">
               <tr>
                 <td className="py-3 px-6 font-bold text-slate-900">Loan Ticket Size</td>
-                <td className="py-3 px-6 font-extrabold text-slate-900">₹5,000 – ₹50,000</td>
+                <td className="py-3 px-6 font-extrabold text-slate-900">₹10,000 – ₹50,000</td>
                 <td className="py-3 px-6 font-extrabold text-slate-900">₹20,000 – ₹1,00,000</td>
                 <td className="py-3 px-6 font-extrabold text-slate-900">₹50,000 – ₹2,00,000</td>
               </tr>
               <tr>
                 <td className="py-3 px-6 font-bold text-slate-900">Loan Capping</td>
-                <td className="py-3 px-6 font-medium">50%–70% of accrued net salary</td>
-                <td className="py-3 px-6 font-medium">Up to 2x monthly net salary</td>
+                <td className="py-3 px-6 font-medium">60%–70% of accrued net salary</td>
+                <td className="py-3 px-6 font-medium">Up to full monthly net salary</td>
                 <td className="py-3 px-6 font-medium">Up to 3x monthly net salary</td>
               </tr>
               <tr>
@@ -503,13 +503,13 @@ export default function HomePage() {
               </tr>
               <tr>
                 <td className="py-3 px-6 font-bold text-slate-900">Pricing / Interest</td>
-                <td className="py-3 px-6 font-bold text-emerald-700">26% p.a.</td>
-                <td className="py-3 px-6 font-bold text-amber-700">28% p.a. (reducing)</td>
-                <td className="py-3 px-6 font-bold text-blue-700">24% – 30% p.a. (reducing)</td>
+                <td className="py-3 px-6 font-bold text-emerald-700">Starting from 13% p.a.</td>
+                <td className="py-3 px-6 font-bold text-amber-700">Starting from 13% p.a. (reducing)</td>
+                <td className="py-3 px-6 font-bold text-blue-700">Starting from 13% p.a. (reducing)</td>
               </tr>
               <tr>
-                <td className="py-3 px-6 font-bold text-slate-900">Processing Fee (PF)</td>
-                <td className="py-3 px-6">Flat 3% upfront</td>
+                <td className="py-3 px-6 font-bold text-slate-900">Processing / Transaction Fee (PF)</td>
+                <td className="py-3 px-6">Flat 4% upfront</td>
                 <td className="py-3 px-6">Flat 4% upfront</td>
                 <td className="py-3 px-6">Flat 4% upfront</td>
               </tr>
@@ -637,7 +637,7 @@ export default function HomePage() {
               Empower Your Workforce with Ethical Credit
             </h3>
             <p className="text-xs md:text-sm text-slate-400 leading-relaxed">
-              Zero balance-sheet liability for employers. Pre-built API connectors for Darwinbox, Keka, greytHR, and SAP SuccessFactors. Reduce employee attrition and eliminate predatory payday loans. Partner NBFC: <strong>InCred Financial Services Ltd</strong>.
+              Zero balance-sheet liability for employers. Pre-built API connectors for Darwinbox, Keka, greytHR, and SAP SuccessFactors. Reduce employee attrition and eliminate predatory payday loans. Partner Lender: <strong>InCred Financial Services Ltd</strong>.
             </p>
             <div className="pt-2 flex flex-wrap gap-4 text-xs font-semibold text-slate-300">
               <span className="flex items-center gap-1.5">

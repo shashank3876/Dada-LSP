@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { apiRequest } from '@/lib/api';
-import { formatINR } from '@/lib/utils';
+import { formatINR, formatApplicationStatus } from '@/lib/utils';
 import {
   CHART_PALETTE,
   ChartCard,
@@ -76,7 +76,7 @@ export default function NbfcSimulatorPage() {
     amountInr: Math.round((app.requestedAmountPaise || 0) / 100),
     status: app.status,
     tooltipTitle: `${app.applicationNumber} (${app.productType})`,
-    tooltipSubtitle: `Current Status: ${app.status}`,
+    tooltipSubtitle: `Current Status: ${formatApplicationStatus(app.status)}`,
     tooltipMeta: 'Click bar to select in simulator below',
     raw: app,
   }));
@@ -86,9 +86,9 @@ export default function NbfcSimulatorPage() {
   return (
     <div className="space-y-8 max-w-6xl">
       <div>
-        <h1 className="text-2xl font-extrabold text-dada-950">NBFC Partners & Webhook Simulator</h1>
+        <h1 className="text-2xl font-extrabold text-dada-950">Lender Partners &amp; Webhook Simulator</h1>
         <p className="text-xs text-slate-500">
-          Manage partner NBFC configurations and simulate live underwriting and disbursement webhooks for testing.
+          Manage partner Lender configurations and simulate live underwriting and disbursement webhooks for testing.
         </p>
       </div>
 
@@ -98,10 +98,10 @@ export default function NbfcSimulatorPage() {
         </div>
       )}
 
-      {/* Interactive NBFC Charts */}
+      {/* Interactive Lender Charts */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <ChartCard
-          title="Partner NBFC Volume (Applications vs Active Loans)"
+          title="Partner Lender Volume (Applications vs Active Loans)"
           subtitle="Portfolio distribution across configured RBI-regulated lenders"
           interactiveHint="Hover for counts"
           isEmpty={partnerChartData.length === 0}
@@ -118,7 +118,7 @@ export default function NbfcSimulatorPage() {
 
         <ChartCard
           title="Applications Queue (₹) — Click to Target Simulator"
-          subtitle="Click any application bar to select it in the NBFC Action Simulator below"
+          subtitle="Click any application bar to select it in the Lender Action Simulator below"
           selectedLabel={selectedAppObj?.applicationNumber}
           isEmpty={appQueueChartData.length === 0}
         >
@@ -142,9 +142,9 @@ export default function NbfcSimulatorPage() {
             ⚡
           </div>
           <div>
-            <h3 className="font-bold text-base text-dada-950">Interactive NBFC Action Simulator</h3>
+            <h3 className="font-bold text-base text-dada-950">Interactive Lender Action Simulator</h3>
             <p className="text-xs text-slate-500">
-              Simulate external NBFC events (Approval, Rejection, or Bank Disbursement) with webhook signature & idempotency.
+              Simulate external Lender events (Approval, Rejection, or Bank Disbursement) with webhook signature &amp; idempotency.
             </p>
           </div>
         </div>
@@ -159,14 +159,14 @@ export default function NbfcSimulatorPage() {
             >
               {applications.map((app) => (
                 <option key={app.id} value={app.id}>
-                  {app.applicationNumber} ({app.productType}) - Current: {app.status} - {formatINR(app.requestedAmountPaise)}
+                  {app.applicationNumber} ({app.productType}) - Current: {formatApplicationStatus(app.status)} - {formatINR(app.requestedAmountPaise)}
                 </option>
               ))}
             </select>
           </div>
 
           <div>
-            <label className="font-semibold text-slate-700">Simulate NBFC Event Action</label>
+            <label className="font-semibold text-slate-700">Simulate Lender Event Action</label>
             <div className="flex gap-2 mt-1">
               <button
                 type="button"
@@ -197,9 +197,9 @@ export default function NbfcSimulatorPage() {
         </div>
       </div>
 
-      {/* Partner NBFCs List */}
+      {/* Partner Lenders List */}
       <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm p-6 space-y-4">
-        <h3 className="font-bold text-sm text-dada-950">Configured Partner NBFCs</h3>
+        <h3 className="font-bold text-sm text-dada-950">Configured Partner Lenders</h3>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
           {partners.map((p) => (
             <div key={p.id} className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">

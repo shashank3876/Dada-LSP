@@ -28,7 +28,7 @@ const STEP_STAGE_MESSAGES = [
   'Step 1/6: Creating MintBridge loan application & checking policy eligibility...',
   'Step 2/6: Running InCred SHA-256 privacy-safe dedupe check...',
   'Step 3/6: Registering borrower profile & income with InCred...',
-  'Step 4/6: Triggering Equifax credit bureau pull & offer request...',
+  'Step 4/6: Pulling bureau report & requesting offer...',
   'Step 5/6: Evaluating credit decision & generating personalized offer...',
   'Step 6/6: Preparing secure InCred SSO Web Journey handoff...',
 ];
@@ -78,8 +78,12 @@ const RESIDENCE_OPTIONS = [
 export default function PayrollLoanApplyPage() {
   const [profile, setProfile] = useState<any>(null);
   const [eligibility, setEligibility] = useState<any>(null);
-  const [loanAmount, setLoanAmount] = useState(150000);
-  const [tenure, setTenure] = useState(18);
+  const [selectedProductTier, setSelectedProductTier] = useState<'SALARY_ADVANCE' | 'PERSONAL_LOAN'>(
+    'PERSONAL_LOAN',
+  );
+  const [loanAmount, setLoanAmount] = useState(100000);
+  const [tenure, setTenure] = useState(6);
+  const [indicativeRate, setIndicativeRate] = useState<number>(13);
   const [purpose, setPurpose] = useState('Home Renovation & Appliances');
 
   // Production InCred PL_OMNI KYC & Bureau Consent fields
@@ -144,6 +148,15 @@ export default function PayrollLoanApplyPage() {
   }, []);
 
   useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const productParam = new URLSearchParams(window.location.search).get('product');
+      if (productParam === 'salary-advance') {
+        setSelectedProductTier('SALARY_ADVANCE');
+        setLoanAmount(50000);
+        setTenure(3);
+      }
+    }
+
     async function loadData() {
       try {
         const [res, me] = await Promise.all([
@@ -169,10 +182,43 @@ export default function PayrollLoanApplyPage() {
 
   const emiDetails = calculatePayrollLoanEmi({
     principalPaise: loanAmount * 100,
-    annualInterestRatePercent: eligibility?.policy?.annualInterestRatePercent || 14.5,
+    annualInterestRatePercent: indicativeRate,
     tenureMonths: tenure,
-    processingFeePercent: eligibility?.policy?.processingFeePercent || 1.5,
+    processingFeePercent: 4,
   });
+
+  const netMonthlySalaryInr = Math.round((eligibility?.employee?.monthlyNetSalaryPaise || 8500000) / 100);
+  const productMinAmount = selectedProductTier === 'SALARY_ADVANCE' ? 20000 : 50000;
+  const productMaxAmount =
+    selectedProductTier === 'SALARY_ADVANCE'
+      ? Math.max(20000, Math.min(100000, netMonthlySalaryInr))
+      : Math.max(
+          50000,
+          Math.min(
+            200000,
+            eligibility?.maxLoanAmountPaise ? Math.round(eligibility.maxLoanAmountPaise / 100) : 200000,
+          ),
+        );
+  const tenureOptions = selectedProductTier === 'SALARY_ADVANCE' ? [1, 2, 3] : [3, 6, 9, 10];
+
+  const handleSelectProductTier = (tier: 'SALARY_ADVANCE' | 'PERSONAL_LOAN') => {
+    setSelectedProductTier(tier);
+    if (tier === 'SALARY_ADVANCE') {
+      const maxAdv = Math.max(20000, Math.min(100000, netMonthlySalaryInr));
+      setLoanAmount(Math.min(50000, maxAdv));
+      setTenure(3);
+    } else {
+      const maxPl = Math.max(
+        50000,
+        Math.min(
+          200000,
+          eligibility?.maxLoanAmountPaise ? Math.round(eligibility.maxLoanAmountPaise / 100) : 200000,
+        ),
+      );
+      setLoanAmount(Math.min(100000, maxPl));
+      setTenure(6);
+    }
+  };
 
   const pollApplicationStatus = async (appId: string, appNumber: string | null) => {
     const startedAt = Date.now();
@@ -394,7 +440,7 @@ export default function PayrollLoanApplyPage() {
       return;
     }
     if (!bureauConsent) {
-      setError('Explicit Equifax credit bureau consent is mandatory under RBI Digital Lending Guidelines.');
+      setError('Explicit bureau pull consent is mandatory under RBI Digital Lending Guidelines.');
       return;
     }
 
@@ -512,7 +558,7 @@ export default function PayrollLoanApplyPage() {
     return (
       <div className="max-w-2xl mx-auto space-y-6">
         <div className="space-y-1">
-          <h1 className="text-2xl font-extrabold text-dada-950">Partner NBFC Offer Decision</h1>
+          <h1 className="text-2xl font-extrabold text-dada-950">Partner Lender Offer Decision</h1>
           <p className="text-xs text-slate-500">
             Application <span className="font-semibold text-slate-700">{createdAppNumber}</span> •
             Underwritten directly by <span className="font-semibold text-slate-700">InCred Financial Services Ltd.</span>
@@ -698,13 +744,13 @@ export default function PayrollLoanApplyPage() {
                 <XCircle className="w-6 h-6" />
               </div>
               <div>
-                <h2 className="text-lg font-extrabold text-rose-950">Application Not Approved by Partner NBFC</h2>
+                <h2 className="text-lg font-extrabold text-rose-950">Application Not Approved by Partner Lender</h2>
                 <p className="text-xs text-rose-800 mt-1">
                   Reason:{' '}
                   <span className="font-semibold">
                     {incredResult.dedupe?.message ||
                       incredResult.offerStatus?.rejectReason ||
-                      'Did not meet current NBFC underwriting policy criteria.'}
+                      'Did not meet current Lender underwriting policy criteria.'}
                   </span>
                 </p>
               </div>
@@ -738,7 +784,7 @@ export default function PayrollLoanApplyPage() {
         <LifecycleStepModal
           open={refreshingLink}
           title="Preparing InCred Web Journey"
-          subtitle="Connecting to partner NBFC for encrypted SSO handoff"
+          subtitle="Connecting to partner Lender for encrypted SSO handoff"
           stageMessage="Generating fresh 180-second secure login link..."
           steps={[
             {
@@ -760,7 +806,7 @@ export default function PayrollLoanApplyPage() {
       <div className="space-y-2">
         <h1 className="text-2xl font-extrabold text-dada-950">Apply for Corporate Payroll Loan</h1>
         <p className="text-xs text-slate-500">
-          Salary-linked personal loan underwritten directly by RBI-regulated partner NBFC (InCred Financial Services Ltd.).
+          Salary-linked personal loan underwritten directly by RBI-regulated partner Lender (InCred Financial Services Ltd.).
         </p>
       </div>
 
@@ -795,6 +841,50 @@ export default function PayrollLoanApplyPage() {
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="bg-white p-8 rounded-2xl border border-slate-200 shadow-sm space-y-6">
+        {/* Product Selector (Product B vs Product C) */}
+        <div className="space-y-2">
+          <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
+            Select Credit Product
+          </label>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => handleSelectProductTier('SALARY_ADVANCE')}
+              className={`p-3.5 rounded-xl border text-left transition-all ${
+                selectedProductTier === 'SALARY_ADVANCE'
+                  ? 'border-amber-500 bg-amber-50/70 ring-2 ring-amber-200'
+                  : 'border-slate-200 bg-white hover:border-slate-300'
+              }`}
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-bold uppercase text-amber-700">Product B</span>
+                <span className="text-[10px] font-bold text-slate-500">1–3 EMIs</span>
+              </div>
+              <div className="text-sm font-extrabold text-dada-950 mt-0.5">Salary Advance Loan</div>
+              <div className="text-[11px] text-slate-600 mt-0.5">₹20,000 – ₹1,00,000 • Up to 1x salary</div>
+            </button>
+
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => handleSelectProductTier('PERSONAL_LOAN')}
+              className={`p-3.5 rounded-xl border text-left transition-all ${
+                selectedProductTier === 'PERSONAL_LOAN'
+                  ? 'border-blue-600 bg-blue-50/70 ring-2 ring-blue-200'
+                  : 'border-slate-200 bg-white hover:border-slate-300'
+              }`}
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-bold uppercase text-blue-700">Product C</span>
+                <span className="text-[10px] font-bold text-slate-500">3–10 EMIs</span>
+              </div>
+              <div className="text-sm font-extrabold text-dada-950 mt-0.5">Instant Personal Loan</div>
+              <div className="text-[11px] text-slate-600 mt-0.5">₹50,000 – ₹2,00,000 • Up to 3x salary</div>
+            </button>
+          </div>
+        </div>
+
         {/* Loan Amount Slider */}
         <div className="space-y-3">
           <div className="flex justify-between items-center">
@@ -803,17 +893,17 @@ export default function PayrollLoanApplyPage() {
           </div>
           <input
             type="range"
-            min="25000"
-            max={eligibility?.maxLoanAmountPaise ? eligibility.maxLoanAmountPaise / 100 : 300000}
+            min={productMinAmount}
+            max={productMaxAmount}
             step="5000"
-            value={loanAmount}
+            value={Math.min(Math.max(loanAmount, productMinAmount), productMaxAmount)}
             onChange={(e) => setLoanAmount(Number(e.target.value))}
             disabled={submitting}
             className="w-full h-2.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-emerald-600"
           />
           <div className="flex justify-between text-xs text-slate-400 font-medium">
-            <span>Min: ₹25,000</span>
-            <span>Max Sanction Limit: {formatINR(eligibility?.maxLoanAmountPaise || 22500000)}</span>
+            <span>Min: ₹{productMinAmount.toLocaleString('en-IN')}</span>
+            <span>Max Sanction Limit: ₹{productMaxAmount.toLocaleString('en-IN')}</span>
           </div>
         </div>
 
@@ -822,8 +912,8 @@ export default function PayrollLoanApplyPage() {
           <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
             Repayment Tenure (Months)
           </label>
-          <div className="grid grid-cols-4 gap-3">
-            {[6, 12, 18, 24].map((t) => (
+          <div className={`grid gap-3 ${tenureOptions.length === 3 ? 'grid-cols-3' : 'grid-cols-4'}`}>
+            {tenureOptions.map((t) => (
               <button
                 key={t}
                 type="button"
@@ -835,10 +925,38 @@ export default function PayrollLoanApplyPage() {
                     : 'bg-white text-slate-700 border-slate-300 hover:border-slate-400'
                 }`}
               >
-                {t} Months
+                {t} {t === 1 ? 'Month' : 'Months'}
               </button>
             ))}
           </div>
+        </div>
+
+        {/* UI-only Indicative Interest Rate Slider */}
+        <div className="space-y-3">
+          <div className="flex justify-between items-center">
+            <span className="text-xs font-semibold text-slate-700 uppercase tracking-wider">
+              Indicative Interest Rate (Starting from 13% p.a.)
+            </span>
+            <span className="text-lg font-extrabold text-dada-950">{indicativeRate.toFixed(1)}% p.a.</span>
+          </div>
+          <input
+            type="range"
+            min="13"
+            max="28"
+            step="0.5"
+            value={indicativeRate}
+            onChange={(e) => setIndicativeRate(Number(e.target.value))}
+            disabled={submitting}
+            className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-emerald-600"
+          />
+          <div className="flex justify-between text-[11px] text-slate-400 font-medium">
+            <span>13.0%</span>
+            <span>20.5%</span>
+            <span>28.0%</span>
+          </div>
+          <p className="text-[11px] text-slate-500">
+            For UI estimation only — final sanction interest rate is determined by the Lender.
+          </p>
         </div>
 
         {/* Purpose */}
@@ -860,11 +978,11 @@ export default function PayrollLoanApplyPage() {
           </select>
         </div>
 
-        {/* NBFC Underwriting & KYC Verification Inputs */}
+        {/* Lender Underwriting & KYC Verification Inputs */}
         <div className="pt-4 border-t border-slate-100 space-y-4">
           <div className="flex items-center gap-2 text-xs font-bold text-dada-950 uppercase tracking-wider">
             <ShieldCheck className="w-4 h-4 text-emerald-600" />
-            <span>Instant NBFC Offer Verification (InCred PL_OMNI)</span>
+            <span>Instant Lender Offer Verification (InCred PL_OMNI)</span>
           </div>
 
           {profile?.employee && (
@@ -954,7 +1072,7 @@ export default function PayrollLoanApplyPage() {
           </div>
           <div className="flex justify-between text-slate-600">
             <span>Indicative Annual Interest Rate:</span>
-            <span className="font-semibold">{eligibility?.policy?.annualInterestRatePercent || 14.5}% p.a. (reducing)</span>
+            <span className="font-semibold">{indicativeRate.toFixed(1)}% p.a. (reducing)</span>
           </div>
           <div className="flex justify-between text-slate-600">
             <span>Total Interest Payable:</span>
@@ -965,7 +1083,7 @@ export default function PayrollLoanApplyPage() {
             <span className="font-semibold">{formatINR(emiDetails.totalRepaymentPaise)}</span>
           </div>
           <div className="flex justify-between text-slate-600">
-            <span>Processing Fee ({eligibility?.policy?.processingFeePercent || 1.5}%):</span>
+            <span>Processing Fee (4%):</span>
             <span className="font-semibold">{formatINR(emiDetails.processingFeePaise)}</span>
           </div>
           <div className="flex justify-between text-amber-800 font-bold pt-1 border-t border-slate-200">
@@ -974,7 +1092,7 @@ export default function PayrollLoanApplyPage() {
           </div>
         </div>
 
-        {/* Explicit RBI & Equifax Credit Bureau Consent */}
+        {/* Explicit RBI & Bureau Pull Consent */}
         <label className="flex items-start gap-3 p-4 rounded-xl bg-blue-50/70 border border-blue-200 cursor-pointer">
           <input
             type="checkbox"
@@ -986,8 +1104,8 @@ export default function PayrollLoanApplyPage() {
           <span className="text-[11px] leading-relaxed text-slate-700">
             <strong>Credit Bureau &amp; LSP Consent (RBI Digital Lending Guidelines):</strong> I hereby
             authorize MintBridge (Dada Advisory Services LLP, acting strictly as an LSP) and its RBI-regulated
-            partner NBFC <strong>InCred Financial Services Ltd.</strong> to perform dedupe checks, fetch my
-            credit report from Equifax/credit bureaus, and generate a personalized loan offer.
+            partner Lender <strong>InCred Financial Services Ltd.</strong> to perform dedupe checks, fetch my
+            credit report via bureau pull, and generate a personalized loan offer.
           </span>
         </label>
 
@@ -1034,7 +1152,7 @@ export default function PayrollLoanApplyPage() {
             <div className="flex items-start gap-2">
               <Clock className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
               <div>
-                <div className="font-bold">Still Processing with Partner NBFC</div>
+                <div className="font-bold">Still Processing with Partner Lender</div>
                 <p className="mt-1 text-amber-800">
                   Your application ({createdAppNumber}) is safely queued and awaiting InCred&apos;s credit decision. You will receive an in-app and email notification as soon as it completes.
                 </p>

@@ -38,7 +38,7 @@ export default function ContactPage() {
           Contact Us, Hotline & Grievance Redressal
         </h1>
         <p className="text-base text-slate-600 leading-relaxed">
-          Reach the dedicated MintBridge support teams for borrower assistance, corporate employer onboarding, helpline support, or regulatory liaison with partner NBFCs.
+          Reach the dedicated MintBridge support teams for borrower assistance, corporate employer onboarding, helpline support, or regulatory liaison with partner Lenders.
         </p>
       </div>
 
@@ -125,7 +125,7 @@ export default function ContactPage() {
             </div>
             <h3 className="font-bold text-base text-dada-950">Corporate Partnerships</h3>
             <p className="text-xs text-slate-600 leading-relaxed">
-              For Enterprise HR Directors, Payroll heads, and prospective NBFC lending partners:
+              For Enterprise HR Directors, Payroll heads, and prospective institutional lending partners:
             </p>
             <div className="p-3 bg-purple-50/70 rounded-xl border border-purple-200 text-xs font-bold text-purple-950 break-all">
               <a href={`mailto:${SITE_CONFIG.partnershipsEmail}`} className="hover:underline">

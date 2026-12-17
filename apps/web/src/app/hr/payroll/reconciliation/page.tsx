@@ -23,7 +23,7 @@ export default function HrReconciliationPage() {
   const [selectedBatchId, setSelectedBatchId] = useState<string>('');
   const [utr, setUtr] = useState('UTRIBKL2611990022');
   const [amountRupees, setAmountRupees] = useState(20000);
-  const [notes, setNotes] = useState('Remitted directly to InCred Finance NBFC Escrow Account');
+  const [notes, setNotes] = useState('Remitted directly to InCred Finance Lender Escrow Account');
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -73,7 +73,7 @@ export default function HrReconciliationPage() {
           notes,
         }),
       });
-      setFeedback('Remittance UTR successfully recorded and matched against partner NBFC obligations.');
+      setFeedback('Remittance UTR successfully recorded and matched against partner Lender obligations.');
       await loadData();
     } catch (err: any) {
       alert(err.message);
@@ -127,7 +127,7 @@ export default function HrReconciliationPage() {
       <div>
         <h1 className="text-2xl font-extrabold text-dada-950">Repayment & Remittance Reconciliation</h1>
         <p className="text-xs text-slate-500">
-          Match employer salary deductions transferred directly to NBFC escrow with employee loan ledgers.
+          Match employer salary deductions transferred directly to Lender escrow with employee loan ledgers.
         </p>
       </div>
 
@@ -145,7 +145,7 @@ export default function HrReconciliationPage() {
           <span>Upload Employer Remittance UTR</span>
         </h3>
         <p className="text-xs text-slate-500">
-          Submit bank transaction reference (UTR) after transferring deducted payroll loan amounts directly to partner NBFC escrow.
+          Submit bank transaction reference (UTR) after transferring deducted payroll loan amounts directly to partner Lender escrow.
         </p>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
@@ -193,7 +193,7 @@ export default function HrReconciliationPage() {
         </div>
 
         <div className="flex items-center justify-between pt-2">
-          <span className="text-[11px] text-slate-400">Zero custody of funds: Transfer goes directly to partner NBFC escrow account.</span>
+          <span className="text-[11px] text-slate-400">Zero custody of funds: Transfer goes directly to partner Lender escrow account.</span>
           <button
             type="submit"
             disabled={submitting}
@@ -208,7 +208,7 @@ export default function HrReconciliationPage() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <ChartCard
           title="Remitted Amount per UTR Instance (₹)"
-          subtitle="Click any UTR bar to inspect batch & NBFC escrow details"
+          subtitle="Click any UTR bar to inspect batch & Lender escrow details"
           selectedLabel={selectedRemittance?.utrNumber}
           onClearSelection={() => setSelectedRemittance(null)}
           isEmpty={remittanceChartData.length === 0}
@@ -254,7 +254,7 @@ export default function HrReconciliationPage() {
           onClose={() => setSelectedRemittance(null)}
           items={[
             { label: 'UTR Number', value: selectedRemittance.utrNumber, mono: true },
-            { label: 'Partner NBFC', value: selectedRemittance.nbfcPartner?.name || 'InCred Financial Services Ltd' },
+            { label: 'Partner Lender', value: selectedRemittance.nbfcPartner?.name || 'InCred Financial Services Ltd' },
             { label: 'Amount Remitted', value: formatINR(selectedRemittance.remittedAmountPaise || 0) },
             { label: 'Timestamp', value: new Date(selectedRemittance.createdAt).toLocaleDateString('en-IN') },
           ]}
@@ -293,7 +293,7 @@ export default function HrReconciliationPage() {
             <thead className="bg-slate-50 border-y border-slate-200 text-slate-600 font-semibold">
               <tr>
                 <th className="py-3 px-4">UTR Number</th>
-                <th className="py-3 px-4">Partner NBFC</th>
+                <th className="py-3 px-4">Partner Lender</th>
                 <th className="py-3 px-4">Batch Ref</th>
                 <th className="py-3 px-4">Amount Remitted</th>
                 <th className="py-3 px-4">Status</th>

@@ -245,6 +245,13 @@ export class LoanApplicationsService {
       }
     }
 
+    // 5b. Admin & HR roles are strictly read-only for loan lifecycle transitions
+    if (user.role.startsWith('DADA_') || user.role.startsWith('HR_')) {
+      throw new ForbiddenException(
+        'Read-only oversight: Admin and HR roles cannot manually change loan lifecycle statuses.',
+      );
+    }
+
     // 6. Duplicate disbursement protection
     if (toStatus === ApplicationStatus.DISBURSED) {
       if (app.loan) {

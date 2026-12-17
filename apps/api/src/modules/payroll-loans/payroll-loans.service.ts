@@ -154,7 +154,7 @@ export class PayrollLoansService {
           createMany: {
             data: [
               { fromStatus: ApplicationStatus.DRAFT, toStatus: ApplicationStatus.SUBMITTED, changedByRole: 'EMPLOYEE', remarks: 'Submitted by employee' },
-              { fromStatus: ApplicationStatus.SUBMITTED, toStatus: ApplicationStatus.SENT_TO_NBFC, changedByRole: 'SYSTEM', remarks: 'Eligibility verified, forwarded to NBFC' },
+              { fromStatus: ApplicationStatus.SUBMITTED, toStatus: ApplicationStatus.SENT_TO_NBFC, changedByRole: 'SYSTEM', remarks: 'Eligibility verified, forwarded to Lender' },
             ],
           },
         },
@@ -183,7 +183,7 @@ export class PayrollLoansService {
       await this.notificationsService.notifyEmployeeLoanStep({
         employeeId,
         title: 'Payroll Loan Application Submitted',
-        message: `Your Corporate Payroll Loan application (${appNumber}) for ₹${amountInr} over ${data.tenureMonths} months has been created and forwarded for partner NBFC underwriting.`,
+        message: `Your Corporate Payroll Loan application (${appNumber}) for ₹${amountInr} over ${data.tenureMonths} months has been created and forwarded for partner Lender underwriting.`,
         type: 'INFO',
         linkUrl: '/employee/applications',
         applicationNumber: appNumber,
@@ -198,7 +198,7 @@ export class PayrollLoansService {
       application,
       emiDetails,
       breDecisionLogId,
-      message: 'Payroll loan application submitted successfully and sent to NBFC underwriter.',
+      message: 'Payroll loan application submitted successfully and sent to Lender underwriter.',
     };
   }
 }

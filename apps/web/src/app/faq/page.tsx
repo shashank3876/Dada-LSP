@@ -8,11 +8,11 @@ export default function FaqPage() {
   const faqs = [
     {
       q: 'What is MintBridge, and is it an authorized lender?',
-      a: 'MintBridge is the enterprise digital lending platform operated by Dada Advisory Services LLP as a registered Lending Service Provider (LSP) under the regulatory framework of the Reserve Bank of India (RBI Digital Lending Guidelines, 2022). MintBridge does not lend from its own balance sheet and does not hold or pool borrower funds. All credit facilities, interest rate evaluations, and disbursements are executed directly by our RBI-registered partner Non-Banking Financial Company (NBFC), InCred Financial Services Ltd, directly into the employee’s salary bank account.',
+      a: 'MintBridge is the enterprise digital lending platform operated by Dada Advisory Services LLP as a registered Lending Service Provider (LSP) under the regulatory framework of the Reserve Bank of India (RBI Digital Lending Guidelines, 2022). MintBridge does not lend from its own balance sheet and does not hold or pool borrower funds. All credit facilities, interest rate evaluations, and disbursements are executed directly by our RBI-registered Lending partner, InCred Financial Services Ltd, directly into the employee’s salary bank account.',
     },
     {
       q: 'How does Earned Wage Access (EWA) differ from a Corporate Personal Loan?',
-      a: 'Earned Wage Access (EWA) allows salaried employees to withdraw up to 50% of the salary they have already earned during the ongoing calendar month based on verified work attendance. It carries 0% interest and a flat nominal platform fee (₹99), with bullet recovery on the next salary day. A Corporate Personal Loan, conversely, is a multi-month loan facility (up to ₹5,00,000) repaid across 6 to 36 equated monthly installments (EMIs) with reducing-balance interest starting from 11.5% p.a.',
+      a: 'Earned Wage Access (EWA — ₹10,000 to ₹50,000) allows salaried employees to access up to 60%–70% of accrued earned salary before payday, with bullet recovery on the next salary date and interest starting from 13% p.a. Salary Advance Loan (₹20,000 to ₹1,00,000, up to 3 EMIs) and Instant Personal Loan (₹50,000 to ₹2,00,000, 3 to 10 EMIs) provide multi-month reducing-balance credit starting from 13% p.a.',
     },
     {
       q: 'What is a Key Fact Statement (KFS), and when do I receive it?',
@@ -28,7 +28,7 @@ export default function FaqPage() {
     },
     {
       q: 'How are repayments collected each month?',
-      a: 'Repayments are streamlined through automated corporate payroll deductions. On the company’s scheduled salary disbursement date, the employer deducts the due installment from your net pay and remits it directly to the NBFC’s designated escrow account. A backup NPCI e-NACH mandate is maintained to protect credit bureau standings in transition scenarios.',
+      a: 'Repayments are streamlined through automated corporate payroll deductions. On the company’s scheduled salary disbursement date, the employer deducts the due installment from your net pay and remits it directly to the Lender’s designated escrow account. A backup NPCI e-NACH mandate is maintained to protect credit bureau standings in transition scenarios.',
     },
     {
       q: 'Does applying for Earned Wage Access (EWA) impact my credit bureau score?',

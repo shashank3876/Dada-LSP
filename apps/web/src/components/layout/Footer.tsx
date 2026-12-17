@@ -49,7 +49,7 @@ export default function Footer() {
               </div>
             </div>
             <p className="text-xs text-slate-400 leading-relaxed">
-              MintBridge is the enterprise digital workplace lending platform of Dada Advisory Services LLP (registered LSP). In partnership with RBI-regulated NBFCs, MintBridge provides corporate employees with on-demand Earned Wage Access and low-interest personal credit.
+              MintBridge is the enterprise digital workplace lending platform of Dada Advisory Services LLP (registered LSP). In partnership with RBI-regulated Lenders, MintBridge provides corporate employees with on-demand Earned Wage Access and low-interest personal credit.
             </p>
             <div className="flex items-center gap-2 text-xs text-slate-300 font-semibold">
               <Shield className="w-4 h-4 shrink-0 text-orange-400" />
@@ -276,7 +276,7 @@ export default function Footer() {
             <span>Statutory Lending Service Provider (LSP) Disclosure — RBI Digital Lending Directions, 2025</span>
           </div>
           <p>
-            <strong>MintBridge</strong> is the Digital Lending App (DLA) operated exclusively by <strong>Dada Advisory Services LLP</strong> as a Lending Service Provider (LSP) in compliance with the <strong>Reserve Bank of India (Digital Lending) Directions, 2025</strong>. MintBridge / Dada Advisory Services LLP does not operate as a bank or NBFC, does not make binding credit underwriting decisions, and never holds, pools, receives, or disburses borrower funds in its own or any pass-through accounts.
+            <strong>MintBridge</strong> is the Digital Lending App (DLA) operated exclusively by <strong>Dada Advisory Services LLP</strong> as a Lending Service Provider (LSP) in compliance with the <strong>Reserve Bank of India (Digital Lending) Directions, 2025</strong>. MintBridge / Dada Advisory Services LLP does not operate as a bank or Lender, does not make binding credit underwriting decisions, and never holds, pools, receives, or disburses borrower funds in its own or any pass-through accounts.
           </p>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 text-[11px] text-slate-300 border-t border-slate-800/80">
             <div>

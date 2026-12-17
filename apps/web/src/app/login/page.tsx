@@ -93,7 +93,7 @@ export default function LoginPage() {
       role: 'NBFC_UNDERWRITER',
       label: 'InCred Finance (Credit Underwriter)',
       email: 'underwriter@incred.com',
-      badge: 'NBFC Underwriter',
+      badge: 'Lender Underwriter',
       badgeColor: 'bg-amber-100 text-amber-900 border border-amber-300',
       dest: '/admin/nbfc-partners',
     },
@@ -101,7 +101,7 @@ export default function LoginPage() {
       role: 'NBFC_OPERATIONS',
       label: 'InCred Finance (Escrow Operations)',
       email: 'escrow@incred.com',
-      badge: 'NBFC Disbursal',
+      badge: 'Lender Disbursal',
       badgeColor: 'bg-emerald-100 text-emerald-900 border border-emerald-300',
       dest: '/admin/nbfc-partners',
     },
@@ -109,7 +109,7 @@ export default function LoginPage() {
       role: 'NBFC_ADMIN',
       label: 'InCred Finance (Nodal Officer)',
       email: 'nodal@incred.com',
-      badge: 'NBFC Compliance',
+      badge: 'Lender Compliance',
       badgeColor: 'bg-blue-100 text-blue-900 border border-blue-300',
       dest: '/admin/nbfc-partners',
     },
@@ -146,8 +146,9 @@ export default function LoginPage() {
 
       setAuthToken(res.accessToken);
       localStorage.setItem('dada_user_profile', JSON.stringify(res.user));
-
-      // Role-based redirect
+      if (typeof window !== 'undefined') {
+        sessionStorage.removeItem('dada_post_reg_onboarding');
+      }
       if (res.user.role.startsWith('DADA_')) {
         router.push('/admin/dashboard');
       } else if (res.user.role === 'NBFC_PARTNER' || res.user.role.startsWith('NBFC_')) {
@@ -234,6 +235,10 @@ export default function LoginPage() {
 
       setAuthToken(res.accessToken);
       localStorage.setItem('dada_user_profile', JSON.stringify(res.user));
+      if (typeof window !== 'undefined') {
+        sessionStorage.setItem('dada_post_reg_onboarding', '1');
+        window.dispatchEvent(new Event('dada-onboarding-changed'));
+      }
       setSuccessMsg('Account activated! Redirecting to your HR Salary Deduction Undertaking...');
       setTimeout(() => {
         router.push('/employee/undertaking?onboarding=1');
@@ -261,6 +266,9 @@ export default function LoginPage() {
 
       setAuthToken(res.accessToken);
       localStorage.setItem('dada_user_profile', JSON.stringify(res.user));
+      if (typeof window !== 'undefined') {
+        sessionStorage.removeItem('dada_post_reg_onboarding');
+      }
       router.push(account.dest);
     } catch (err: any) {
       setError(err.message || 'Demo login failed');

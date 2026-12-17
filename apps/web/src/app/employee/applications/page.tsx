@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { FileText, CheckCircle2, Clock, Landmark, AlertCircle, FileCheck, XCircle, ArrowRight, ShieldCheck, ExternalLink, Loader2, ChevronDown, ChevronUp } from 'lucide-react';
 import { calculateAprPercent, calculatePayrollLoanEmi } from '@dada/contracts';
 import { apiRequest } from '@/lib/api';
-import { formatINR } from '@/lib/utils';
+import { formatINR, formatApplicationStatus } from '@/lib/utils';
 import { SITE_CONFIG } from '@/lib/constants';
 import {
   IncredLifecycleStepper,
@@ -19,7 +19,7 @@ const INCRED_STAGE_MESSAGES = [
   'Step 1/6: MintBridge application created & verified',
   'Step 2/6: Running InCred SHA-256 privacy-safe dedupe check...',
   'Step 3/6: Registering borrower profile & income with InCred...',
-  'Step 4/6: Triggering Equifax credit bureau pull & offer request...',
+  'Step 4/6: Pulling bureau report & requesting offer...',
   'Step 5/6: Evaluating credit decision & generating personalized offer...',
   'Step 6/6: Preparing secure InCred SSO Web Journey handoff...',
 ];
@@ -266,7 +266,7 @@ export default function ApplicationsTrackerPage() {
       return;
     }
     if (!incredConsent) {
-      setErrorMsg('Please grant Equifax credit bureau consent to proceed.');
+      setErrorMsg('Please grant bureau pull consent to proceed.');
       return;
     }
 
@@ -499,7 +499,7 @@ export default function ApplicationsTrackerPage() {
                             : 'text-blue-600'
                         }`}
                       >
-                        {app.status.replace(/_/g, ' ')}
+                        {formatApplicationStatus(app.status)}
                       </div>
                     </div>
 
@@ -542,7 +542,7 @@ export default function ApplicationsTrackerPage() {
                       >
                         {isSent ? '✓' : '2'}
                       </div>
-                      <div className="font-bold text-slate-900">NBFC Review</div>
+                      <div className="font-bold text-slate-900">Lender Review</div>
                     </div>
                     <div className="space-y-2">
                       <div
@@ -655,7 +655,7 @@ export default function ApplicationsTrackerPage() {
                     <div className="flex items-center justify-between">
                       <div className="font-bold text-dada-950 flex items-center gap-2">
                         <Landmark className="w-4 h-4 text-dada-900" />
-                        <span>Get Instant Offer from InCred NBFC</span>
+                        <span>Get Instant Offer from InCred (Lender)</span>
                       </div>
                       {incredModalAppId !== app.id && (
                         <button
@@ -697,7 +697,7 @@ export default function ApplicationsTrackerPage() {
                             className="mt-0.5 h-3.5 w-3.5"
                           />
                           <span>
-                            I authorize MintBridge (LSP) &amp; InCred Financial Services Ltd. to run dedupe and Equifax bureau checks.
+                            I authorize MintBridge (LSP) &amp; InCred Financial Services Ltd. to run dedupe and pull bureau checks.
                           </span>
                         </label>
                         <div className="flex items-center gap-2">

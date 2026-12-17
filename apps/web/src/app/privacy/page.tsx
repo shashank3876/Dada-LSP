@@ -45,7 +45,7 @@ export default function PrivacyPolicyPage() {
           <span>Summary of Borrower Data Rights</span>
         </div>
         <p className="leading-relaxed">
-          <strong>MintBridge</strong> is a digital lending platform operated by <strong>Dada Advisory Services LLP</strong>, functioning strictly as a <strong>Lending Service Provider (LSP)</strong>. We only collect data essential for identity verification (KYC), underwriting, and loan servicing through our authorized partner NBFC (InCred Financial Services Ltd). <strong>We never access your mobile phone contacts, photo gallery, call logs, or GPS locations.</strong> All data is stored within certified data centers in India.
+          <strong>MintBridge</strong> is a digital lending platform operated by <strong>Dada Advisory Services LLP</strong>, functioning strictly as a <strong>Lending Service Provider (LSP)</strong>. We only collect data essential for identity verification (KYC), underwriting, and loan servicing through our authorized Lending partner (InCred Financial Services Ltd). <strong>We never access your mobile phone contacts, photo gallery, call logs, or GPS locations.</strong> All data is stored within certified data centers in India.
         </p>
       </div>
 
@@ -72,7 +72,7 @@ export default function PrivacyPolicyPage() {
             <span>Information We Collect</span>
           </h2>
           <p>
-            To facilitate credit evaluation and loan sanctioning by our partner NBFCs, we collect the following categories of data with your explicit prior consent:
+            To facilitate credit evaluation and loan sanctioning by our partner Lenders, we collect the following categories of data with your explicit prior consent:
           </p>
           <ul className="list-disc pl-5 space-y-2 text-xs text-slate-600">
             <li>
@@ -107,7 +107,7 @@ export default function PrivacyPolicyPage() {
             </div>
             <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-start gap-2">
               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-              <span>Credit appraisal and underwriting executed directly by partner NBFCs.</span>
+              <span>Credit appraisal and underwriting executed directly by partner Lenders.</span>
             </div>
             <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-start gap-2">
               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />

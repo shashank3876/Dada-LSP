@@ -15,6 +15,7 @@ import {
   Cell,
 } from 'recharts';
 import { MousePointerClick, X } from 'lucide-react';
+import { sanitizeLenderLabel } from '@/lib/utils';
 
 export const CHART_PALETTE = {
   emerald: '#059669',
@@ -150,7 +151,7 @@ export function ChartCard({
               onClick={onClearSelection}
               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] font-bold hover:bg-emerald-100 transition-colors"
             >
-              <span>Filter: {selectedLabel}</span>
+              <span>Filter: {sanitizeLenderLabel(selectedLabel)}</span>
               <X className="w-3 h-3" />
             </button>
           )}
@@ -446,7 +447,7 @@ export function InteractivePieChart({
                 `${valueFormatter(Number(value ?? 0))}${
                   total > 0 ? ` (${Math.round((Number(value ?? 0) / total) * 100)}%)` : ''
                 }`,
-                String(name),
+                sanitizeLenderLabel(String(name)),
               ]}
               contentStyle={{
                 borderRadius: '12px',
@@ -486,7 +487,7 @@ export function InteractivePieChart({
               } ${onSelect ? 'cursor-pointer' : 'cursor-default'}`}
             >
               <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: color }} />
-              <span>{slice.name}</span>
+              <span>{sanitizeLenderLabel(slice.name)}</span>
               <span className={isSelected ? 'text-slate-300 font-mono' : 'text-slate-500 font-mono'}>
                 {valueFormatter(slice.value)} ({pct}%)
               </span>
@@ -530,7 +531,7 @@ export function InstanceDetailBanner({
           <span className="text-xs font-extrabold text-dada-950">{title}</span>
           {badge && (
             <span className="px-2 py-0.5 rounded-full bg-white border border-emerald-200 text-emerald-800 text-[10px] font-bold">
-              {badge}
+              {sanitizeLenderLabel(badge)}
             </span>
           )}
           {subtitle && <span className="text-[11px] text-slate-500">{subtitle}</span>}

@@ -5,7 +5,7 @@ import AppShell from '@/components/layout/AppShell';
 export const metadata: Metadata = {
   title: 'MintBridge | A Digital Lending Platform by Dada Advisory Services LLP',
   description:
-    'MintBridge is an enterprise Digital Lending Platform by Dada Advisory Services LLP, partnering with RBI-regulated NBFCs to provide corporate employees with ethical personal loans and Earned Wage Access.',
+    'MintBridge is an enterprise Digital Lending Platform by Dada Advisory Services LLP, partnering with RBI-regulated Lenders to provide corporate employees with ethical personal loans and Earned Wage Access.',
   icons: {
     icon: [
       { url: '/favicon.ico', sizes: 'any' },

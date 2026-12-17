@@ -108,7 +108,7 @@ export default function LoansPage() {
                     </div>
                     <div className="text-xs text-slate-500 mt-1">
                       Product: <span className="font-semibold text-slate-700">{loan.productType === 'EWA' ? 'Earned Wage Access (EWA)' : 'Corporate Payroll Loan'}</span> • Underwritten by:{' '}
-                      <span className="font-semibold text-slate-700">{loan.nbfcPartner?.name || 'InCred Financial Services Ltd'} <span className="text-[10px] text-purple-700 font-bold bg-purple-50 px-1.5 py-0.5 rounded border border-purple-200">(NBFC Partner)</span></span>
+                      <span className="font-semibold text-slate-700">{loan.nbfcPartner?.name || 'InCred Financial Services Ltd'} <span className="text-[10px] text-purple-700 font-bold bg-purple-50 px-1.5 py-0.5 rounded border border-purple-200">(Lending Partner)</span></span>
                     </div>
                   </div>
                   <div className="text-right">

@@ -15,7 +15,7 @@ import {
   Lock,
 } from 'lucide-react';
 import { apiRequest } from '@/lib/api';
-import { formatINR } from '@/lib/utils';
+import { formatINR, formatApplicationStatus } from '@/lib/utils';
 
 const TERMINAL_STATUSES = [
   'DISBURSED',
@@ -32,21 +32,24 @@ export default function EmployeeDashboard() {
   const [ewaEligibility, setEwaEligibility] = useState<any>(null);
   const [plEligibility, setPlEligibility] = useState<any>(null);
   const [applications, setApplications] = useState<any[]>([]);
+  const [kycSession, setKycSession] = useState<any>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     async function loadData() {
       try {
-        const [me, ewa, pl, apps] = await Promise.all([
+        const [me, ewa, pl, apps, kyc] = await Promise.all([
           apiRequest('/auth/me').catch(() => null),
           apiRequest('/eligibility/ewa').catch(() => null),
           apiRequest('/eligibility/payroll-loan').catch(() => null),
           apiRequest('/loan-applications').catch(() => []),
+          apiRequest('/kyc/session').catch(() => null),
         ]);
         setProfile(me);
         setEwaEligibility(ewa);
         setPlEligibility(pl);
         setApplications(apps || []);
+        setKycSession(kyc);
       } catch (e) {
         console.error(e);
       } finally {
@@ -107,11 +110,18 @@ export default function EmployeeDashboard() {
                 <span>Withdraw EWA</span>
               </Link>
               <Link
-                href="/employee/payroll-loan/apply"
+                href="/employee/payroll-loan/apply?product=salary-advance"
+                className="px-4 py-2.5 bg-amber-400/90 hover:bg-amber-400 text-dada-950 font-bold rounded-xl text-xs transition-all flex items-center gap-1.5 shadow"
+              >
+                <TrendingUp className="w-4 h-4" />
+                <span>Salary Advance</span>
+              </Link>
+              <Link
+                href="/employee/payroll-loan/apply?product=personal-loan"
                 className="px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white font-semibold rounded-xl text-xs transition-all border border-white/20 flex items-center gap-1.5"
               >
                 <TrendingUp className="w-4 h-4 text-emerald-400" />
-                <span>Apply Payroll Loan</span>
+                <span>Personal Loan</span>
               </Link>
             </>
           )}
@@ -129,7 +139,7 @@ export default function EmployeeDashboard() {
               <span className="font-semibold">
                 {activeInProgressApp.productType === 'EWA' ? 'EWA Advance' : 'Salary-Linked Loan'}
               </span>{' '}
-              ({String(activeInProgressApp.status).replace(/_/g, ' ')}). Only one loan can be applied at a time — new applications unlock once this loan is passed/disbursed or closed.
+              ({formatApplicationStatus(activeInProgressApp.status)}). Only one loan can be applied at a time — new applications unlock once this loan is passed/disbursed or closed.
             </div>
           </div>
           <Link
@@ -137,6 +147,26 @@ export default function EmployeeDashboard() {
             className="inline-flex items-center gap-1 font-bold text-amber-900 hover:text-amber-950 whitespace-nowrap shrink-0 underline underline-offset-2"
           >
             Track Application →
+          </Link>
+        </div>
+      )}
+
+      {/* Pending Digital KYC Callout */}
+      {kycSession && kycSession.status !== 'KYC_COMPLETED' && (
+        <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start sm:items-center gap-3">
+            <ShieldCheck className="w-5 h-5 text-amber-700 shrink-0 mt-0.5 sm:mt-0" />
+            <div>
+              <span className="font-bold">Digital KYC Incomplete: </span>
+              You skipped or haven&apos;t finished Digital KYC yet. Complete PAN, DigiLocker Aadhaar, Selfie, and
+              Salary Bank verification to apply for loans.
+            </div>
+          </div>
+          <Link
+            href="/employee/kyc"
+            className="inline-flex items-center gap-1 font-bold text-amber-900 hover:text-amber-950 whitespace-nowrap shrink-0 underline underline-offset-2"
+          >
+            Complete Digital KYC →
           </Link>
         </div>
       )}
@@ -288,7 +318,7 @@ export default function EmployeeDashboard() {
               {formatINR(plEligibility?.maxLoanAmountPaise || 22500000)}
             </div>
             <div className="text-xs text-slate-500 mt-1">
-              Up to 3x Net Salary • From 14.5% p.a.
+              Up to 3x Net Salary • From 13% p.a.
             </div>
           </div>
           <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
@@ -337,7 +367,7 @@ export default function EmployeeDashboard() {
         <div className="p-6 border-b border-slate-200 flex items-center justify-between">
           <div>
             <h3 className="font-bold text-base text-dada-950">Recent Applications</h3>
-            <p className="text-xs text-slate-500">Real-time status tracking with partner NBFC underwriter.</p>
+            <p className="text-xs text-slate-500">Real-time status tracking with partner Lender underwriter.</p>
           </div>
           <Link
             href="/employee/applications"
@@ -360,7 +390,7 @@ export default function EmployeeDashboard() {
                     </span>
                   </div>
                   <div className="text-xs text-slate-500">
-                    Requested: <span className="font-semibold text-slate-800">{formatINR(app.requestedAmountPaise)}</span> • Partner NBFC: InCred Finance
+                    Requested: <span className="font-semibold text-slate-800">{formatINR(app.requestedAmountPaise)}</span> • Partner Lender: InCred Finance
                   </div>
                 </div>
 
@@ -376,7 +406,7 @@ export default function EmployeeDashboard() {
                         : 'bg-amber-100 text-amber-800'
                     }`}
                   >
-                    {app.status.replace(/_/g, ' ')}
+                    {formatApplicationStatus(app.status)}
                   </span>
                   <Link
                     href="/employee/applications"

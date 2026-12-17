@@ -371,7 +371,7 @@ export class NbfcService implements OnModuleInit {
                 fromStatus: app.status,
                 toStatus: ApplicationStatus.APPROVED,
                 changedByRole: 'NBFC_WEBHOOK',
-                remarks: `Approved by ${payload.source || 'NBFC Partner'}. Terms accepted.`,
+                remarks: `Approved by ${payload.source || 'Lending Partner'}. Terms accepted.`,
               },
             },
           },
@@ -381,12 +381,12 @@ export class NbfcService implements OnModuleInit {
           await this.notificationsService.notifyEmployeeLoanStep({
             employeeId: app.employeeId,
             title: 'Loan Application Approved!',
-            message: `Your ${app.productType === 'EWA' ? 'EWA withdrawal' : 'Payroll Loan'} (${app.applicationNumber}) for ₹${amountInr} has been approved by our NBFC partner. Review your Key Fact Statement (KFS) to proceed.`,
+            message: `Your ${app.productType === 'EWA' ? 'EWA withdrawal' : 'Payroll Loan'} (${app.applicationNumber}) for ₹${amountInr} has been approved by our Lending partner. Review your Key Fact Statement (KFS) to proceed.`,
             type: 'SUCCESS',
             linkUrl: '/employee/applications',
             applicationNumber: app.applicationNumber,
             productType: app.productType,
-            stepLabel: 'Approved by NBFC',
+            stepLabel: 'Approved by Lender',
             amountPaise: approvedPaise,
           });
         }
@@ -402,7 +402,7 @@ export class NbfcService implements OnModuleInit {
                 fromStatus: app.status,
                 toStatus: ApplicationStatus.REJECTED,
                 changedByRole: 'NBFC_WEBHOOK',
-                remarks: data?.rejectionReason || 'Rejected by NBFC partner risk policy.',
+                remarks: data?.rejectionReason || 'Rejected by Lending partner risk policy.',
               },
             },
           },
@@ -411,7 +411,7 @@ export class NbfcService implements OnModuleInit {
           await this.notificationsService.notifyEmployeeLoanStep({
             employeeId: app.employeeId,
             title: 'Loan Application Declined',
-            message: `Your ${app.productType === 'EWA' ? 'EWA withdrawal' : 'Payroll Loan'} (${app.applicationNumber}) was not approved by the NBFC partner. Reason: ${reason}`,
+            message: `Your ${app.productType === 'EWA' ? 'EWA withdrawal' : 'Payroll Loan'} (${app.applicationNumber}) was not approved by the Lending partner. Reason: ${reason}`,
             type: 'ALERT',
             linkUrl: '/employee/applications',
             applicationNumber: app.applicationNumber,
@@ -479,7 +479,7 @@ export class NbfcService implements OnModuleInit {
                   fromStatus: app.status,
                   toStatus: ApplicationStatus.DISBURSED,
                   changedByRole: 'NBFC_WEBHOOK',
-                  remarks: `Disbursement confirmed by NBFC. External Bank UTR: ${utr}. Funds credited directly to employee salary account.`,
+                  remarks: `Disbursement confirmed by Lender. External Bank UTR: ${utr}. Funds credited directly to employee salary account.`,
                 },
               },
             },
@@ -686,7 +686,7 @@ export class NbfcService implements OnModuleInit {
       throw new BadRequestException('Valid 10-character PAN is required.');
     }
     if (!input.bureauConsentGranted) {
-      throw new BadRequestException('Explicit Equifax credit bureau consent is required.');
+      throw new BadRequestException('Explicit bureau pull consent is required.');
     }
 
     const { app } = await this.loadAndValidateIncredContext(applicationId, input.pincode, user);
@@ -787,7 +787,7 @@ export class NbfcService implements OnModuleInit {
    * Submits a MintBridge PAYROLL_LOAN application through InCred's Offer API Journey:
    *  1. Optional hashed Dedupe check (SHA-256 mobile + PAN)
    *  2. Initiate Application (API 2) -> stores APPLICATION_ID & CUSTOMER_ID
-   *  3. Request Equifax Bureau Offer (API 3) -> stores REQUEST_ID & ConsentRecord
+   *  3. Pull Bureau & Request Offer (API 3) -> stores REQUEST_ID & ConsentRecord
    *  4. Poll Offer Status (API 4: 5s, 10s, 15s) -> updates LoanApplication & generates Login Link
    *
    * Step-resumable and idempotent: safe to retry after partial crashes without creating duplicate InCred applications.
@@ -956,7 +956,7 @@ export class NbfcService implements OnModuleInit {
         residenceType: (input.residenceType || emp.residenceType) as IncredResidenceType | undefined,
       });
 
-      // Persist InCred IDs + explicit Equifax bureau consent record
+      // Persist InCred IDs + explicit bureau pull consent record
       const txOps: any[] = [
         this.prisma.loanApplication.update({
           where: { id: app.id },
@@ -974,7 +974,7 @@ export class NbfcService implements OnModuleInit {
             data: {
               userId: emp.user.id,
               purpose: 'BUREAU_FETCH',
-              consentVersion: 'incred-equifax-v3.2',
+              consentVersion: 'incred-bureau-v3.2',
               timestamp: consentAt,
             },
           }),
@@ -1007,7 +1007,7 @@ export class NbfcService implements OnModuleInit {
         await this.notificationsService.notifyEmployeeLoanStep({
           employeeId: app.employeeId,
           title: 'Credit Assessment Initiated',
-          message: `Your application (${app.applicationNumber}) has been registered with InCred Financial Services and your Equifax credit bureau check is now underway.`,
+          message: `Your application (${app.applicationNumber}) has been registered with InCred Financial Services and your bureau pull check is now underway.`,
           type: 'INFO',
           linkUrl: '/employee/applications',
           applicationNumber: app.applicationNumber,

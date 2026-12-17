@@ -191,7 +191,7 @@ export default function HrDashboardPreview() {
           </div>
 
           <div className="p-3.5 rounded-xl bg-slate-800/80 border border-slate-700">
-            <span className="text-[10px] text-slate-400 uppercase font-bold block">NBFC Escrow Remittance</span>
+            <span className="text-[10px] text-slate-400 uppercase font-bold block">Lender Escrow Remittance</span>
             <span className="text-lg font-black text-blue-400 font-mono mt-0.5 block">Automated</span>
             <span className="text-[10px] text-slate-400">InCred Finance Escrow</span>
           </div>
@@ -286,7 +286,7 @@ export default function HrDashboardPreview() {
       <div className="p-4 bg-slate-950 border-t border-slate-800 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-400 gap-2">
         <div className="flex items-center gap-2">
           <ShieldCheck className="w-4 h-4 text-emerald-400" />
-          <span>RBI DLG Compliant • Remittance directly to Partner NBFC Escrow Account</span>
+          <span>RBI DLG Compliant • Remittance directly to Partner Lender Escrow Account</span>
         </div>
         <div className="font-mono text-[11px] text-slate-400">
           Showing {filteredData.length} of {RECONCILIATION_DATA.length} employee records

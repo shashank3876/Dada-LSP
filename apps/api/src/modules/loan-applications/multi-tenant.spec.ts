@@ -307,5 +307,37 @@ describe('LoanApplicationsService - Multi-Tenant Isolation & State Machine Valid
         service.transitionStatus('app-1', ApplicationStatus.APPROVED, hrUser, 'HR attempting approval'),
       ).rejects.toThrow('Final lending approval and disbursement authority rests exclusively with partner NBFCs');
     });
+
+    it('blocks DADA_ADMIN and HR_ADMIN from manually overriding any loan lifecycle step', async () => {
+      const adminUser = {
+        id: 'user-admin',
+        role: 'DADA_ADMIN',
+      };
+      const hrUser = {
+        id: 'user-hr-1',
+        role: 'HR_ADMIN',
+        organizationId: 'org-techcorp',
+      };
+
+      mockPrisma.loanApplication.findUnique.mockResolvedValue({
+        id: 'app-1',
+        organizationId: 'org-techcorp',
+        status: ApplicationStatus.DRAFT,
+      });
+
+      await expect(
+        service.transitionStatus('app-1', ApplicationStatus.SUBMITTED, adminUser, 'Admin override attempt'),
+      ).rejects.toThrow('Read-only oversight: Admin and HR roles cannot manually change loan lifecycle statuses.');
+
+      mockPrisma.loanApplication.findUnique.mockResolvedValue({
+        id: 'app-2',
+        organizationId: 'org-techcorp',
+        status: ApplicationStatus.ELIGIBLE,
+      });
+
+      await expect(
+        service.transitionStatus('app-2', ApplicationStatus.SENT_TO_NBFC, hrUser, 'HR override attempt'),
+      ).rejects.toThrow('Read-only oversight: Admin and HR roles cannot manually change loan lifecycle statuses.');
+    });
   });
 });

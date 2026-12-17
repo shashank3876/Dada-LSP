@@ -23,9 +23,10 @@ import {
 
 interface PortalNavProps {
   portalType: 'EMPLOYEE' | 'HR' | 'ADMIN';
+  showKycNav?: boolean;
 }
 
-export default function PortalNav({ portalType }: PortalNavProps) {
+export default function PortalNav({ portalType, showKycNav = true }: PortalNavProps) {
   const pathname = usePathname();
 
   const employeeLinks = [
@@ -36,7 +37,9 @@ export default function PortalNav({ portalType }: PortalNavProps) {
     { name: 'Active Loans', href: '/employee/loans', icon: CreditCard },
     { name: 'Repayment Schedule', href: '/employee/repayments', icon: RotateCcw },
     { name: 'Salary Undertaking', href: '/employee/undertaking', icon: FileCheck2 },
-    { name: 'Digital KYC', href: '/employee/kyc', icon: ShieldCheck },
+    ...(showKycNav
+      ? [{ name: 'Digital KYC', href: '/employee/kyc', icon: ShieldCheck, badge: 'Pending' }]
+      : []),
   ];
 
   const hrLinks = [
@@ -56,7 +59,7 @@ export default function PortalNav({ portalType }: PortalNavProps) {
     { name: 'Organizations', href: '/admin/organizations', icon: Building2 },
     { name: 'Corporate Policies', href: '/admin/policies', icon: Sliders },
     { name: 'Loan Applications', href: '/admin/loan-applications', icon: FileCheck2 },
-    { name: 'NBFC Partners & Simulator', href: '/admin/nbfc-partners', icon: Landmark },
+    { name: 'Lender Partners & Simulator', href: '/admin/nbfc-partners', icon: Landmark },
     { name: 'Global Reconciliation', href: '/admin/reconciliation', icon: RotateCcw },
     { name: 'Audit Logs', href: '/admin/audit-logs', icon: ShieldCheck },
   ];
@@ -107,20 +110,33 @@ export default function PortalNav({ portalType }: PortalNavProps) {
 
         {/* Navigation links */}
         <nav className="p-3 space-y-1">
-          {links.map((link) => {
+          {links.map((link: any) => {
             const isActive = pathname === link.href || pathname.startsWith(`${link.href}/`);
             return (
               <Link
                 key={link.href}
                 href={link.href}
-                className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-semibold transition-all ${
+                className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg text-xs font-semibold transition-all ${
                   isActive
                     ? 'bg-emerald-600 text-white shadow-sm'
                     : 'text-slate-400 hover:text-white hover:bg-dada-900'
                 }`}
               >
-                <link.icon className="w-4 h-4 shrink-0" />
-                <span>{link.name}</span>
+                <span className="flex items-center gap-3 min-w-0">
+                  <link.icon className="w-4 h-4 shrink-0" />
+                  <span className="truncate">{link.name}</span>
+                </span>
+                {link.badge && (
+                  <span
+                    className={`shrink-0 text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-full ${
+                      isActive
+                        ? 'bg-white/20 text-white'
+                        : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+                    }`}
+                  >
+                    {link.badge}
+                  </span>
+                )}
               </Link>
             );
           })}

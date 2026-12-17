@@ -9,10 +9,10 @@ import { formatINR } from '@/lib/utils';
 export default function Calculator() {
   const [activeTab, setActiveTab] = useState<'PAYROLL_LOAN' | 'EWA'>('PAYROLL_LOAN');
 
-  // Payroll Loan State
-  const [loanAmount, setLoanAmount] = useState(150000); // INR
-  const [annualRate, setAnnualRate] = useState(14.5); // %
-  const [tenureMonths, setTenureMonths] = useState(18); // months
+  // Payroll Loan State (UI-only indicative rate starting from 13%)
+  const [loanAmount, setLoanAmount] = useState(100000); // INR
+  const [annualRate, setAnnualRate] = useState(13.0); // %
+  const [tenureMonths, setTenureMonths] = useState(6); // months
 
   // EWA State
   const [monthlySalary, setMonthlySalary] = useState(75000); // INR
@@ -23,7 +23,7 @@ export default function Calculator() {
     principalPaise: loanAmount * 100,
     annualInterestRatePercent: annualRate,
     tenureMonths: tenureMonths,
-    processingFeePercent: 1.5,
+    processingFeePercent: 4,
   });
 
   const ewaResult = calculateEwaEligibility({
@@ -35,11 +35,12 @@ export default function Calculator() {
     activeMonthlyEmisPaise: 0,
     employmentStatus: EmploymentStatus.CONFIRMED,
     policy: {
-      maxEwaPercentage: 50,
-      minWithdrawalPaise: 100000,
+      maxEwaPercentage: 60,
+      minWithdrawalPaise: 1000000,
       maxWithdrawalPaise: 5000000,
       maxWithdrawalsPerCycle: 2,
       payrollCutoffDay: 25,
+      payrollFreezeDaysBeforeCutoff: 3,
       flatConvenienceFeePaise: 9900,
     },
   });
@@ -90,17 +91,17 @@ export default function Calculator() {
                 </div>
                 <input
                   type="range"
-                  min="25000"
-                  max="500000"
+                  min="50000"
+                  max="200000"
                   step="5000"
                   value={loanAmount}
                   onChange={(e) => setLoanAmount(Number(e.target.value))}
                   className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-emerald-600"
                 />
                 <div className="flex justify-between text-[11px] text-slate-400 mt-1 font-medium">
-                  <span>₹25,000</span>
-                  <span>₹2,50,000</span>
-                  <span>₹5,00,000</span>
+                  <span>₹50,000</span>
+                  <span>₹1,25,000</span>
+                  <span>₹2,00,000</span>
                 </div>
               </div>
 
@@ -116,17 +117,17 @@ export default function Calculator() {
                 </div>
                 <input
                   type="range"
-                  min="6"
-                  max="36"
-                  step="6"
+                  min="3"
+                  max="10"
+                  step="1"
                   value={tenureMonths}
                   onChange={(e) => setTenureMonths(Number(e.target.value))}
                   className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-emerald-600"
                 />
                 <div className="flex justify-between text-[11px] text-slate-400 mt-1 font-medium">
+                  <span>3 Months</span>
                   <span>6 Months</span>
-                  <span>18 Months</span>
-                  <span>36 Months</span>
+                  <span>10 Months</span>
                 </div>
               </div>
 
@@ -134,7 +135,7 @@ export default function Calculator() {
               <div>
                 <div className="flex justify-between items-center mb-2">
                   <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                    Indicative Interest Rate (p.a.)
+                    Indicative Interest Rate (p.a., starting from 13%)
                   </span>
                   <span className="text-lg font-bold text-dada-950">
                     {annualRate.toFixed(1)}%
@@ -142,17 +143,17 @@ export default function Calculator() {
                 </div>
                 <input
                   type="range"
-                  min="11.5"
-                  max="22.0"
+                  min="13.0"
+                  max="28.0"
                   step="0.5"
                   value={annualRate}
                   onChange={(e) => setAnnualRate(Number(e.target.value))}
                   className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-emerald-600"
                 />
                 <div className="flex justify-between text-[11px] text-slate-400 mt-1 font-medium">
-                  <span>11.5%</span>
-                  <span>16.0%</span>
-                  <span>22.0%</span>
+                  <span>13.0%</span>
+                  <span>20.5%</span>
+                  <span>28.0%</span>
                 </div>
               </div>
             </div>
@@ -183,7 +184,7 @@ export default function Calculator() {
                   <span className="font-semibold">{formatINR(loanEmiResult.totalRepaymentPaise)}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-400">Processing Fee (1.5%):</span>
+                  <span className="text-slate-400">Processing Fee (4%):</span>
                   <span className="font-semibold">{formatINR(loanEmiResult.processingFeePaise)}</span>
                 </div>
               </div>
@@ -198,7 +199,7 @@ export default function Calculator() {
 
               <div className="flex items-center gap-1.5 text-[10px] text-slate-400">
                 <Info className="w-3.5 h-3.5 shrink-0 text-slate-500" />
-                <span>Indicative calculation only. Final sanction and terms subject to NBFC underwriting.</span>
+                <span>Indicative calculation only. Final sanction and terms subject to Lender underwriting.</span>
               </div>
             </div>
           </div>
@@ -263,7 +264,7 @@ export default function Calculator() {
                 <div className="font-semibold text-dada-950">How EWA is computed:</div>
                 <div>• Daily Net Wage: {formatINR(ewaResult.dailyNetWagePaise)} per day</div>
                 <div>• Gross Earned Wage ({daysWorked} days): {formatINR(ewaResult.grossEarnedWagePaise)}</div>
-                <div>• Maximum Corporate Cap: 50% of earned wages (Policy rule)</div>
+                <div>• Maximum Corporate Cap: 60%–70% of accrued monthly net salary</div>
               </div>
             </div>
 
@@ -276,7 +277,7 @@ export default function Calculator() {
                 <div className="text-3xl md:text-4xl font-extrabold text-emerald-400 mt-1">
                   {formatINR(ewaResult.availableEwaPaise)}
                 </div>
-                <div className="text-[11px] text-slate-400 mt-0.5">50% of your already earned wages</div>
+                <div className="text-[11px] text-slate-400 mt-0.5">60%–70% of your accrued earned wages</div>
               </div>
 
               <div className="border-t border-slate-800 pt-4 space-y-2.5 text-xs">
@@ -308,7 +309,7 @@ export default function Calculator() {
 
               <div className="flex items-center gap-1.5 text-[10px] text-slate-400">
                 <ShieldCheck className="w-3.5 h-3.5 shrink-0 text-emerald-400" />
-                <span>Zero loan liability. Disbursed directly to your salary account by partner NBFC.</span>
+                <span>Zero loan liability. Disbursed directly to your salary account by partner Lender.</span>
               </div>
             </div>
           </div>

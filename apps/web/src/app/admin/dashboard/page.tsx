@@ -108,7 +108,7 @@ export default function AdminDashboardPage() {
     amountInr: Math.round((app.requestedAmountPaise || 0) / 100),
     status: app.status,
     tooltipTitle: `${app.applicationNumber} • ${app.employee?.firstName || ''} ${app.employee?.lastName || ''}`.trim(),
-    tooltipSubtitle: `${app.productType} • ${app.status}`,
+    tooltipSubtitle: `${app.productType} • ${app.status.replace(/NBFC_REVIEW_PENDING/g, 'Lender Review Pending').replace(/SENT_TO_NBFC/g, 'Sent to Lender').replace(/_/g, ' ')}`,
     tooltipMeta: 'Click bar to inspect full application instance',
     raw: app,
   }));
@@ -134,7 +134,7 @@ export default function AdminDashboardPage() {
         <div>
           <h1 className="text-2xl font-extrabold text-dada-950">Executive LSP Dashboard</h1>
           <p className="text-xs text-slate-500">
-            Interactive platform-wide portfolio metrics across corporate employers, loan instances, and partner NBFCs.
+            Interactive platform-wide portfolio metrics across corporate employers, loan instances, and partner Lenders.
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -143,7 +143,7 @@ export default function AdminDashboardPage() {
             className="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-xl text-xs transition-all shadow flex items-center gap-1.5"
           >
             <Landmark className="w-4 h-4" />
-            <span>NBFC Partner Simulator</span>
+            <span>Lender Partner Simulator</span>
           </Link>
         </div>
       </div>
@@ -165,11 +165,11 @@ export default function AdminDashboardPage() {
         <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-2">
           <span className="text-xs font-bold text-slate-500 uppercase">Total Disbursed Volume</span>
           <div className="text-3xl font-extrabold text-emerald-600">{formatINR(stats?.kpi?.totalDisbursedPaise ?? 0)}</div>
-          <div className="text-xs text-slate-500">Disbursed by partner NBFCs</div>
+          <div className="text-xs text-slate-500">Disbursed by partner Lenders</div>
         </div>
 
         <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-2">
-          <span className="text-xs font-bold text-slate-500 uppercase">NBFC Approval Rate</span>
+          <span className="text-xs font-bold text-slate-500 uppercase">Lender Approval Rate</span>
           <div className="text-3xl font-extrabold text-dada-950">{stats?.nbfcApprovalRate || '94.2%'}</div>
           <div className="text-xs text-emerald-600 font-semibold">InCred Finance Active</div>
         </div>
@@ -265,7 +265,7 @@ export default function AdminDashboardPage() {
                   ? formatINR(inspectedApp.approvedAmountPaise)
                   : 'Pending',
               },
-              { label: 'NBFC Partner', value: inspectedApp.nbfcPartner?.name || 'InCred Financial Services Ltd' },
+              { label: 'Lending Partner', value: inspectedApp.nbfcPartner?.name || 'InCred Financial Services Ltd' },
               { label: 'Tenure', value: `${inspectedApp.tenureMonths || 1} month(s)` },
               { label: 'Interest Rate', value: `${inspectedApp.interestRatePercent ?? 0}% p.a.` },
               {
@@ -297,7 +297,7 @@ export default function AdminDashboardPage() {
 
         <ChartCard
           title="Employer Remittances by UTR (₹)"
-          subtitle="Direct-to-NBFC escrow repayments tracked globally"
+          subtitle="Direct-to-Lender escrow repayments tracked globally"
           interactiveHint="Hover for employer & UTR details"
           isEmpty={remittanceChartData.length === 0}
           emptyMessage="No employer remittances recorded yet."

@@ -38,7 +38,7 @@ export default function HowItWorksPage() {
     {
       num: '03',
       title: 'Direct Escrow Disbursement',
-      desc: 'Following automated verification and digital e-Sign of the Key Fact Statement, partner NBFCs transfer funds directly to the employee’s salary bank account.',
+      desc: 'Following automated verification and digital e-Sign of the Key Fact Statement, partner Lenders transfer funds directly to the employee’s salary bank account.',
       badge: 'Instant IMPS Escrow',
       icon: Landmark,
     },
@@ -52,7 +52,7 @@ export default function HowItWorksPage() {
     {
       num: '05',
       title: 'Automated MIS & Reconciliation',
-      desc: 'EMIs are reconciled automatically at source before payroll cutoff and remitted to the NBFC escrow account—preventing overdue defaults.',
+      desc: 'EMIs are reconciled automatically at source before payroll cutoff and remitted to the Lender escrow account—preventing overdue defaults.',
       badge: '100% Zero Default',
       icon: RefreshCw,
     },
@@ -81,7 +81,7 @@ export default function HowItWorksPage() {
           How <span className="text-amber-700">MintBridge</span> Operates
         </h1>
         <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
-          A compliant, tripartite digital ecosystem connecting Corporate Employers, Employees, and Regulated Financial Institutions (Banks &amp; NBFCs) under RBI Digital Lending Guidelines.
+          A compliant, tripartite digital ecosystem connecting Corporate Employers, Employees, and Regulated Financial Institutions (Banks &amp; Lenders) under RBI Digital Lending Guidelines.
         </p>
       </div>
 
@@ -186,7 +186,7 @@ export default function HowItWorksPage() {
               </div>
               <h3 className="text-xl font-bold text-dada-950">For Employees</h3>
               <p className="text-xs text-slate-600 leading-relaxed">
-                Access pre-approved credit directly through the employee self-service portal. Complete digital KYC with PAN and Aadhaar OTP, review your Key Fact Statement (KFS), accept NBFC loan terms via digital e-Sign, and receive direct disbursement into your salary bank account within minutes.
+                Access pre-approved credit directly through the employee self-service portal. Complete digital KYC with PAN and Aadhaar OTP, review your Key Fact Statement (KFS), accept Lender loan terms via digital e-Sign, and receive direct disbursement into your salary bank account within minutes.
               </p>
               <ul className="text-xs text-slate-700 space-y-1.5 pt-2">
                 <li className="flex items-center gap-2">
@@ -216,7 +216,7 @@ export default function HowItWorksPage() {
               </div>
               <h3 className="text-xl font-bold text-dada-950">For Corporate HR</h3>
               <p className="text-xs text-slate-600 leading-relaxed">
-                Sync employee roster and monthly attendance via HRMS integrations or encrypted CSV. On payroll cutoff day, export the automated deduction batch, deduct loan installments from salary, and remit directly to the partner NBFC escrow account with zero employer liability.
+                Sync employee roster and monthly attendance via HRMS integrations or encrypted CSV. On payroll cutoff day, export the automated deduction batch, deduct loan installments from salary, and remit directly to the partner Lender escrow account with zero employer liability.
               </p>
               <ul className="text-xs text-slate-700 space-y-1.5 pt-2">
                 <li className="flex items-center gap-2">
@@ -244,9 +244,9 @@ export default function HowItWorksPage() {
               <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-800 flex items-center justify-center font-extrabold text-lg border border-emerald-200">
                 3
               </div>
-              <h3 className="text-xl font-bold text-dada-950">For Partner NBFCs</h3>
+              <h3 className="text-xl font-bold text-dada-950">For Partner Lenders</h3>
               <p className="text-xs text-slate-600 leading-relaxed">
-                NBFC partners receive verified applications through standardized API abstractions. The NBFC underwrites the borrower, issues the Key Fact Statement (KFS), directly disburses funds from its escrow account into the employee’s salary bank account, and receives reconciled payroll repayments.
+                Lending partners receive verified applications through standardized API abstractions. The Lender underwrites the borrower, issues the Key Fact Statement (KFS), directly disburses funds from its escrow account into the employee’s salary bank account, and receives reconciled payroll repayments.
               </p>
               <ul className="text-xs text-slate-700 space-y-1.5 pt-2">
                 <li className="flex items-center gap-2">
@@ -263,7 +263,7 @@ export default function HowItWorksPage() {
               href={`mailto:${SITE_CONFIG.supportEmail}`}
               className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-800 hover:text-emerald-900 pt-4 border-t border-slate-100"
             >
-              <span>NBFC Partnership Desk</span>
+              <span>Lender Partnership Desk</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </a>
           </div>

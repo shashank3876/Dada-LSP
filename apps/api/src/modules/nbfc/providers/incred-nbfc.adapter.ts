@@ -323,7 +323,7 @@ export class IncredNbfcAdapter {
   }
 
   /**
-   * API 3: Offer API (triggers Equifax bureau pull at InCred)
+   * API 3: Offer API (triggers bureau pull at InCred)
    * POST /v3/digital-partner/offer/request
    */
   async requestOffer(input: IncredOfferRequestInput): Promise<IncredOfferRequestResult> {

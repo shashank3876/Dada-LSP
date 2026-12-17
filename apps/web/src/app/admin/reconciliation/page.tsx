@@ -74,7 +74,7 @@ export default function AdminReconciliationPage() {
       <div>
         <h1 className="text-2xl font-extrabold text-dada-950">Global Repayment Reconciliation Overview</h1>
         <p className="text-xs text-slate-500">
-          Cross-employer ledger verifying employer salary deductions remitted directly to partner NBFC escrow accounts.
+          Cross-employer ledger verifying employer salary deductions remitted directly to partner Lender escrow accounts.
         </p>
       </div>
 
@@ -83,7 +83,7 @@ export default function AdminReconciliationPage() {
         <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-2">
           <span className="text-xs font-semibold text-slate-500 uppercase">Total Remittances Tracked</span>
           <div className="text-3xl font-extrabold text-dada-950">{remittances.length}</div>
-          <p className="text-[11px] text-emerald-600 font-semibold">Matched against partner NBFC ledgers</p>
+          <p className="text-[11px] text-emerald-600 font-semibold">Matched against partner Lender ledgers</p>
         </div>
 
         <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-2">
@@ -106,7 +106,7 @@ export default function AdminReconciliationPage() {
         <div className="lg:col-span-7">
           <ChartCard
             title="Remittance Volume per UTR Instance (₹)"
-            subtitle="Click any UTR bar to inspect employer & NBFC settlement details"
+            subtitle="Click any UTR bar to inspect employer & Lender settlement details"
             selectedLabel={selectedRemittance?.utrNumber}
             onClearSelection={() => setSelectedRemittance(null)}
             isEmpty={remittanceChartData.length === 0}
@@ -154,7 +154,7 @@ export default function AdminReconciliationPage() {
           items={[
             { label: 'UTR Reference', value: selectedRemittance.utrNumber, mono: true },
             { label: 'Employer', value: selectedRemittance.organization?.name || 'N/A' },
-            { label: 'Partner NBFC', value: selectedRemittance.nbfcPartner?.name || 'InCred Financial Services Ltd' },
+            { label: 'Partner Lender', value: selectedRemittance.nbfcPartner?.name || 'InCred Financial Services Ltd' },
             { label: 'Remitted Amount', value: formatINR(selectedRemittance.remittedAmountPaise || 0) },
             { label: 'Status', value: selectedRemittance.status },
             { label: 'Timestamp', value: new Date(selectedRemittance.createdAt).toLocaleString('en-IN') },
@@ -199,7 +199,7 @@ export default function AdminReconciliationPage() {
               <tr>
                 <th className="py-3 px-4">UTR Number</th>
                 <th className="py-3 px-4">Employer</th>
-                <th className="py-3 px-4">Partner NBFC</th>
+                <th className="py-3 px-4">Partner Lender</th>
                 <th className="py-3 px-4">Amount</th>
                 <th className="py-3 px-4">Status</th>
                 <th className="py-3 px-4">Timestamp</th>

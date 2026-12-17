@@ -141,7 +141,7 @@ export class EwaService {
           createMany: {
             data: [
               { fromStatus: ApplicationStatus.DRAFT, toStatus: ApplicationStatus.SUBMITTED, changedByRole: 'EMPLOYEE', remarks: 'Employee initiated EWA withdrawal' },
-              { fromStatus: ApplicationStatus.SUBMITTED, toStatus: ApplicationStatus.SENT_TO_NBFC, changedByRole: 'SYSTEM', remarks: 'Eligibility verified, routed to NBFC partner' },
+              { fromStatus: ApplicationStatus.SUBMITTED, toStatus: ApplicationStatus.SENT_TO_NBFC, changedByRole: 'SYSTEM', remarks: 'Eligibility verified, routed to Lending partner' },
             ],
           },
         },
@@ -170,7 +170,7 @@ export class EwaService {
       await this.notificationsService.notifyEmployeeLoanStep({
         employeeId,
         title: 'EWA Withdrawal Submitted',
-        message: `Your Earned Wage Access request (${appNumber}) for ₹${amountInr} has been submitted and forwarded to our NBFC partner for approval.`,
+        message: `Your Earned Wage Access request (${appNumber}) for ₹${amountInr} has been submitted and forwarded to our Lending partner for approval.`,
         type: 'INFO',
         linkUrl: '/employee/applications',
         applicationNumber: appNumber,
@@ -184,7 +184,7 @@ export class EwaService {
       success: true,
       application,
       breDecisionLogId,
-      message: 'EWA withdrawal application successfully submitted and forwarded to NBFC for disbursement approval.',
+      message: 'EWA withdrawal application successfully submitted and forwarded to our Lending partner for disbursement approval.',
     };
   }
 }

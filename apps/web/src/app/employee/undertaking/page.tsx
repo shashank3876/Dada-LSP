@@ -34,7 +34,13 @@ export default function EmployeeUndertakingPage() {
   useEffect(() => {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
-      setIsOnboarding(params.get('onboarding') === '1');
+      const fromQuery = params.get('onboarding') === '1';
+      const fromStorage = sessionStorage.getItem('dada_post_reg_onboarding') === '1';
+      if (fromQuery && !fromStorage) {
+        sessionStorage.setItem('dada_post_reg_onboarding', '1');
+        window.dispatchEvent(new Event('dada-onboarding-changed'));
+      }
+      setIsOnboarding(fromQuery || fromStorage);
     }
 
     async function loadProfile() {
@@ -112,8 +118,12 @@ export default function EmployeeUndertakingPage() {
       );
 
       if (isOnboarding) {
+        if (typeof window !== 'undefined') {
+          sessionStorage.setItem('dada_post_reg_onboarding', '1');
+          window.dispatchEvent(new Event('dada-onboarding-changed'));
+        }
         setTimeout(() => {
-          router.push('/employee/kyc');
+          router.push('/employee/kyc?onboarding=1');
         }, 1200);
       }
     } catch (err: any) {
@@ -137,7 +147,7 @@ export default function EmployeeUndertakingPage() {
           </h1>
           <p className="text-xs text-slate-500">
             Authorize your employer&apos;s HR &amp; Payroll team to deduct active Earned Wage Access (EWA) and
-            Salary-Linked Loan dues directly toward Partner NBFC repayment.
+            Salary-Linked Loan dues directly toward Partner Lender repayment.
           </p>
         </div>
 
@@ -245,18 +255,20 @@ export default function EmployeeUndertakingPage() {
 
             <div className="flex flex-wrap items-center gap-2 print:hidden shrink-0">
               <Link
-                href="/employee/kyc"
+                href={isOnboarding ? '/employee/kyc?onboarding=1' : '/employee/kyc'}
                 className="inline-flex items-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs shadow-sm transition-colors"
               >
                 <span>Proceed to Digital KYC</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </Link>
-              <Link
-                href="/employee/dashboard"
-                className="inline-flex items-center gap-1.5 px-4 py-2 bg-white border border-emerald-300 hover:bg-emerald-100/60 text-emerald-900 font-bold rounded-xl text-xs transition-colors"
-              >
-                <span>Go to Dashboard</span>
-              </Link>
+              {!isOnboarding && (
+                <Link
+                  href="/employee/dashboard"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-white border border-emerald-300 hover:bg-emerald-100/60 text-emerald-900 font-bold rounded-xl text-xs transition-colors"
+                >
+                  <span>Go to Dashboard</span>
+                </Link>
+              )}
             </div>
           </div>
 
@@ -331,9 +343,9 @@ export default function EmployeeUndertakingPage() {
             <div className="text-slate-500 mt-0.5">Authorized HR &amp; Payroll Processing Team</div>
           </div>
           <div>
-            <div className="text-[10px] font-bold uppercase text-slate-400">LSP &amp; Partner NBFC</div>
+            <div className="text-[10px] font-bold uppercase text-slate-400">LSP &amp; Partner Lender</div>
             <div className="font-bold text-dada-950 mt-0.5">MintBridge (Dada Advisory Services LLP)</div>
-            <div className="text-slate-600">Partner NBFC: InCred Financial Services Ltd.</div>
+            <div className="text-slate-600">Partner Lender: InCred Financial Services Ltd.</div>
           </div>
         </div>
 
@@ -346,7 +358,7 @@ export default function EmployeeUndertakingPage() {
             voluntarily execute this undertaking in favour of my Employer,{' '}
             <strong className="text-dada-950">Dada Advisory Services LLP (MintBridge)</strong> acting as Lending
             Service Provider (LSP), and <strong className="text-dada-950">InCred Financial Services Ltd.</strong>{' '}
-            (and any RBI-regulated Partner NBFC sanctioning my credit facility):
+            (and any RBI-regulated Partner Lender sanctioning my credit facility):
           </p>
 
           <div className="space-y-3 bg-slate-50/80 border border-slate-200 rounded-xl p-4 sm:p-5">
@@ -361,11 +373,11 @@ export default function EmployeeUndertakingPage() {
             </div>
 
             <div>
-              <h3 className="font-bold text-dada-950">2. Direct NBFC Escrow Remittance (Zero LSP Custody)</h3>
+              <h3 className="font-bold text-dada-950">2. Direct Lender Escrow Remittance (Zero LSP Custody)</h3>
               <p className="mt-0.5 text-slate-600">
                 I acknowledge that all amounts deducted from my salary by the Employer pursuant to this
                 authorization shall be remitted directly by the Employer to the designated escrow / repayment bank
-                account of the RBI-regulated Partner NBFC (InCred Financial Services Ltd.) in compliance with the RBI
+                account of the RBI-regulated Partner Lender (InCred Financial Services Ltd.) in compliance with the RBI
                 Digital Lending Directions, and that MintBridge / Dada Advisory Services LLP never holds or pools
                 repayment funds.
               </p>
@@ -378,7 +390,7 @@ export default function EmployeeUndertakingPage() {
                 any reason prior to full repayment, I irrevocably authorize my Employer to recover and adjust all
                 outstanding EWA balances, principal, accrued interest, and dues against my Full &amp; Final (F&amp;F)
                 settlement, leave encashment, or terminal benefits payable to me, and remit the same directly to the
-                Partner NBFC.
+                Partner Lender.
               </p>
             </div>
 
@@ -387,7 +399,7 @@ export default function EmployeeUndertakingPage() {
               <p className="mt-0.5 text-slate-600">
                 I confirm that if my net payable salary in any cycle, or my Full &amp; Final settlement dues upon
                 separation, are insufficient for any reason to cover the due amount, my personal repayment liability to
-                the Partner NBFC remains unconditional, and I shall honour the shortfall directly via e-NACH, UPI
+                the Partner Lender remains unconditional, and I shall honour the shortfall directly via e-NACH, UPI
                 Autopay, or bank transfer.
               </p>
             </div>
@@ -397,7 +409,7 @@ export default function EmployeeUndertakingPage() {
               <p className="mt-0.5 text-slate-600">
                 This authorization shall remain irrevocable and binding until all EWA withdrawals, Salary-Linked Loan
                 installments, and obligations availed through the MintBridge platform are repaid in full and closed
-                with the Partner NBFC. My electronic acceptance below is recorded with an immutable timestamp, IP
+                with the Partner Lender. My electronic acceptance below is recorded with an immutable timestamp, IP
                 address, and browser audit trail under the Information Technology Act, 2000.
               </p>
             </div>
@@ -417,7 +429,7 @@ export default function EmployeeUndertakingPage() {
                   <span>
                     I irrevocably authorize <strong>{organizationName} (HR &amp; Payroll)</strong> to deduct EWA
                     advances and Salary-Linked Loan EMIs from my monthly net salary and remit them directly to the
-                    Partner NBFC&apos;s designated repayment account.
+                    Partner Lender&apos;s designated repayment account.
                   </span>
                 </label>
 

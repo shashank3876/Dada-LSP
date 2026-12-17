@@ -66,11 +66,11 @@ export function buildIncredStepsFromResult(params: {
     {
       id: 'init',
       title: 'InCred Application Initiated',
-      subtitle: 'Borrower profile, salary & pincode registered with partner NBFC',
+      subtitle: 'Borrower profile, salary & pincode registered with partner Lender',
     },
     {
       id: 'offer_request',
-      title: 'Equifax Bureau Pull & Offer Trigger',
+      title: 'Pull Bureau & Offer Trigger',
       subtitle: 'Credit bureau report requested with explicit borrower consent',
     },
     {
@@ -231,7 +231,7 @@ export function buildIncredStepsFromApplication(app: any): IncredLifecycleStep[]
     },
     {
       id: 'offer_request',
-      title: 'Equifax Bureau Pull Requested',
+      title: 'Pull Bureau Requested',
       subtitle: 'Offer generation triggered',
       status: hasOfferReq || isApprovedOrBeyond ? 'completed' : hasInit ? 'in_progress' : 'pending',
       detail: hasOfferReq ? `Req: ${app.nbfcOfferRequestId}` : undefined,
@@ -287,7 +287,7 @@ export function IncredLifecycleStepper({
           {title}
         </span>
         <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-200/80 text-slate-600">
-          6-Step NBFC Flow
+          6-Step Lender Flow
         </span>
       </div>
 
@@ -376,7 +376,7 @@ export function LifecycleStepModal({
   open,
   steps,
   title = 'InCred Loan Application Lifecycle',
-  subtitle = 'Processing step-by-step with RBI-regulated partner NBFC',
+  subtitle = 'Processing step-by-step with RBI-regulated partner Lender',
   stageMessage,
 }: LifecycleStepModalProps) {
   const [mounted, setMounted] = useState(false);
@@ -443,7 +443,7 @@ export function LifecycleStepModal({
             <div className="space-y-1">
               <div className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-400">
                 <ShieldCheck className="w-3.5 h-3.5" />
-                <span>Live NBFC Processing</span>
+                <span>Live Lender Processing</span>
               </div>
               <h2 id="lifecycle-step-modal-title" className="text-base sm:text-lg font-extrabold tracking-tight">
                 {title}

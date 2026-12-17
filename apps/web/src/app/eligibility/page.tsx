@@ -16,7 +16,7 @@ export default function EligibilityPage() {
           Eligibility & Policy Guidelines
         </h1>
         <p className="text-base text-slate-600 leading-relaxed">
-          Standardized criteria for salaried corporate employees to access workplace credit with our partner Non-Banking Financial Companies (NBFCs).
+          Standardized criteria for salaried corporate employees to access workplace credit with our partner Regulated Lenders.
         </p>
       </div>
 

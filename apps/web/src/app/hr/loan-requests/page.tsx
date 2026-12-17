@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { apiRequest } from '@/lib/api';
-import { formatINR } from '@/lib/utils';
+import { formatINR, formatApplicationStatus } from '@/lib/utils';
 import {
   CHART_PALETTE,
   ChartCard,
@@ -63,7 +63,7 @@ export default function HrLoanRequestsPage() {
     amountInr: Math.round((app.requestedAmountPaise || 0) / 100),
     status: app.status,
     tooltipTitle: `${app.applicationNumber} • ${app.employee?.firstName || ''} ${app.employee?.lastName || ''}`.trim(),
-    tooltipSubtitle: `${app.productType} • ${app.status}`,
+    tooltipSubtitle: `${app.productType} • ${formatApplicationStatus(app.status)}`,
     tooltipMeta: 'Click bar to inspect request details',
     raw: app,
   }));
@@ -74,7 +74,7 @@ export default function HrLoanRequestsPage() {
         <div>
           <h1 className="text-2xl font-extrabold text-dada-950">Employee Credit Requests</h1>
           <p className="text-xs text-slate-500">
-            Real-time status of Earned Wage Access withdrawals and personal loans underwritten by partner NBFCs.
+            Real-time status of Earned Wage Access withdrawals and personal loans underwritten by partner Lenders.
           </p>
         </div>
         <div className="flex items-center gap-2 text-xs">
@@ -208,7 +208,7 @@ export default function HrLoanRequestsPage() {
                           : 'bg-amber-100 text-amber-800'
                       }`}
                     >
-                      {app.status}
+                      {formatApplicationStatus(app.status)}
                     </span>
                   </td>
                   <td className="py-3.5 px-4 text-slate-400 font-mono text-[11px]">

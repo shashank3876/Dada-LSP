@@ -89,7 +89,7 @@ export default function HrDashboardPage() {
     amountInr: Math.round((app.requestedAmountPaise || 0) / 100),
     status: app.status,
     tooltipTitle: `${app.applicationNumber} • ${app.employee?.firstName || ''} ${app.employee?.lastName || ''}`.trim(),
-    tooltipSubtitle: `${app.productType} • ${app.status}`,
+    tooltipSubtitle: `${app.productType} • ${app.status.replace(/NBFC_REVIEW_PENDING/g, 'Lender Review Pending').replace(/SENT_TO_NBFC/g, 'Sent to Lender').replace(/_/g, ' ')}`,
     tooltipMeta: 'Click bar to inspect credit request',
     raw: app,
   }));
@@ -277,7 +277,7 @@ export default function HrDashboardPage() {
           </div>
           <h3 className="font-bold text-base text-dada-950">Remittance Reconciliation</h3>
           <p className="text-xs text-slate-500 leading-relaxed">
-            Upload employer remittance UTR transferred directly to NBFC escrow and resolve exception mismatches.
+            Upload employer remittance UTR transferred directly to Lender escrow and resolve exception mismatches.
           </p>
         </Link>
       </div>

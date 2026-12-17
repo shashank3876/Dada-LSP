@@ -25,7 +25,7 @@ const EWA_STEPS_META = [
   },
   {
     id: 'ewa-nbfc',
-    title: 'Forwarding to Partner NBFC (InCred)',
+    title: 'Forwarding to Partner Lender (InCred)',
     subtitle: 'Dispatching disbursement instruction directly to InCred Financial Services Ltd.',
   },
 ];
@@ -101,7 +101,7 @@ export default function EwaApplyPage() {
       idx === 1 && (ewaAllDone || ewaStepIndex >= 1)
         ? `Amount: ${formatINR(withdrawAmount * 100)}`
         : idx === 2 && ewaAllDone
-        ? 'Queued with Partner NBFC'
+        ? 'Queued with Partner Lender'
         : undefined,
   }));
 
@@ -130,7 +130,7 @@ export default function EwaApplyPage() {
       <div className="space-y-2">
         <h1 className="text-2xl font-extrabold text-dada-950">Withdraw Earned Wages (EWA)</h1>
         <p className="text-xs text-slate-500">
-          Access your wages already earned for approved days worked this month. Disbursed directly by partner NBFC.
+          Access your wages already earned for approved days worked this month. Disbursed directly by partner Lender.
         </p>
       </div>
 
