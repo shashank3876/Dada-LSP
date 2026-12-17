@@ -16,6 +16,8 @@ import {
 } from 'lucide-react';
 import { apiRequest } from '@/lib/api';
 
+const inFlightDigiLockerExchanges = new Map<string, Promise<any>>();
+
 export default function KycPage() {
   const router = useRouter();
   const [session, setSession] = useState<any>(null);
@@ -78,6 +80,8 @@ export default function KycPage() {
   };
 
   useEffect(() => {
+    let cancelled = false;
+
     async function init() {
       let onboardingActive = false;
       if (typeof window !== 'undefined') {
@@ -94,32 +98,51 @@ export default function KycPage() {
         const dlCode = params.get('code');
         const dlState = params.get('state');
         if (dlCode && dlState) {
+          const exchangeKey = `${dlState}:${dlCode}`;
           try {
             setBusyStep('DIGILOCKER');
-            const res = await apiRequest('/kyc/aadhaar/digilocker/callback', {
-              method: 'POST',
-              body: JSON.stringify({
-                code: dlCode,
-                state: dlState,
-                redirectUri: `${window.location.origin}/employee/kyc`,
-              }),
-            });
-            setBanner({ type: 'ok', text: res.message });
+            let exchangePromise = inFlightDigiLockerExchanges.get(exchangeKey);
+            if (!exchangePromise) {
+              exchangePromise = apiRequest('/kyc/aadhaar/digilocker/callback', {
+                method: 'POST',
+                body: JSON.stringify({
+                  code: dlCode,
+                  state: dlState,
+                  redirectUri: `${window.location.origin}/employee/kyc`,
+                }),
+              });
+              inFlightDigiLockerExchanges.set(exchangeKey, exchangePromise);
+            }
+            const res = await exchangePromise;
             window.history.replaceState(
               {},
               '',
               onboardingActive ? '/employee/kyc?onboarding=1' : '/employee/kyc',
             );
+            if (!cancelled) {
+              setBanner({ type: 'ok', text: res.message });
+            }
           } catch (err: any) {
-            setBanner({ type: 'err', text: err.message });
+            inFlightDigiLockerExchanges.delete(exchangeKey);
+            if (!cancelled) {
+              setBanner({ type: 'err', text: err.message });
+            }
           } finally {
-            setBusyStep(null);
+            if (!cancelled) {
+              setBusyStep(null);
+            }
           }
         }
       }
-      await refreshSession();
+      if (!cancelled) {
+        await refreshSession();
+      }
     }
     init();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const handleConsent = async () => {
@@ -299,7 +322,7 @@ export default function KycPage() {
   }
 
   const status = session?.status || 'CONSENT_PENDING';
-  const kycCompleted = status === 'KYC_COMPLETED';
+  const kycCompleted = status === 'KYC_VERIFIED' || status === 'KYC_COMPLETED';
 
   const clearOnboardingAndGoToDashboard = () => {
     if (typeof window !== 'undefined') {
@@ -540,7 +563,7 @@ export default function KycPage() {
             <span>Masked Aadhaar:</span>
             <span className="font-mono font-bold text-slate-900">
               {session?.kycRecords?.find((k: any) => k.documentType === 'AADHAAR')?.documentNumber ||
-                'XXXX-XXXX-9012'}
+                'Not verified yet'}
             </span>
           </div>
           <button

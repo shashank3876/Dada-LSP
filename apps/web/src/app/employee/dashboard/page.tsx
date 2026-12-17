@@ -152,7 +152,7 @@ export default function EmployeeDashboard() {
       )}
 
       {/* Pending Digital KYC Callout */}
-      {kycSession && kycSession.status !== 'KYC_COMPLETED' && (
+      {kycSession && kycSession.status !== 'KYC_VERIFIED' && kycSession.status !== 'KYC_COMPLETED' && (
         <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-start sm:items-center gap-3">
             <ShieldCheck className="w-5 h-5 text-amber-700 shrink-0 mt-0.5 sm:mt-0" />
