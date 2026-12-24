@@ -40,9 +40,10 @@ describe('AuthService - Hardening, Lockout & Password Reset', () => {
     };
 
     mockNotifications = {
+      isWhatsappLiveMode: false,
       sendDualOtp: jest.fn().mockResolvedValue({
-        smsResult: { success: true },
-        emailResult: { success: true },
+        whatsappResult: { success: true, channel: 'WHATSAPP_SIMULATED', simulated: true },
+        emailResult: { success: true, channel: 'EMAIL_SIMULATED', simulated: true },
       }),
     };
 
@@ -272,7 +273,7 @@ describe('AuthService - Hardening, Lockout & Password Reset', () => {
   });
 
   describe('initiateEmployeeRegistration - Dual OTP Dispatch', () => {
-    it('dispatches dual OTP and returns masked phone and email', async () => {
+    it('dispatches dual WhatsApp + Email OTP and returns masked phone and email', async () => {
       mockPrisma.organization.findFirst.mockResolvedValue({
         id: 'org-techcorp',
         code: 'TECHCORP',
@@ -308,6 +309,247 @@ describe('AuthService - Hardening, Lockout & Password Reset', () => {
       expect(res.maskedPhone).toMatch(/^\+9198\*\*\*\*02$/);
       expect(res.message).toContain(res.maskedEmail!);
       expect(res.demoOtpHint).toBe('123456');
+    });
+
+    it('uses explicit mobileNumber and rejects invalid mobile formats', async () => {
+      await expect(
+        service.initiateEmployeeRegistration({
+          organizationCode: 'TECHCORP',
+          employeeCode: 'TC-1002',
+          officialEmail: 'priya.s@techcorp.in',
+          mobileNumber: '12345',
+        }),
+      ).rejects.toThrow(BadRequestException);
+
+      mockPrisma.organization.findFirst.mockResolvedValue({
+        id: 'org-techcorp-2',
+        code: 'TECHCORP',
+        name: 'TechCorp Solutions',
+      });
+      mockPrisma.employee.findFirst.mockResolvedValue({
+        id: 'emp-1003',
+        employeeCode: 'TC-1003',
+        firstName: 'Aarav',
+        lastName: 'Mehta',
+        officialEmail: 'aarav.m@techcorp.in',
+        mobileNumber: '+919820011003',
+        organizationId: 'org-techcorp-2',
+      });
+      mockPrisma.user.findFirst.mockResolvedValue(null);
+
+      const res = await service.initiateEmployeeRegistration({
+        organizationCode: 'TECHCORP',
+        employeeCode: 'TC-1003',
+        officialEmail: 'aarav.m@techcorp.in',
+        mobileNumber: '9876543210',
+      });
+
+      expect(res.success).toBe(true);
+      expect(res.maskedPhone).toBe('+9198****10');
+      expect(mockNotifications.sendDualOtp).toHaveBeenCalledWith(
+        expect.objectContaining({
+          mobile: '+919876543210',
+        }),
+      );
+    });
+  });
+
+  describe('verifyRegistrationOtp & Knit HRMS Mobile Matching', () => {
+    const setupPendingOtpScenario = (hrmsMobile: string, enteredMobile: string, orgId = 'org-wa-1', empId = 'emp-wa-1') => {
+      const idempotencyStore = new Map<string, any>();
+      mockPrisma.idempotencyRecord = {
+        findUnique: jest.fn().mockImplementation(({ where }: any) => Promise.resolve(idempotencyStore.get(where.key) || null)),
+        upsert: jest.fn().mockImplementation(({ where, create, update }: any) => {
+          const val = idempotencyStore.has(where.key) ? { ...idempotencyStore.get(where.key), ...update } : create;
+          idempotencyStore.set(where.key, val);
+          return Promise.resolve(val);
+        }),
+        deleteMany: jest.fn().mockImplementation(({ where }: any) => {
+          idempotencyStore.delete(where.key);
+          return Promise.resolve({ count: 1 });
+        }),
+      };
+      mockPrisma.kYCRecord = {
+        findFirst: jest.fn().mockResolvedValue(null),
+        create: jest.fn().mockResolvedValue({ id: 'kyc-wa-1' }),
+        update: jest.fn().mockResolvedValue({ id: 'kyc-wa-1' }),
+      };
+      mockPrisma.auditEvent = {
+        create: jest.fn().mockResolvedValue({ id: 'audit-wa-1' }),
+      };
+      mockPrisma.hRMSIntegration = {
+        findFirst: jest.fn().mockResolvedValue({ provider: 'KNIT_KEKA' }),
+      };
+      mockPrisma.organization.findFirst.mockResolvedValue({
+        id: orgId,
+        code: 'TECHCORP',
+        name: 'TechCorp Solutions',
+      });
+      mockPrisma.employee.findFirst.mockResolvedValue({
+        id: empId,
+        employeeCode: 'TC-5001',
+        firstName: 'Neha',
+        lastName: 'Verma',
+        officialEmail: 'neha.v@techcorp.in',
+        mobileNumber: hrmsMobile,
+        organizationId: orgId,
+      });
+      mockPrisma.user.findFirst.mockResolvedValue(null);
+      return idempotencyStore;
+    };
+
+    it('verifies OTP, stores verified phone in KYCRecord, and reports MATCHED with Knit HRMS', async () => {
+      const store = setupPendingOtpScenario('+919820055555', '9820055555', 'org-match', 'emp-match');
+
+      await service.initiateEmployeeRegistration({
+        organizationCode: 'TECHCORP',
+        employeeCode: 'TC-5001',
+        officialEmail: 'neha.v@techcorp.in',
+        mobileNumber: '9820055555',
+      });
+
+      const saved = JSON.parse(store.get('reg-otp:org-match:emp-match').responseJson);
+
+      const res = await service.verifyRegistrationOtp(
+        {
+          organizationCode: 'TECHCORP',
+          employeeCode: 'TC-5001',
+          officialEmail: 'neha.v@techcorp.in',
+          mobileNumber: '9820055555',
+          otp: saved.otp,
+        },
+        '10.1.1.1',
+      );
+
+      expect(res.otpVerified).toBe(true);
+      expect(res.phoneVerified).toBe(true);
+      expect(res.hrmsMatchStatus).toBe('MATCHED');
+      expect(res.hrmsPhoneMatch).toBe(true);
+      expect(res.canCompleteRegistration).toBe(true);
+      expect(mockPrisma.kYCRecord.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          employeeId: 'emp-match',
+          documentType: 'MOBILE_WHATSAPP_OTP',
+          status: 'VERIFIED',
+          documentNumber: '+9198****55',
+        }),
+      });
+      expect(mockPrisma.auditEvent.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          action: 'REGISTRATION_PHONE_VERIFIED',
+          resourceType: 'EMPLOYEE_PHONE',
+          resourceId: 'emp-match',
+        }),
+      });
+    });
+
+    it('stores verified phone and blocks registration on Knit HRMS MISMATCH when strict matching is enabled', async () => {
+      const store = setupPendingOtpScenario('+919820055555', '9811122222', 'org-mismatch', 'emp-mismatch');
+
+      await service.initiateEmployeeRegistration({
+        organizationCode: 'TECHCORP',
+        employeeCode: 'TC-5001',
+        officialEmail: 'neha.v@techcorp.in',
+        mobileNumber: '9811122222',
+      });
+
+      const saved = JSON.parse(store.get('reg-otp:org-mismatch:emp-mismatch').responseJson);
+
+      const verifyRes = await service.verifyRegistrationOtp({
+        organizationCode: 'TECHCORP',
+        employeeCode: 'TC-5001',
+        officialEmail: 'neha.v@techcorp.in',
+        mobileNumber: '9811122222',
+        otp: saved.otp,
+      });
+
+      expect(verifyRes.phoneVerified).toBe(true);
+      expect(verifyRes.hrmsMatchStatus).toBe('MISMATCH');
+      expect(verifyRes.canCompleteRegistration).toBe(false);
+      expect(mockPrisma.auditEvent.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          action: 'REGISTRATION_PHONE_VERIFIED_HRMS_MISMATCH',
+        }),
+      });
+
+      await expect(
+        service.registerEmployee({
+          organizationCode: 'TECHCORP',
+          employeeCode: 'TC-5001',
+          officialEmail: 'neha.v@techcorp.in',
+          mobileNumber: '9811122222',
+          otp: saved.otp,
+          password: 'SecurePass@2026',
+          confirmPassword: 'SecurePass@2026',
+          consentTermsAccepted: true,
+          consentDataSharingAccepted: true,
+          consentCommunicationAccepted: true,
+        }),
+      ).rejects.toThrow(/does not match the mobile number in your Knit HRMS record/);
+    });
+
+    it('treats placeholder HRMS numbers as HRMS_MISSING and allows registration to complete', async () => {
+      const store = setupPendingOtpScenario('+919000000000', '9820044444', 'org-missing', 'emp-missing');
+      mockPrisma.user.create.mockResolvedValue({
+        id: 'user-new-1',
+        email: 'neha.v@techcorp.in',
+        fullName: 'Neha Verma',
+        phoneNumber: '+919820044444',
+        role: 'EMPLOYEE',
+        organizationId: 'org-missing',
+        employeeId: 'emp-missing',
+      });
+
+      await service.initiateEmployeeRegistration({
+        organizationCode: 'TECHCORP',
+        employeeCode: 'TC-5001',
+        officialEmail: 'neha.v@techcorp.in',
+        mobileNumber: '9820044444',
+      });
+
+      const saved = JSON.parse(store.get('reg-otp:org-missing:emp-missing').responseJson);
+
+      const regRes = await service.registerEmployee({
+        organizationCode: 'TECHCORP',
+        employeeCode: 'TC-5001',
+        officialEmail: 'neha.v@techcorp.in',
+        mobileNumber: '9820044444',
+        otp: saved.otp,
+        password: 'SecurePass@2026',
+        confirmPassword: 'SecurePass@2026',
+        consentTermsAccepted: true,
+        consentDataSharingAccepted: true,
+        consentCommunicationAccepted: true,
+      });
+
+      expect(regRes.user.phoneNumber).toBe('+919820044444');
+      expect(regRes.user.phoneVerified).toBe(true);
+      expect(regRes.user.hrmsMatchStatus).toBe('HRMS_MISSING');
+      expect(mockPrisma.kYCRecord.create).toHaveBeenCalledTimes(1);
+    });
+
+    it('rejects demo OTP 123456 when Gupshup live mode is enabled', async () => {
+      mockNotifications.isWhatsappLiveMode = true;
+      setupPendingOtpScenario('+919820055555', '9820055555', 'org-live', 'emp-live');
+
+      const initRes = await service.initiateEmployeeRegistration({
+        organizationCode: 'TECHCORP',
+        employeeCode: 'TC-5001',
+        officialEmail: 'neha.v@techcorp.in',
+        mobileNumber: '9820055555',
+      });
+
+      expect(initRes.demoOtpHint).toBeUndefined();
+
+      await expect(
+        service.verifyRegistrationOtp({
+          organizationCode: 'TECHCORP',
+          employeeCode: 'TC-5001',
+          officialEmail: 'neha.v@techcorp.in',
+          mobileNumber: '9820055555',
+          otp: '123456',
+        }),
+      ).rejects.toThrow(/Invalid registration OTP/);
     });
   });
 

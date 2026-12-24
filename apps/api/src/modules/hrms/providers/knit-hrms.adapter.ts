@@ -377,8 +377,19 @@ export class KnitHrmsAdapter {
     const firstName = String(profile.firstName || nameParts[0] || 'Employee').trim();
     const lastName = String(profile.lastName || nameParts.slice(1).join(' ') || '-').trim();
 
+    const phoneListEntry = Array.isArray(contact.phoneNumbers) && contact.phoneNumbers.length > 0
+      ? contact.phoneNumbers[0]?.phoneNumber || contact.phoneNumbers[0]?.number
+      : undefined;
     const mobileNumber = String(
-      contact.mobileNumber || contact.phoneNumber || profile.phone || '+919000000000',
+      contact.mobileNumber ||
+        contact.phoneNumber ||
+        contact.mobile ||
+        contact.personalPhone ||
+        contact.workPhone ||
+        phoneListEntry ||
+        profile.mobileNumber ||
+        profile.phone ||
+        '+919000000000',
     ).trim();
 
     const rawStatus = String(profile.employmentStatus || profile.status || 'CONFIRMED')

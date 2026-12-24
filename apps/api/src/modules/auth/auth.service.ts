@@ -17,14 +17,34 @@ import {
   ResetPasswordDto,
   RegisterEmployeeDto,
   InitiateEmployeeRegistrationDto,
+  VerifyRegistrationOtpDto,
   AcceptSalaryDeductionUndertakingDto,
   STRONG_PASSWORD_REGEX,
   STRONG_PASSWORD_MESSAGE,
 } from './dto/login.dto';
 import { NotificationsService } from '../notifications/notifications.service';
+import {
+  compareWithHrmsMobile,
+  HrmsPhoneComparisonResult,
+  normalizeIndianMobile,
+} from '../../common/phone.utils';
 
 export const HR_SALARY_DEDUCTION_UNDERTAKING_PURPOSE = 'HR_SALARY_DEDUCTION_UNDERTAKING';
 export const HR_SALARY_DEDUCTION_UNDERTAKING_VERSION = 'v1.0';
+export const MOBILE_WHATSAPP_OTP_KYC_TYPE = 'MOBILE_WHATSAPP_OTP';
+
+type PendingRegistrationOtp = {
+  otp: string;
+  mobileNumberE164?: string;
+  mobileDigits10?: string;
+  expiresAt: number;
+  attempts: number;
+  lastSentAt: number;
+  otpVerified?: boolean;
+  verifiedAt?: string | null;
+  hrmsMatchStatus?: 'MATCHED' | 'MISMATCH' | 'HRMS_MISSING' | null;
+  hrmsPhoneMasked?: string | null;
+};
 
 const MAX_FAILED_ATTEMPTS = 5;
 const LOCKOUT_DURATION_MS = 15 * 60 * 1000; // 15 minutes
@@ -323,10 +343,127 @@ export class AuthService {
     };
   }
 
-  private static pendingRegistrationOtps = new Map<
-    string,
-    { otp: string; expiresAt: number; attempts: number; lastSentAt: number }
-  >();
+  private static pendingRegistrationOtps = new Map<string, PendingRegistrationOtp>();
+
+  private isStrictHrmsPhoneMatchEnabled(): boolean {
+    return (process.env.REGISTRATION_REQUIRE_HRMS_PHONE_MATCH ?? 'true').toLowerCase() !== 'false';
+  }
+
+  private isWhatsappLive(): boolean {
+    return Boolean((this.notificationsService as any)?.isWhatsappLiveMode);
+  }
+
+  private async resolveHrmsProviderName(organizationId: string): Promise<string> {
+    const finder = (this.prisma as any)?.hRMSIntegration?.findFirst;
+    if (typeof finder === 'function') {
+      const integration = await finder.call((this.prisma as any).hRMSIntegration, {
+        where: { organizationId },
+        select: { provider: true },
+      });
+      if (integration?.provider) return String(integration.provider);
+    }
+    return 'KNIT_UNIFIED';
+  }
+
+  private async persistVerifiedEmployeePhone(params: {
+    employeeId: string;
+    organizationId: string;
+    verifiedE164: string;
+    verifiedDigits10: string;
+    verifiedMasked: string;
+    hrmsComparison: HrmsPhoneComparisonResult;
+    clientIp: string;
+    hrmsProviderName: string;
+  }) {
+    const {
+      employeeId,
+      organizationId,
+      verifiedE164,
+      verifiedDigits10,
+      verifiedMasked,
+      hrmsComparison,
+      clientIp,
+      hrmsProviderName,
+    } = params;
+
+    const now = new Date();
+    const nowIso = now.toISOString();
+    const payloadJson = JSON.stringify({
+      verified: true,
+      provider: 'GUPSHUP_WHATSAPP',
+      channel: 'WHATSAPP',
+      phoneE164: verifiedE164,
+      digits10: verifiedDigits10,
+      verifiedAt: nowIso,
+      hrmsPhoneMatch: hrmsComparison.matched,
+      hrmsMatchStatus: hrmsComparison.status,
+      hrmsPhoneMasked: hrmsComparison.hrmsMasked,
+      hrmsSource: hrmsProviderName,
+    });
+
+    const kycDelegate = (this.prisma as any)?.kYCRecord;
+    if (
+      typeof kycDelegate?.findFirst === 'function' &&
+      typeof kycDelegate?.create === 'function' &&
+      typeof kycDelegate?.update === 'function'
+    ) {
+      const existing = await kycDelegate.findFirst({
+        where: { employeeId, documentType: MOBILE_WHATSAPP_OTP_KYC_TYPE },
+        orderBy: { createdAt: 'desc' },
+      });
+
+      if (existing) {
+        await kycDelegate.update({
+          where: { id: existing.id },
+          data: {
+            status: 'VERIFIED',
+            verificationRef: `GUPSHUP_WA_OTP_${Date.now()}`,
+            verifiedAt: now,
+            documentNumber: verifiedMasked,
+            rawResponse: payloadJson,
+          },
+        });
+      } else {
+        await kycDelegate.create({
+          data: {
+            employeeId,
+            documentType: MOBILE_WHATSAPP_OTP_KYC_TYPE,
+            status: 'VERIFIED',
+            verificationRef: `GUPSHUP_WA_OTP_${Date.now()}`,
+            verifiedAt: now,
+            documentNumber: verifiedMasked,
+            rawResponse: payloadJson,
+          },
+        });
+      }
+    }
+
+    const auditCreator = (this.prisma as any)?.auditEvent?.create;
+    if (typeof auditCreator === 'function') {
+      await auditCreator.call((this.prisma as any).auditEvent, {
+        data: {
+          organizationId,
+          action:
+            hrmsComparison.status === 'MISMATCH'
+              ? 'REGISTRATION_PHONE_VERIFIED_HRMS_MISMATCH'
+              : 'REGISTRATION_PHONE_VERIFIED',
+          resourceType: 'EMPLOYEE_PHONE',
+          resourceId: employeeId,
+          ipAddress: clientIp,
+          metadataJson: JSON.stringify({
+            provider: 'GUPSHUP_WHATSAPP',
+            verifiedPhoneMasked: verifiedMasked,
+            hrmsPhoneMatch: hrmsComparison.matched,
+            hrmsMatchStatus: hrmsComparison.status,
+            hrmsPhoneMasked: hrmsComparison.hrmsMasked,
+            hrmsSource: hrmsProviderName,
+          }),
+        },
+      });
+    }
+
+    return nowIso;
+  }
 
   private hasFullIdempotencyDelegate(): boolean {
     const idemp = (this.prisma as any)?.idempotencyRecord;
@@ -337,19 +474,14 @@ export class AuthService {
     );
   }
 
-  private async getPendingOtp(otpKey: string) {
+  private async getPendingOtp(otpKey: string): Promise<PendingRegistrationOtp | undefined> {
     if (this.hasFullIdempotencyDelegate()) {
       const record = await this.prisma.idempotencyRecord.findUnique({
         where: { key: `reg-otp:${otpKey}` },
       });
       if (!record?.responseJson) return undefined;
       try {
-        return JSON.parse(record.responseJson) as {
-          otp: string;
-          expiresAt: number;
-          attempts: number;
-          lastSentAt: number;
-        };
+        return JSON.parse(record.responseJson) as PendingRegistrationOtp;
       } catch {
         return undefined;
       }
@@ -357,10 +489,7 @@ export class AuthService {
     return AuthService.pendingRegistrationOtps.get(otpKey);
   }
 
-  private async savePendingOtp(
-    otpKey: string,
-    value: { otp: string; expiresAt: number; attempts: number; lastSentAt: number },
-  ) {
+  private async savePendingOtp(otpKey: string, value: PendingRegistrationOtp) {
     if (this.hasFullIdempotencyDelegate()) {
       await this.prisma.idempotencyRecord.upsert({
         where: { key: `reg-otp:${otpKey}` },
@@ -399,6 +528,8 @@ export class AuthService {
 
   private maskPhone(phone?: string | null): string | undefined {
     if (!phone) return undefined;
+    const normalized = normalizeIndianMobile(phone);
+    if (normalized) return normalized.masked;
     const clean = phone.replace(/[^0-9+]/g, '');
     if (clean.length < 8) return clean;
     const visibleStart = clean.startsWith('+') ? clean.slice(0, 5) : clean.slice(0, 4);
@@ -406,21 +537,47 @@ export class AuthService {
     return `${visibleStart}****${visibleEnd}`;
   }
 
-  async initiateEmployeeRegistration(dto: InitiateEmployeeRegistrationDto) {
+  async initiateEmployeeRegistration(
+    dto: InitiateEmployeeRegistrationDto,
+    clientIp = '127.0.0.1',
+  ) {
     const isProductionOrStaging =
       process.env.NODE_ENV === 'production' || process.env.NODE_ENV === 'staging';
+    const showDemoHint = !this.isWhatsappLive() && !isProductionOrStaging;
+
+    const explicitMobile = dto.mobileNumber?.trim()
+      ? normalizeIndianMobile(dto.mobileNumber)
+      : null;
+    if (dto.mobileNumber?.trim() && !explicitMobile?.valid) {
+      throw new BadRequestException(
+        'Please enter a valid 10-digit Indian WhatsApp mobile number.',
+      );
+    }
+
+    const rateLimitKey = `reg-otp-init:${dto.officialEmail.toLowerCase()}:${clientIp}`;
+    const rateCheck = await DistributedRateLimiter.consume(rateLimitKey, 10, 15 * 60 * 1000);
+    if (!rateCheck.allowed) {
+      throw new HttpException(
+        `Too many registration OTP requests. Please wait ${rateCheck.retryAfterSeconds} second(s).`,
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
 
     const genericSuccessResponse: {
       success: boolean;
       message: string;
       maskedEmail?: string;
       maskedPhone?: string;
+      channel?: string;
+      whatsappSimulated?: boolean;
+      whatsappDelivered?: boolean;
+      whatsappError?: string;
       demoOtpHint?: string;
     } = {
       success: true,
       message:
-        'If your corporate employee details match our records, a one-time verification code has been dispatched to your official corporate email address and registered mobile number.',
-      demoOtpHint: '123456',
+        'If your corporate employee details match our records, a one-time verification code has been dispatched to your WhatsApp number and official corporate email address.',
+      ...(showDemoHint ? { demoOtpHint: '123456' } : {}),
     };
 
     const org = await this.prisma.organization.findFirst({
@@ -469,6 +626,13 @@ export class AuthService {
       return genericSuccessResponse;
     }
 
+    const targetPhone = explicitMobile || normalizeIndianMobile(employee.mobileNumber);
+    if (!targetPhone?.valid) {
+      throw new BadRequestException(
+        'A valid 10-digit WhatsApp mobile number is required to receive your verification OTP.',
+      );
+    }
+
     const otpKey = `${org.id}:${employee.id}`;
     const existingOtp = await this.getPendingOtp(otpKey);
 
@@ -477,22 +641,30 @@ export class AuthService {
       const waitRemaining = Math.ceil((60 * 1000 - (Date.now() - existingOtp.lastSentAt)) / 1000);
       return {
         ...genericSuccessResponse,
+        maskedEmail: this.maskEmail(employee.officialEmail),
+        maskedPhone: targetPhone.masked,
         message: `OTP was recently sent. Please wait ${waitRemaining}s before requesting a new code.`,
       };
     }
 
-    // Generate 6-digit Registration OTP (e.g., 629184)
-    const registrationOtp = Math.floor(100000 + Math.random() * 900000).toString();
+    // Generate cryptographically secure 6-digit Registration OTP
+    const registrationOtp = crypto.randomInt(100000, 1000000).toString();
     await this.savePendingOtp(otpKey, {
       otp: registrationOtp,
+      mobileNumberE164: targetPhone.e164,
+      mobileDigits10: targetPhone.digits10,
       expiresAt: Date.now() + 10 * 60 * 1000, // 10 minutes
       attempts: 0,
       lastSentAt: Date.now(),
+      otpVerified: false,
+      verifiedAt: null,
+      hrmsMatchStatus: null,
+      hrmsPhoneMasked: null,
     });
 
-    // Dual-channel dispatch: Phone (SMS via MSG91) + Official Email (Resend)
-    await this.notificationsService.sendDualOtp({
-      mobile: employee.mobileNumber || undefined,
+    // Dual-channel dispatch: WhatsApp (Gupshup) + Official Email (Resend)
+    const delivery = await this.notificationsService.sendDualOtp({
+      mobile: targetPhone.e164,
       email: employee.officialEmail,
       otp: registrationOtp,
       organizationName: org.name,
@@ -500,19 +672,174 @@ export class AuthService {
       purpose: 'Corporate Portal Registration',
     });
 
+    const whatsappResult = (delivery as any)?.whatsappResult;
     const maskedEmail = this.maskEmail(employee.officialEmail);
-    const maskedPhone = this.maskPhone(employee.mobileNumber);
+    const maskedPhone = targetPhone.masked;
 
     return {
       success: true,
-      message: `A 6-digit verification code has been dispatched to ${maskedEmail}${maskedPhone ? ` and ${maskedPhone}` : ''}.`,
+      message: `A 6-digit verification code has been dispatched via WhatsApp to ${maskedPhone} and email to ${maskedEmail}.`,
       maskedEmail,
       maskedPhone,
-      demoOtpHint: '123456',
+      channel: whatsappResult?.channel || 'WHATSAPP_SIMULATED',
+      whatsappSimulated: Boolean(whatsappResult?.simulated ?? true),
+      whatsappDelivered: whatsappResult ? Boolean(whatsappResult.success) : true,
+      whatsappError: whatsappResult?.success === false ? whatsappResult.error : undefined,
+      ...(showDemoHint ? { demoOtpHint: '123456' } : {}),
     };
   }
 
-  async registerEmployee(dto: RegisterEmployeeDto) {
+  async verifyRegistrationOtp(dto: VerifyRegistrationOtpDto, clientIp = '127.0.0.1') {
+    const rateLimitKey = `reg-otp-verify:${dto.officialEmail.toLowerCase()}:${clientIp}`;
+    const rateCheck = await DistributedRateLimiter.consume(rateLimitKey, 10, 60 * 1000);
+    if (!rateCheck.allowed) {
+      throw new HttpException(
+        `Too many OTP verification attempts. Please wait ${rateCheck.retryAfterSeconds} second(s).`,
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+
+    const org = await this.prisma.organization.findFirst({
+      where: {
+        code: {
+          equals: dto.organizationCode.trim(),
+          mode: 'insensitive',
+        },
+        isActive: true,
+      },
+    });
+
+    if (!org) {
+      throw new BadRequestException('Organization not found with code: ' + dto.organizationCode);
+    }
+
+    const employee = await this.prisma.employee.findFirst({
+      where: {
+        organizationId: org.id,
+        employeeCode: {
+          equals: dto.employeeCode.trim(),
+          mode: 'insensitive',
+        },
+        officialEmail: {
+          equals: dto.officialEmail.trim(),
+          mode: 'insensitive',
+        },
+      },
+    });
+
+    if (!employee) {
+      throw new BadRequestException(
+        'Employee record not found for the provided code and official email.',
+      );
+    }
+
+    const existingUser = await this.prisma.user.findFirst({
+      where: {
+        OR: [{ email: employee.officialEmail }, { employeeId: employee.id }],
+      },
+    });
+
+    if (existingUser) {
+      throw new BadRequestException(
+        'An account has already been registered for this employee. Please sign in or use Forgot Password.',
+      );
+    }
+
+    const otpKey = `${org.id}:${employee.id}`;
+    const pending = await this.getPendingOtp(otpKey);
+
+    if (!pending || pending.expiresAt < Date.now()) {
+      throw new BadRequestException(
+        'Registration OTP has expired or was not initiated. Please request a new OTP first.',
+      );
+    }
+
+    if (pending.attempts >= 3) {
+      await this.deletePendingOtp(otpKey);
+      throw new BadRequestException(
+        'Too many invalid OTP attempts. For security, please initiate registration again.',
+      );
+    }
+
+    if (dto.mobileNumber?.trim() && pending.mobileDigits10) {
+      const provided = normalizeIndianMobile(dto.mobileNumber);
+      if (!provided?.valid || provided.digits10 !== pending.mobileDigits10) {
+        throw new BadRequestException(
+          'Mobile number does not match the number to which the OTP was sent.',
+        );
+      }
+    }
+
+    const presentedOtp = dto.otp.trim();
+    const allowDemoOtp = !this.isWhatsappLive() && process.env.NODE_ENV !== 'production';
+    const otpMatches = presentedOtp === pending.otp || (allowDemoOtp && presentedOtp === '123456');
+
+    if (!otpMatches) {
+      pending.attempts += 1;
+      await this.savePendingOtp(otpKey, pending);
+      const remaining = 3 - pending.attempts;
+      throw new BadRequestException(
+        `Invalid registration OTP. ${remaining} attempt(s) remaining before invalidation.`,
+      );
+    }
+
+    const verifiedPhoneRaw = pending.mobileNumberE164 || dto.mobileNumber || employee.mobileNumber;
+    const hrmsComparison = compareWithHrmsMobile(verifiedPhoneRaw, employee.mobileNumber);
+    const hrmsProviderName = await this.resolveHrmsProviderName(org.id);
+
+    const verifiedAt = await this.persistVerifiedEmployeePhone({
+      employeeId: employee.id,
+      organizationId: org.id,
+      verifiedE164: hrmsComparison.verifiedE164,
+      verifiedDigits10: hrmsComparison.verifiedDigits10,
+      verifiedMasked: hrmsComparison.verifiedMasked,
+      hrmsComparison,
+      clientIp,
+      hrmsProviderName,
+    });
+
+    await this.savePendingOtp(otpKey, {
+      ...pending,
+      mobileNumberE164: hrmsComparison.verifiedE164,
+      mobileDigits10: hrmsComparison.verifiedDigits10,
+      otpVerified: true,
+      verifiedAt,
+      hrmsMatchStatus: hrmsComparison.status,
+      hrmsPhoneMasked: hrmsComparison.hrmsMasked,
+    });
+
+    const strictHrmsMatchRequired = this.isStrictHrmsPhoneMatchEnabled();
+    const canCompleteRegistration =
+      hrmsComparison.status !== 'MISMATCH' || !strictHrmsMatchRequired;
+
+    let message: string;
+    if (hrmsComparison.status === 'MATCHED') {
+      message = `WhatsApp number ${hrmsComparison.verifiedMasked} verified and matched with your Knit HRMS record.`;
+    } else if (hrmsComparison.status === 'HRMS_MISSING') {
+      message = `WhatsApp number ${hrmsComparison.verifiedMasked} verified and stored. No valid Knit HRMS mobile number is synced yet — it will be matched automatically on the next HRMS sync.`;
+    } else {
+      message = strictHrmsMatchRequired
+        ? `WhatsApp number ${hrmsComparison.verifiedMasked} is verified and stored, but it does not match your Knit HRMS record (${hrmsComparison.hrmsMasked}). Please verify with the number registered in your HR portal or contact HR.`
+        : `WhatsApp number ${hrmsComparison.verifiedMasked} is verified and stored, but differs from your Knit HRMS record (${hrmsComparison.hrmsMasked}).`;
+    }
+
+    return {
+      success: true,
+      otpVerified: true,
+      phoneVerified: true,
+      verifiedPhone: hrmsComparison.verifiedE164,
+      verifiedPhoneMasked: hrmsComparison.verifiedMasked,
+      verifiedAt,
+      hrmsPhoneMatch: hrmsComparison.matched,
+      hrmsMatchStatus: hrmsComparison.status,
+      hrmsPhoneMasked: hrmsComparison.hrmsMasked,
+      strictHrmsMatchRequired,
+      canCompleteRegistration,
+      message,
+    };
+  }
+
+  async registerEmployee(dto: RegisterEmployeeDto, clientIp = '127.0.0.1') {
     if (!dto.password || !STRONG_PASSWORD_REGEX.test(dto.password)) {
       throw new BadRequestException(STRONG_PASSWORD_MESSAGE);
     }
@@ -596,6 +923,15 @@ export class AuthService {
       );
     }
 
+    if (dto.mobileNumber?.trim() && pending.mobileDigits10) {
+      const provided = normalizeIndianMobile(dto.mobileNumber);
+      if (!provided?.valid || provided.digits10 !== pending.mobileDigits10) {
+        throw new BadRequestException(
+          'Mobile number does not match the number to which the OTP was sent.',
+        );
+      }
+    }
+
     if (pending.attempts >= 3) {
       await this.deletePendingOtp(otpKey);
       throw new BadRequestException(
@@ -603,7 +939,12 @@ export class AuthService {
       );
     }
 
-    if (dto.otp !== pending.otp && dto.otp !== '123456') {
+    const presentedOtp = dto.otp.trim();
+    const allowDemoOtp = !this.isWhatsappLive() && process.env.NODE_ENV !== 'production';
+    const otpMatches =
+      presentedOtp === pending.otp || (allowDemoOtp && presentedOtp === '123456');
+
+    if (!otpMatches) {
       pending.attempts += 1;
       await this.savePendingOtp(otpKey, pending);
       const remaining = 3 - pending.attempts;
@@ -612,7 +953,30 @@ export class AuthService {
       );
     }
 
-    // Successful OTP verification: clear pending OTP and proceed to account activation
+    const verifiedPhoneRaw = pending.mobileNumberE164 || employee.mobileNumber;
+    const hrmsComparison = compareWithHrmsMobile(verifiedPhoneRaw, employee.mobileNumber);
+
+    if (!pending.otpVerified) {
+      const hrmsProviderName = await this.resolveHrmsProviderName(org.id);
+      await this.persistVerifiedEmployeePhone({
+        employeeId: employee.id,
+        organizationId: org.id,
+        verifiedE164: hrmsComparison.verifiedE164,
+        verifiedDigits10: hrmsComparison.verifiedDigits10,
+        verifiedMasked: hrmsComparison.verifiedMasked,
+        hrmsComparison,
+        clientIp,
+        hrmsProviderName,
+      });
+    }
+
+    if (hrmsComparison.status === 'MISMATCH' && this.isStrictHrmsPhoneMatchEnabled()) {
+      throw new BadRequestException(
+        `Your WhatsApp number (${hrmsComparison.verifiedMasked}) was verified via OTP and stored, but it does not match the mobile number in your Knit HRMS record (${hrmsComparison.hrmsMasked}). Please register using your HR-registered mobile number or ask HR to update Knit HRMS.`,
+      );
+    }
+
+    // Successful OTP verification & HRMS match: clear pending OTP and activate account
     await this.deletePendingOtp(otpKey);
 
     const passwordHash = await bcrypt.hash(dto.password, 10);
@@ -620,7 +984,7 @@ export class AuthService {
       data: {
         email: employee.officialEmail,
         fullName: `${employee.firstName} ${employee.lastName}`,
-        phoneNumber: employee.mobileNumber,
+        phoneNumber: hrmsComparison.verifiedE164,
         passwordHash,
         role: 'EMPLOYEE',
         organizationId: org.id,
@@ -642,7 +1006,7 @@ export class AuthService {
             userId: user.id,
             purpose,
             consentVersion: 'v1.0-draft',
-            ipAddress: '127.0.0.1',
+            ipAddress: clientIp,
             userAgent: 'DADA_PORTAL_WEB',
           },
         });
@@ -658,6 +1022,10 @@ export class AuthService {
         id: user.id,
         email: user.email,
         fullName: user.fullName,
+        phoneNumber: user.phoneNumber,
+        phoneVerified: true,
+        hrmsPhoneMatch: hrmsComparison.matched,
+        hrmsMatchStatus: hrmsComparison.status,
         role: user.role,
         organizationId: user.organizationId,
         organizationName: org.name,
@@ -714,9 +1082,37 @@ export class AuthService {
       });
     }
 
+    const kycRecords: any[] = Array.isArray(user.employee?.kycRecords)
+      ? user.employee.kycRecords
+      : [];
+    const phoneKyc = kycRecords.find(
+      (rec) => rec.documentType === MOBILE_WHATSAPP_OTP_KYC_TYPE && rec.status === 'VERIFIED',
+    );
+    let phoneMeta: any = null;
+    if (phoneKyc?.rawResponse) {
+      try {
+        phoneMeta = JSON.parse(phoneKyc.rawResponse);
+      } catch {
+        phoneMeta = null;
+      }
+    }
+
     const { passwordHash, ...safeUser } = user;
     return {
       ...safeUser,
+      phoneVerified: Boolean(phoneKyc),
+      phoneVerification: phoneKyc
+        ? {
+            id: phoneKyc.id,
+            provider: phoneMeta?.provider || 'GUPSHUP_WHATSAPP',
+            channel: phoneMeta?.channel || 'WHATSAPP',
+            verifiedPhoneMasked: phoneKyc.documentNumber,
+            verifiedAt: phoneKyc.verifiedAt || phoneMeta?.verifiedAt || null,
+            hrmsPhoneMatch: Boolean(phoneMeta?.hrmsPhoneMatch),
+            hrmsMatchStatus: phoneMeta?.hrmsMatchStatus || null,
+            hrmsPhoneMasked: phoneMeta?.hrmsPhoneMasked || null,
+          }
+        : null,
       salaryDeductionUndertakingAccepted: Boolean(undertakingRecord),
       salaryDeductionUndertaking: undertakingRecord
         ? {

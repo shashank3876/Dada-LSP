@@ -1,11 +1,16 @@
 import { NotificationsService } from './notifications.service';
 
-describe('NotificationsService - Dual OTP (MSG91 SMS + Resend Email)', () => {
+describe('NotificationsService - Dual OTP (Gupshup WhatsApp + Resend Email)', () => {
   let service: NotificationsService;
   const originalFetch = global.fetch;
 
   beforeEach(() => {
-    delete process.env.MSG91_AUTH_KEY;
+    delete process.env.GUPSHUP_MODE;
+    delete process.env.GUPSHUP_API_KEY;
+    delete process.env.GUPSHUP_APP_NAME;
+    delete process.env.GUPSHUP_SOURCE_NUMBER;
+    delete process.env.GUPSHUP_OTP_TEMPLATE_ID;
+    delete process.env.GUPSHUP_AUTO_OPT_IN;
     delete process.env.RESEND_API_KEY;
     service = new NotificationsService();
   });
@@ -14,77 +19,154 @@ describe('NotificationsService - Dual OTP (MSG91 SMS + Resend Email)', () => {
     global.fetch = originalFetch;
   });
 
-  describe('Phone / SMS OTP (MSG91)', () => {
-    it('operates in simulation mode when MSG91_AUTH_KEY is not configured', async () => {
-      const result = await service.sendPhoneOtp('+919876543210', '482910', {
+  describe('WhatsApp OTP (Gupshup)', () => {
+    it('operates in simulation mode when GUPSHUP_API_KEY is not configured', async () => {
+      const result = await service.sendWhatsappOtp('+919876543210', '482910', {
         organizationName: 'TechCorp Solutions',
         purpose: 'Corporate Portal Registration',
       });
 
       expect(result.success).toBe(true);
       expect(result.simulated).toBe(true);
-      expect(result.channel).toBe('SMS_SIMULATED');
+      expect(result.channel).toBe('WHATSAPP_SIMULATED');
       expect(result.recipient).toBe('+919876543210');
-      expect(result.messageId).toMatch(/^msg91_sim_/);
+      expect(result.messageId).toMatch(/^gupshup_sim_/);
     });
 
-    it('formats 10-digit Indian mobile numbers with 91 prefix in simulation mode', async () => {
+    it('formats 10-digit Indian mobile numbers with +91 prefix in simulation mode', async () => {
       const result = await service.sendPhoneOtp('9876543210', '123456');
 
       expect(result.success).toBe(true);
+      expect(result.channel).toBe('WHATSAPP_SIMULATED');
       expect(result.recipient).toBe('+919876543210');
     });
 
-    it('dispatches to MSG91 SendOTP v5 API when MSG91_AUTH_KEY is present', async () => {
-      process.env.MSG91_AUTH_KEY = 'test_msg91_auth_key';
-      const liveService = new NotificationsService();
+    it('dispatches auto opt-in and template OTP via Gupshup Template API in live mode', async () => {
+      process.env.GUPSHUP_MODE = 'live';
+      process.env.GUPSHUP_API_KEY = 'gup_live_key_123';
+      process.env.GUPSHUP_APP_NAME = 'MintBridgeApp';
+      process.env.GUPSHUP_SOURCE_NUMBER = '917834811114';
+      process.env.GUPSHUP_OTP_TEMPLATE_ID = 'tmpl-otp-001';
 
-      global.fetch = jest.fn().mockResolvedValue({
-        ok: true,
-        json: jest.fn().mockResolvedValue({
-          message: 'OTP sent successfully',
-          type: 'success',
-          request_id: 'msg91_req_8923712',
-        }),
-      } as any);
+      global.fetch = jest
+        .fn()
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 202,
+          text: jest.fn().mockResolvedValue('ok'),
+        } as any)
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 202,
+          json: jest.fn().mockResolvedValue({
+            status: 'submitted',
+            messageId: 'gupshup_msg_8923712',
+          }),
+        } as any);
 
-      const result = await liveService.sendPhoneOtp('9876543210', '654321', {
+      const result = await service.sendWhatsappOtp('9876543210', '654321', {
         organizationName: 'Acme Corp',
       });
 
       expect(result.success).toBe(true);
       expect(result.simulated).toBe(false);
-      expect(result.channel).toBe('SMS');
-      expect(result.messageId).toBe('msg91_req_8923712');
-      expect(global.fetch).toHaveBeenCalledWith(
-        'https://api.msg91.com/api/v5/otp',
+      expect(result.channel).toBe('WHATSAPP');
+      expect(result.messageId).toBe('gupshup_msg_8923712');
+
+      expect(global.fetch).toHaveBeenNthCalledWith(
+        1,
+        'https://api.gupshup.io/sm/api/v1/app/opt/in/MintBridgeApp',
         expect.objectContaining({
           method: 'POST',
           headers: expect.objectContaining({
-            authkey: 'test_msg91_auth_key',
+            apikey: 'gup_live_key_123',
+            'Content-Type': 'application/x-www-form-urlencoded',
           }),
+        }),
+      );
+
+      expect(global.fetch).toHaveBeenNthCalledWith(
+        2,
+        'https://api.gupshup.io/wa/api/v1/template/msg',
+        expect.objectContaining({
+          method: 'POST',
+          headers: expect.objectContaining({
+            apikey: 'gup_live_key_123',
+            'Content-Type': 'application/x-www-form-urlencoded',
+          }),
+          body: expect.stringContaining('tmpl-otp-001'),
         }),
       );
     });
 
-    it('gracefully handles MSG91 network or upstream API error', async () => {
-      process.env.MSG91_AUTH_KEY = 'test_msg91_auth_key';
-      const liveService = new NotificationsService();
+    it('falls back to Gupshup session text endpoint when GUPSHUP_OTP_TEMPLATE_ID is blank', async () => {
+      process.env.GUPSHUP_MODE = 'live';
+      process.env.GUPSHUP_API_KEY = 'gup_sandbox_key';
+      process.env.GUPSHUP_APP_NAME = 'MintBridgeSandbox';
+      process.env.GUPSHUP_SOURCE_NUMBER = '917834811114';
+      process.env.GUPSHUP_AUTO_OPT_IN = 'false';
+
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        status: 202,
+        json: jest.fn().mockResolvedValue({
+          status: 'submitted',
+          messageId: 'gupshup_session_123',
+        }),
+      } as any);
+
+      const result = await service.sendWhatsappOtp('9876543210', '778899', {
+        organizationName: 'TechCorp',
+        purpose: 'Registration',
+      });
+
+      expect(result.success).toBe(true);
+      expect(result.channel).toBe('WHATSAPP');
+      expect(result.messageId).toBe('gupshup_session_123');
+      expect(global.fetch).toHaveBeenCalledTimes(1);
+      expect(global.fetch).toHaveBeenCalledWith(
+        'https://api.gupshup.io/sm/api/v1/msg',
+        expect.objectContaining({
+          method: 'POST',
+          body: expect.stringContaining('778899'),
+        }),
+      );
+    });
+
+    it('returns failure cleanly when GUPSHUP_SOURCE_NUMBER is missing in live mode', async () => {
+      process.env.GUPSHUP_MODE = 'live';
+      process.env.GUPSHUP_API_KEY = 'gup_live_key_123';
+
+      const result = await service.sendWhatsappOtp('9876543210', '654321');
+      expect(result.success).toBe(false);
+      expect(result.simulated).toBe(false);
+      expect(result.channel).toBe('WHATSAPP');
+      expect(result.error).toContain('GUPSHUP_SOURCE_NUMBER');
+    });
+
+    it('gracefully handles Gupshup upstream API error', async () => {
+      process.env.GUPSHUP_MODE = 'live';
+      process.env.GUPSHUP_API_KEY = 'bad_key';
+      process.env.GUPSHUP_APP_NAME = 'MintBridgeApp';
+      process.env.GUPSHUP_SOURCE_NUMBER = '917834811114';
+      process.env.GUPSHUP_OTP_TEMPLATE_ID = 'tmpl-otp-001';
+      process.env.GUPSHUP_AUTO_OPT_IN = 'false';
 
       global.fetch = jest.fn().mockResolvedValue({
         ok: false,
         status: 401,
         json: jest.fn().mockResolvedValue({
-          message: 'Invalid Auth Key',
-          type: 'error',
+          status: 'error',
+          message: 'Portal user not found',
         }),
       } as any);
 
-      const result = await liveService.sendPhoneOtp('9876543210', '654321');
+      const result = await service.sendWhatsappOtp('9876543210', '654321');
 
       expect(result.success).toBe(false);
       expect(result.simulated).toBe(false);
-      expect(result.error).toContain('Invalid Auth Key');
+      expect(result.channel).toBe('WHATSAPP');
+      expect(result.error).toContain('Portal user not found');
     });
   });
 
@@ -154,7 +236,7 @@ describe('NotificationsService - Dual OTP (MSG91 SMS + Resend Email)', () => {
   });
 
   describe('Dual OTP Dispatch', () => {
-    it('dispatches both phone and email OTP concurrently', async () => {
+    it('dispatches both WhatsApp and email OTP concurrently', async () => {
       const result = await service.sendDualOtp({
         mobile: '+919876543210',
         email: 'employee@techcorp.in',
@@ -168,9 +250,10 @@ describe('NotificationsService - Dual OTP (MSG91 SMS + Resend Email)', () => {
       expect(result.emailResult.success).toBe(true);
       expect(result.emailResult.simulated).toBe(true);
 
-      expect(result.smsResult).toBeDefined();
-      expect(result.smsResult?.success).toBe(true);
-      expect(result.smsResult?.simulated).toBe(true);
+      expect(result.whatsappResult).toBeDefined();
+      expect(result.whatsappResult?.success).toBe(true);
+      expect(result.whatsappResult?.channel).toBe('WHATSAPP_SIMULATED');
+      expect(result.whatsappResult?.simulated).toBe(true);
     });
 
     it('handles dual OTP when mobile is not provided (email only)', async () => {
@@ -182,7 +265,7 @@ describe('NotificationsService - Dual OTP (MSG91 SMS + Resend Email)', () => {
       });
 
       expect(result.emailResult.success).toBe(true);
-      expect(result.smsResult).toBeUndefined();
+      expect(result.whatsappResult).toBeUndefined();
     });
   });
 

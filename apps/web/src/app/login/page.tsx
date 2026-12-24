@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
-import { Lock, Mail, ArrowRight, UserCheck, Shield, KeyRound, AlertCircle, Building2, UserPlus, LogIn, Eye, EyeOff, Check, X, Clock } from 'lucide-react';
+import { Lock, Mail, ArrowRight, UserCheck, Shield, KeyRound, AlertCircle, Building2, UserPlus, LogIn, Eye, EyeOff, Check, X, Clock, Phone, MessageCircle, CheckCircle2 } from 'lucide-react';
 import { apiRequest, setAuthToken } from '@/lib/api';
 import { REGISTRATION_CONSENTS } from '@/lib/registration-consents';
 import { consumeSessionExpiredNotice } from '@/lib/session';
@@ -23,7 +23,21 @@ export default function LoginPage() {
   const [regOrgCode, setRegOrgCode] = useState('TECHCORP');
   const [regEmpCode, setRegEmpCode] = useState('TC-1002');
   const [regEmail, setRegEmail] = useState('priya.s@techcorp.in');
+  const [regMobile, setRegMobile] = useState('9820011002');
   const [regOtp, setRegOtp] = useState('');
+  const [demoOtpHint, setDemoOtpHint] = useState<string | null>(null);
+  const [verifyingOtp, setVerifyingOtp] = useState(false);
+  const [otpVerificationResult, setOtpVerificationResult] = useState<{
+    otpVerified: boolean;
+    phoneVerified: boolean;
+    verifiedPhoneMasked: string;
+    hrmsPhoneMatch: boolean;
+    hrmsMatchStatus: 'MATCHED' | 'MISMATCH' | 'HRMS_MISSING';
+    hrmsPhoneMasked?: string | null;
+    strictHrmsMatchRequired: boolean;
+    canCompleteRegistration: boolean;
+    message: string;
+  } | null>(null);
   const [regPassword, setRegPassword] = useState('');
   const [regConfirmPassword, setRegConfirmPassword] = useState('');
   const [showRegPassword, setShowRegPassword] = useState(false);
@@ -171,19 +185,27 @@ export default function LoginPage() {
     setError(null);
     setSuccessMsg(null);
     setSessionExpiredMsg(null);
+    setOtpVerificationResult(null);
 
     try {
+      const cleanedMobile = regMobile.replace(/[^0-9]/g, '');
+      if (cleanedMobile.length !== 10 || !/^[6-9]/.test(cleanedMobile)) {
+        throw new Error('Please enter a valid 10-digit Indian WhatsApp mobile number.');
+      }
+
       const res = await apiRequest('/auth/initiate-registration', {
         method: 'POST',
         body: JSON.stringify({
           organizationCode: regOrgCode,
           employeeCode: regEmpCode,
           officialEmail: regEmail,
+          mobileNumber: cleanedMobile,
         }),
       });
       setRegStep('VERIFY_OTP');
       if (res.maskedPhone) setMaskedPhone(res.maskedPhone);
       if (res.maskedEmail) setMaskedEmail(res.maskedEmail);
+      setDemoOtpHint(res.demoOtpHint || null);
       setResendCooldown(60);
       setSuccessMsg(res.message);
     } catch (err: any) {
@@ -193,10 +215,53 @@ export default function LoginPage() {
     }
   };
 
+  const handleVerifyOtpMatch = async () => {
+    setError(null);
+    setSuccessMsg(null);
+    if (!regOtp.trim() || regOtp.trim().length < 6) {
+      setError('Please enter the 6-digit verification code sent to your WhatsApp.');
+      return;
+    }
+
+    setVerifyingOtp(true);
+    try {
+      const cleanedMobile = regMobile.replace(/[^0-9]/g, '');
+      const res = await apiRequest('/auth/verify-registration-otp', {
+        method: 'POST',
+        body: JSON.stringify({
+          organizationCode: regOrgCode,
+          employeeCode: regEmpCode,
+          officialEmail: regEmail,
+          mobileNumber: cleanedMobile,
+          otp: regOtp.trim(),
+        }),
+      });
+      setOtpVerificationResult(res);
+      if (res.hrmsMatchStatus === 'MISMATCH' && res.strictHrmsMatchRequired) {
+        setError(res.message);
+      } else {
+        setSuccessMsg(res.message);
+      }
+    } catch (err: any) {
+      setOtpVerificationResult(null);
+      setError(err.message || 'OTP verification failed');
+    } finally {
+      setVerifyingOtp(false);
+    }
+  };
+
   const handleVerifyRegistration = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setSuccessMsg(null);
+
+    if (
+      otpVerificationResult?.hrmsMatchStatus === 'MISMATCH' &&
+      otpVerificationResult?.strictHrmsMatchRequired
+    ) {
+      setError(otpVerificationResult.message);
+      return;
+    }
 
     if (!isRegPasswordStrong) {
       setError(
@@ -218,13 +283,15 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
+      const cleanedMobile = regMobile.replace(/[^0-9]/g, '');
       const res = await apiRequest('/auth/register-employee', {
         method: 'POST',
         body: JSON.stringify({
           organizationCode: regOrgCode,
           employeeCode: regEmpCode,
           officialEmail: regEmail,
-          otp: regOtp,
+          mobileNumber: cleanedMobile,
+          otp: regOtp.trim(),
           password: regPassword,
           confirmPassword: regConfirmPassword,
           consentTermsAccepted: regConsents.termsAndPrivacy,
@@ -412,10 +479,13 @@ export default function LoginPage() {
             <div className="p-2.5 rounded-lg bg-blue-50 border border-blue-200 text-blue-900 text-xs">
               <div className="font-bold flex items-center justify-between">
                 <span>Step 1: Corporate Identity Verification</span>
-                <span className="text-[10px] bg-blue-100 text-blue-800 px-2 py-0.5 rounded-full font-semibold">Dual OTP</span>
+                <span className="text-[10px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-semibold flex items-center gap-1">
+                  <MessageCircle className="w-3 h-3" />
+                  WhatsApp OTP
+                </span>
               </div>
               <div className="text-[11px] text-blue-700 mt-1">
-                Enter your employer and employee details. We will dispatch a 6-digit verification code to both your registered corporate email and mobile number.
+                Enter your employer details and WhatsApp mobile number. We will send a 6-digit OTP via WhatsApp (Gupshup) and email, store your verified number, and match it against your Knit HRMS record.
               </div>
             </div>
 
@@ -467,12 +537,37 @@ export default function LoginPage() {
               </div>
             </div>
 
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                WhatsApp Mobile Number (Matched with Knit HRMS)
+              </label>
+              <div className="flex rounded-lg border border-slate-300 overflow-hidden focus-within:ring-2 focus-within:ring-emerald-500">
+                <span className="px-3 py-2 bg-slate-100 text-slate-600 text-xs font-mono font-bold border-r border-slate-300 flex items-center gap-1">
+                  <Phone className="w-3.5 h-3.5 text-emerald-600" />
+                  +91
+                </span>
+                <input
+                  type="tel"
+                  required
+                  inputMode="numeric"
+                  maxLength={10}
+                  value={regMobile}
+                  onChange={(e) => setRegMobile(e.target.value.replace(/[^0-9]/g, '').slice(0, 10))}
+                  placeholder="9820011002"
+                  className="w-full px-3 py-2 text-xs font-mono focus:outline-none"
+                />
+              </div>
+              <p className="text-[10px] text-slate-500 mt-1">
+                We will verify this number via Gupshup WhatsApp OTP and match it with the phone number synced from your employer&apos;s Knit HRMS.
+              </p>
+            </div>
+
             <button
               type="submit"
               disabled={loading}
               className="w-full mt-2 py-2.5 bg-dada-900 hover:bg-dada-800 text-white font-bold rounded-lg text-xs transition-all shadow-md flex items-center justify-center gap-2 disabled:opacity-50"
             >
-              {loading ? <span>Verifying Roster & Sending OTP...</span> : <span>Send Verification Code</span>}
+              {loading ? <span>Verifying Roster &amp; Sending WhatsApp OTP...</span> : <span>Send WhatsApp OTP</span>}
               <ArrowRight className="w-4 h-4" />
             </button>
           </form>
@@ -480,33 +575,82 @@ export default function LoginPage() {
           <form onSubmit={handleVerifyRegistration} className="space-y-3">
             <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-950 text-xs space-y-1.5">
               <div className="font-bold flex items-center justify-between">
-                <span>Step 2: Enter Verification OTP & Password</span>
-                <span className="text-[10px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-semibold">Dual Delivery</span>
+                <span>Step 2: Verify WhatsApp OTP &amp; Set Password</span>
+                <span className="text-[10px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-semibold">Gupshup WA</span>
               </div>
               <div className="text-[11px] text-emerald-800">
                 Verification code dispatched to:
-                {maskedPhone && <div className="font-semibold text-emerald-900">📱 SMS: {maskedPhone}</div>}
-                {maskedEmail && <div className="font-semibold text-emerald-900">✉️ Email: {maskedEmail}</div>}
-                {!maskedPhone && !maskedEmail && <div className="font-semibold text-emerald-900">Your registered mobile & email</div>}
+                {maskedPhone && (
+                  <div className="font-semibold text-emerald-900 flex items-center gap-1 mt-0.5">
+                    <MessageCircle className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>WhatsApp: {maskedPhone}</span>
+                  </div>
+                )}
+                {maskedEmail && <div className="font-semibold text-emerald-900">Email: {maskedEmail}</div>}
+                {!maskedPhone && !maskedEmail && <div className="font-semibold text-emerald-900">Your WhatsApp number &amp; corporate email</div>}
               </div>
-              <div className="pt-1.5 text-[11px] text-emerald-700 border-t border-emerald-200/60">
-                Staging fallback: You can also use demo code <strong className="text-emerald-950 font-mono font-bold bg-emerald-200/70 px-1 py-0.5 rounded">123456</strong>.
-              </div>
+              {demoOtpHint && (
+                <div className="pt-1.5 text-[11px] text-emerald-700 border-t border-emerald-200/60">
+                  Sandbox mode: You can also use demo code <strong className="text-emerald-950 font-mono font-bold bg-emerald-200/70 px-1 py-0.5 rounded">{demoOtpHint}</strong>.
+                </div>
+              )}
             </div>
 
             <div>
               <label className="block text-[11px] font-semibold text-slate-700 uppercase tracking-wider mb-1">
-                6-Digit Corporate OTP
+                6-Digit WhatsApp OTP
               </label>
-              <input
-                type="text"
-                required
-                maxLength={6}
-                value={regOtp}
-                onChange={(e) => setRegOtp(e.target.value)}
-                placeholder="Enter 6-digit code or 123456"
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs font-mono text-center tracking-widest font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500"
-              />
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  required
+                  inputMode="numeric"
+                  maxLength={6}
+                  value={regOtp}
+                  onChange={(e) => {
+                    setRegOtp(e.target.value.replace(/[^0-9]/g, '').slice(0, 6));
+                    if (otpVerificationResult) setOtpVerificationResult(null);
+                  }}
+                  placeholder={demoOtpHint ? `Enter 6-digit OTP or ${demoOtpHint}` : 'Enter 6-digit WhatsApp OTP'}
+                  className="flex-1 px-3 py-2 rounded-lg border border-slate-300 text-xs font-mono text-center tracking-widest font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+                <button
+                  type="button"
+                  onClick={handleVerifyOtpMatch}
+                  disabled={verifyingOtp || regOtp.trim().length < 6}
+                  className="px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold shrink-0 disabled:opacity-50 transition-all"
+                >
+                  {verifyingOtp ? 'Checking...' : otpVerificationResult?.phoneVerified ? 'Re-verify' : 'Verify OTP'}
+                </button>
+              </div>
+
+              {otpVerificationResult && (
+                <div
+                  className={`mt-2 p-2.5 rounded-lg border text-[11px] space-y-1 ${
+                    otpVerificationResult.hrmsMatchStatus === 'MATCHED'
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                      : otpVerificationResult.hrmsMatchStatus === 'HRMS_MISSING'
+                      ? 'bg-sky-50 border-sky-200 text-sky-900'
+                      : 'bg-rose-50 border-rose-200 text-rose-900'
+                  }`}
+                >
+                  <div className="font-bold flex items-center gap-1.5">
+                    {otpVerificationResult.hrmsMatchStatus === 'MISMATCH' ? (
+                      <AlertCircle className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                    ) : (
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                    )}
+                    <span>
+                      {otpVerificationResult.hrmsMatchStatus === 'MATCHED'
+                        ? `Verified & Matched with Knit HRMS (${otpVerificationResult.verifiedPhoneMasked})`
+                        : otpVerificationResult.hrmsMatchStatus === 'HRMS_MISSING'
+                        ? `WhatsApp Verified & Stored (${otpVerificationResult.verifiedPhoneMasked})`
+                        : `Knit HRMS Number Mismatch (${otpVerificationResult.verifiedPhoneMasked})`}
+                    </span>
+                  </div>
+                  <div className="leading-snug opacity-90">{otpVerificationResult.message}</div>
+                </div>
+              )}
             </div>
 
             <div>
@@ -647,17 +791,27 @@ export default function LoginPage() {
 
             <button
               type="submit"
-              disabled={loading || !allRegConsentsAccepted}
+              disabled={
+                loading ||
+                !allRegConsentsAccepted ||
+                Boolean(
+                  otpVerificationResult?.hrmsMatchStatus === 'MISMATCH' &&
+                    otpVerificationResult?.strictHrmsMatchRequired,
+                )
+              }
               className="w-full mt-2 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg text-xs transition-all shadow-md flex items-center justify-center gap-2 disabled:opacity-50"
             >
-              {loading ? <span>Activating Account...</span> : <span>Verify OTP & Complete Registration</span>}
+              {loading ? <span>Activating Account...</span> : <span>Verify OTP &amp; Complete Registration</span>}
               <ArrowRight className="w-4 h-4" />
             </button>
 
             <div className="flex items-center justify-between pt-1">
               <button
                 type="button"
-                onClick={() => setRegStep('IDENTIFY')}
+                onClick={() => {
+                  setRegStep('IDENTIFY');
+                  setOtpVerificationResult(null);
+                }}
                 className="text-[11px] text-slate-500 hover:text-slate-700 font-semibold"
               >
                 ← Change details

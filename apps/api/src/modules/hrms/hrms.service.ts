@@ -7,7 +7,10 @@ import {
   Optional,
 } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma.service';
+import { compareWithHrmsMobile } from '../../common/phone.utils';
 import { KnitHrmsAdapter } from './providers/knit-hrms.adapter';
+
+const MOBILE_WHATSAPP_OTP_KYC_TYPE = 'MOBILE_WHATSAPP_OTP';
 
 const KNIT_SUPPORTED_PROVIDERS = [
   'KEKA',
@@ -637,6 +640,73 @@ export class HrmsService {
               isPennyDropVerified: false,
             },
           });
+        }
+      }
+
+      // Automatically re-match any previously OTP-verified WhatsApp phone against latest Knit HRMS mobile
+      const kycDelegate = (this.prisma as any)?.kYCRecord;
+      if (
+        typeof kycDelegate?.findFirst === 'function' &&
+        typeof kycDelegate?.update === 'function'
+      ) {
+        const phoneKyc = await kycDelegate.findFirst({
+          where: {
+            employeeId: emp.id,
+            documentType: MOBILE_WHATSAPP_OTP_KYC_TYPE,
+            status: 'VERIFIED',
+          },
+          orderBy: { createdAt: 'desc' },
+        });
+        if (phoneKyc?.rawResponse) {
+          try {
+            const parsed = JSON.parse(phoneKyc.rawResponse);
+            if (parsed?.phoneE164) {
+              const previousStatus = parsed.hrmsMatchStatus;
+              const comparison = compareWithHrmsMobile(parsed.phoneE164, normalized.mobileNumber);
+              const updatedMeta = {
+                ...parsed,
+                hrmsPhoneMatch: comparison.matched,
+                hrmsMatchStatus: comparison.status,
+                hrmsPhoneMasked: comparison.hrmsMasked,
+                hrmsSource: integration.provider,
+                hrmsLastCheckedAt: new Date().toISOString(),
+              };
+              await kycDelegate.update({
+                where: { id: phoneKyc.id },
+                data: {
+                  rawResponse: JSON.stringify(updatedMeta),
+                },
+              });
+
+              const auditCreator = (this.prisma as any)?.auditEvent?.create;
+              if (
+                previousStatus !== comparison.status &&
+                comparison.status !== 'HRMS_MISSING' &&
+                typeof auditCreator === 'function'
+              ) {
+                await auditCreator.call((this.prisma as any).auditEvent, {
+                  data: {
+                    organizationId: integration.organizationId,
+                    action:
+                      comparison.status === 'MATCHED'
+                        ? 'KNIT_HRMS_PHONE_MATCHED'
+                        : 'KNIT_HRMS_PHONE_MISMATCH',
+                    resourceType: 'EMPLOYEE_PHONE',
+                    resourceId: emp.id,
+                    metadataJson: JSON.stringify({
+                      previousStatus: previousStatus || null,
+                      newStatus: comparison.status,
+                      verifiedPhoneMasked: comparison.verifiedMasked,
+                      hrmsPhoneMasked: comparison.hrmsMasked,
+                      hrmsSource: integration.provider,
+                    }),
+                  },
+                });
+              }
+            }
+          } catch {
+            // Ignore malformed JSON metadata on legacy KYC records
+          }
         }
       }
 

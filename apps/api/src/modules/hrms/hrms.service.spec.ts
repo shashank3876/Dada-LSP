@@ -254,4 +254,74 @@ describe('KnitHrmsAdapter & HrmsService', () => {
       }),
     );
   });
+
+  it('normalizes Knit contactInfo.phoneNumbers array and re-matches verified WhatsApp KYCRecord', async () => {
+    process.env.KNIT_WEBHOOK_SECRET = 'knit_wh_secret';
+    mockPrisma.hRMSIntegration.findFirst.mockResolvedValue({
+      id: 'hrms-1',
+      organizationId: 'org-1',
+      provider: 'KNIT_KEKA',
+      apiUrl: 'knit://int-live-004',
+    });
+    mockPrisma.hRMSIntegration.update.mockResolvedValue({ id: 'hrms-1', status: 'CONNECTED' });
+    mockPrisma.kYCRecord = {
+      findFirst: jest.fn().mockResolvedValue({
+        id: 'kyc-wa-99',
+        documentType: 'MOBILE_WHATSAPP_OTP',
+        status: 'VERIFIED',
+        rawResponse: JSON.stringify({
+          verified: true,
+          phoneE164: '+919820077889',
+          hrmsMatchStatus: 'HRMS_MISSING',
+        }),
+      }),
+      update: jest.fn().mockResolvedValue({ id: 'kyc-wa-99' }),
+    };
+
+    const payload = {
+      eventId: 'e_phone_match_1',
+      eventType: 'record.modified',
+      recordId: 'TC-9200',
+      eventData: {
+        profile: {
+          firstName: 'Karan',
+          lastName: 'Patel',
+          workEmail: 'karan.p@techcorp.in',
+        },
+        contactInfo: {
+          phoneNumbers: [{ phoneNumber: '9820077889' }],
+        },
+      },
+    };
+    const rawBody = JSON.stringify(payload);
+    const sig = crypto
+      .createHmac('sha256', 'knit_wh_secret')
+      .update(rawBody)
+      .digest('base64')
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=+$/, '');
+
+    const res = await service.processKnitWebhook(payload, sig, rawBody, 'int-live-004');
+    expect(res.status).toBe('PROCESSED');
+    expect(mockPrisma.employee.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        update: expect.objectContaining({
+          mobileNumber: '9820077889',
+        }),
+      }),
+    );
+    expect(mockPrisma.kYCRecord.update).toHaveBeenCalledWith({
+      where: { id: 'kyc-wa-99' },
+      data: {
+        rawResponse: expect.stringContaining('"hrmsMatchStatus":"MATCHED"'),
+      },
+    });
+    expect(mockPrisma.auditEvent.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        action: 'KNIT_HRMS_PHONE_MATCHED',
+        resourceType: 'EMPLOYEE_PHONE',
+      }),
+    });
+  });
 });

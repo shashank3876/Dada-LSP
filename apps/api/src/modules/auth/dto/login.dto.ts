@@ -65,6 +65,44 @@ export class InitiateEmployeeRegistrationDto {
   @IsEmail()
   @IsNotEmpty()
   officialEmail!: string;
+
+  @ApiPropertyOptional({
+    example: '9820011002',
+    description: '10-digit Indian WhatsApp mobile number to receive OTP via Gupshup and match with Knit HRMS',
+  })
+  @IsOptional()
+  @IsString()
+  mobileNumber?: string;
+}
+
+export class VerifyRegistrationOtpDto {
+  @ApiProperty({ example: 'TECHCORP' })
+  @IsString()
+  @IsNotEmpty()
+  organizationCode!: string;
+
+  @ApiProperty({ example: 'TC-1002' })
+  @IsString()
+  @IsNotEmpty()
+  employeeCode!: string;
+
+  @ApiProperty({ example: 'priya.s@techcorp.in' })
+  @IsEmail()
+  @IsNotEmpty()
+  officialEmail!: string;
+
+  @ApiPropertyOptional({
+    example: '9820011002',
+    description: '10-digit Indian WhatsApp mobile number that received the OTP',
+  })
+  @IsOptional()
+  @IsString()
+  mobileNumber?: string;
+
+  @ApiProperty({ example: '123456' })
+  @IsString()
+  @IsNotEmpty()
+  otp!: string;
 }
 
 export class RegisterEmployeeDto {
@@ -82,6 +120,14 @@ export class RegisterEmployeeDto {
   @IsEmail()
   @IsNotEmpty()
   officialEmail!: string;
+
+  @ApiPropertyOptional({
+    example: '9820011002',
+    description: '10-digit Indian WhatsApp mobile number verified via Gupshup OTP',
+  })
+  @IsOptional()
+  @IsString()
+  mobileNumber?: string;
 
   @ApiProperty({ example: '123456' })
   @IsString()

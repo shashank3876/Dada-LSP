@@ -8,6 +8,7 @@ import {
   ResetPasswordDto,
   RegisterEmployeeDto,
   InitiateEmployeeRegistrationDto,
+  VerifyRegistrationOtpDto,
   AcceptSalaryDeductionUndertakingDto,
 } from './dto/login.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
@@ -51,17 +52,27 @@ export class AuthController {
   }
 
   @Post('initiate-registration')
-  @ApiOperation({ summary: 'Initiate employee registration and dispatch verification OTP' })
-  @ApiCreatedResponse({ description: 'Dual SMS/Email OTP dispatched' })
-  initiateRegistration(@Body() dto: InitiateEmployeeRegistrationDto) {
-    return this.authService.initiateEmployeeRegistration(dto);
+  @ApiOperation({ summary: 'Initiate employee registration and dispatch Gupshup WhatsApp & Email OTP' })
+  @ApiCreatedResponse({ description: 'Dual Gupshup WhatsApp/Email OTP dispatched' })
+  initiateRegistration(@Body() dto: InitiateEmployeeRegistrationDto, @Req() req: any) {
+    const ip = req?.ip || req?.headers?.['x-forwarded-for'] || '127.0.0.1';
+    return this.authService.initiateEmployeeRegistration(dto, String(ip));
+  }
+
+  @Post('verify-registration-otp')
+  @ApiOperation({ summary: 'Verify registration WhatsApp OTP, store phone as verified, and match against Knit HRMS' })
+  @ApiCreatedResponse({ description: 'OTP verified, phone stored as verified, and Knit HRMS match status returned' })
+  verifyRegistrationOtp(@Body() dto: VerifyRegistrationOtpDto, @Req() req: any) {
+    const ip = req?.ip || req?.headers?.['x-forwarded-for'] || '127.0.0.1';
+    return this.authService.verifyRegistrationOtp(dto, String(ip));
   }
 
   @Post('register-employee')
-  @ApiOperation({ summary: 'Verify registration OTP and create active employee account' })
+  @ApiOperation({ summary: 'Verify registration OTP, enforce Knit HRMS mobile match, and create active employee account' })
   @ApiCreatedResponse({ description: 'Employee account activated and JWT issued' })
-  registerEmployee(@Body() dto: RegisterEmployeeDto) {
-    return this.authService.registerEmployee(dto);
+  registerEmployee(@Body() dto: RegisterEmployeeDto, @Req() req: any) {
+    const ip = req?.ip || req?.headers?.['x-forwarded-for'] || '127.0.0.1';
+    return this.authService.registerEmployee(dto, String(ip));
   }
 
   @Get('me')

@@ -3,6 +3,7 @@ import { PrismaService } from '../../common/prisma.service';
 import { PaginationQuery, parsePagination } from '../../common/pagination';
 import { OutboxQueueService } from '../queue/outbox-queue.service';
 import { API_OUTBOX_TOPICS } from '../queue/queue.constants';
+import { GupshupWhatsappAdapter } from './providers/gupshup-whatsapp.adapter';
 
 export type NotificationType = 'INFO' | 'SUCCESS' | 'WARNING' | 'ALERT';
 
@@ -20,7 +21,7 @@ export interface LoanStepNotificationParams {
 
 export interface OtpDeliveryResult {
   success: boolean;
-  channel: 'SMS' | 'EMAIL' | 'SMS_SIMULATED' | 'EMAIL_SIMULATED';
+  channel: 'WHATSAPP' | 'WHATSAPP_SIMULATED' | 'EMAIL' | 'EMAIL_SIMULATED';
   messageId?: string;
   recipient: string;
   simulated: boolean;
@@ -28,18 +29,32 @@ export interface OtpDeliveryResult {
 }
 
 export interface DualOtpDeliveryResult {
-  smsResult?: OtpDeliveryResult;
+  whatsappResult?: OtpDeliveryResult;
   emailResult: OtpDeliveryResult;
 }
 
 @Injectable()
 export class NotificationsService implements OnModuleInit {
   private readonly logger = new Logger(NotificationsService.name);
+  private fallbackGupshup?: GupshupWhatsappAdapter;
 
   constructor(
     @Optional() private readonly prisma?: PrismaService,
     @Optional() private readonly outboxQueue?: OutboxQueueService,
+    @Optional() private readonly gupshupAdapter?: GupshupWhatsappAdapter,
   ) {}
+
+  private get gupshup(): GupshupWhatsappAdapter {
+    if (this.gupshupAdapter) return this.gupshupAdapter;
+    if (!this.fallbackGupshup) {
+      this.fallbackGupshup = new GupshupWhatsappAdapter();
+    }
+    return this.fallbackGupshup;
+  }
+
+  get isWhatsappLiveMode(): boolean {
+    return this.gupshup.isLiveMode;
+  }
 
   onModuleInit() {
     if (!this.outboxQueue) return;
@@ -64,98 +79,36 @@ export class NotificationsService implements OnModuleInit {
     });
   }
 
-  // MSG91 Configuration
-  private readonly msg91AuthKey = process.env.MSG91_AUTH_KEY;
-  private readonly msg91SenderId = process.env.MSG91_SENDER_ID || 'DADADV';
-  private readonly msg91TemplateId = process.env.MSG91_TEMPLATE_ID || 'DLT_DADA_OTP';
-
   // Resend Configuration
   private readonly resendApiKey = process.env.RESEND_API_KEY;
   private readonly emailFrom = process.env.EMAIL_FROM || 'Dada Advisory <onboarding@resend.dev>';
 
   /**
-   * Dispatches an SMS OTP via MSG91 (or simulated fallback)
+   * Dispatches a WhatsApp OTP via Gupshup Business API (or simulated fallback)
+   */
+  async sendWhatsappOtp(
+    mobileNumber: string,
+    otp: string,
+    context?: { organizationName?: string; purpose?: string; recipientName?: string },
+  ): Promise<OtpDeliveryResult> {
+    return this.gupshup.sendOtp({
+      mobileNumber,
+      otp,
+      organizationName: context?.organizationName,
+      purpose: context?.purpose,
+      recipientName: context?.recipientName,
+    });
+  }
+
+  /**
+   * Backwards-compatible alias that dispatches phone OTP via Gupshup WhatsApp API.
    */
   async sendPhoneOtp(
     mobileNumber: string,
     otp: string,
-    context?: { organizationName?: string; purpose?: string },
+    context?: { organizationName?: string; purpose?: string; recipientName?: string },
   ): Promise<OtpDeliveryResult> {
-    const cleanMobile = mobileNumber.replace(/[^0-9]/g, '');
-    const formattedMobile = cleanMobile.startsWith('91') && cleanMobile.length === 12
-      ? cleanMobile
-      : cleanMobile.length === 10
-      ? `91${cleanMobile}`
-      : cleanMobile;
-
-    const orgName = context?.organizationName || 'Dada Advisory';
-    const purpose = context?.purpose || 'verification';
-
-    if (this.msg91AuthKey) {
-      try {
-        this.logger.log(`Dispatching live SMS OTP via MSG91 to +${formattedMobile}...`);
-        
-        // MSG91 SendOTP API v5
-        const response = await fetch('https://api.msg91.com/api/v5/otp', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            authkey: this.msg91AuthKey,
-          },
-          body: JSON.stringify({
-            template_id: this.msg91TemplateId,
-            mobile: formattedMobile,
-            otp: otp,
-            sender: this.msg91SenderId,
-            company: orgName,
-          }),
-        });
-
-        const data = (await response.json().catch(() => ({}))) as any;
-
-        if (!response.ok || (data && data.type === 'error')) {
-          const errMsg = data?.message || `HTTP ${response.status} from MSG91`;
-          this.logger.error(`MSG91 dispatch failed: ${errMsg}`);
-          return {
-            success: false,
-            channel: 'SMS',
-            recipient: `+${formattedMobile}`,
-            simulated: false,
-            error: errMsg,
-          };
-        }
-
-        this.logger.log(`Live SMS OTP delivered successfully via MSG91 to +${formattedMobile} (RequestId: ${data?.request_id})`);
-        return {
-          success: true,
-          channel: 'SMS',
-          messageId: data?.request_id,
-          recipient: `+${formattedMobile}`,
-          simulated: false,
-        };
-      } catch (err: any) {
-        this.logger.error(`Error connecting to MSG91 API: ${err.message}`);
-        return {
-          success: false,
-          channel: 'SMS',
-          recipient: `+${formattedMobile}`,
-          simulated: false,
-          error: err.message,
-        };
-      }
-    } else {
-      // Plug-and-Play Simulation Mode (active until MSG91_AUTH_KEY is provided)
-      this.logger.log(
-        `📱 [MSG91 SIMULATION] OTP Dispatched to +${formattedMobile} | Code: [${otp}] | Purpose: ${purpose} (${orgName})`,
-      );
-      return {
-        success: true,
-        channel: 'SMS_SIMULATED',
-        messageId: `msg91_sim_${Date.now()}`,
-        recipient: `+${formattedMobile}`,
-        simulated: true,
-      };
-    }
+    return this.sendWhatsappOtp(mobileNumber, otp, context);
   }
 
   /**
@@ -268,7 +221,7 @@ export class NotificationsService implements OnModuleInit {
   }
 
   /**
-   * Dispatches Dual OTP across Phone (SMS) and Email simultaneously
+   * Dispatches Dual OTP across WhatsApp (Gupshup) and Email (Resend) simultaneously
    */
   async sendDualOtp(params: {
     mobile?: string;
@@ -286,15 +239,15 @@ export class NotificationsService implements OnModuleInit {
       purpose,
     });
 
-    const smsPromise = mobile
-      ? this.sendPhoneOtp(mobile, otp, { organizationName, purpose })
+    const whatsappPromise = mobile
+      ? this.sendWhatsappOtp(mobile, otp, { organizationName, purpose, recipientName })
       : Promise.resolve(undefined);
 
-    const [emailResult, smsResult] = await Promise.all([emailPromise, smsPromise]);
+    const [emailResult, whatsappResult] = await Promise.all([emailPromise, whatsappPromise]);
 
     return {
       emailResult,
-      smsResult,
+      whatsappResult,
     };
   }
 

@@ -146,7 +146,7 @@ export default function PrivacyPolicyPage() {
               <strong>Statutory & Regulatory Bodies:</strong> Reserve Bank of India (RBI), Credit Information Companies (CIBIL, Experian, CRIF High Mark), and UIDAI for statutory verification.
             </li>
             <li>
-              <strong>Technology Enablers:</strong> NPCI / DIGIO for e-NACH mandate registration, DigiLocker for paperless KYC, and SMS gateways (MSG91 / Resend) for OTP delivery.
+              <strong>Technology Enablers:</strong> NPCI / DIGIO for e-NACH mandate registration, DigiLocker for paperless KYC, and messaging providers (Gupshup WhatsApp Business API / Resend Email) for OTP delivery.
             </li>
           </ul>
         </section>
