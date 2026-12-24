@@ -4,8 +4,10 @@
   "private": true,
   "packageManager": "pnpm@10.34.3",
   "scripts": {
-    "build": "pnpm --filter \"@dada/*\" build && pnpm --filter \"worker\" build && pnpm --filter \"web\" build && pnpm --filter \"api\" build",
+    "build": "pnpm --filter \"@dada/*\" build && pnpm --filter \"worker\" build && pnpm --filter \"web\" build && pnpm --filter \"marketing\" build && pnpm --filter \"api\" build",
+    "build:marketing": "pnpm --filter \"marketing\" build",
     "dev": "pnpm --parallel dev",
+    "dev:marketing": "pnpm --filter \"marketing\" dev",
     "test": "pnpm --filter \"@dada/contracts\" test && pnpm --filter \"worker\" test && pnpm --filter \"api\" test",
     "lint": "pnpm --parallel lint",
     "openapi:generate": "pnpm --filter \"api\" openapi:generate",
