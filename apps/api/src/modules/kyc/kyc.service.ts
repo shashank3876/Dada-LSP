@@ -5,6 +5,7 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import {
   BankVerificationMode,
@@ -18,6 +19,7 @@ import {
 import { PrismaService } from '../../common/prisma.service';
 import { KycVaultService } from './vault/kyc-vault.service';
 import { KycProviderRouterService } from './providers/kyc-provider-router.service';
+import { NotificationsService } from '../notifications/notifications.service';
 
 @Injectable()
 export class KycService {
@@ -25,6 +27,7 @@ export class KycService {
     private readonly prisma: PrismaService,
     private readonly vault: KycVaultService,
     private readonly providerRouter: KycProviderRouterService,
+    @Optional() private readonly notificationsService?: NotificationsService,
   ) {}
 
   private get vaultTtlDays(): number {
@@ -703,6 +706,23 @@ export class KycService {
         completedAt: finalStatus === OnboardingStepStatus.KYC_VERIFIED ? new Date() : null,
       },
     });
+
+    if (
+      finalStatus === OnboardingStepStatus.KYC_VERIFIED &&
+      existing?.status !== OnboardingStepStatus.KYC_VERIFIED &&
+      this.notificationsService
+    ) {
+      await this.notificationsService.notifyEmployeeLoanStep({
+        employeeId,
+        title: 'Digital KYC Verified!',
+        message:
+          'Your Digital KYC (PAN, DigiLocker Aadhaar, Liveness & Salary Bank) has been verified on MintBridge. You can now apply for EWA and Salary-Linked Loans.',
+        type: 'SUCCESS',
+        linkUrl: '/employee/dashboard',
+        stepLabel: 'KYC Verified',
+        whatsappEvent: 'KYC_VERIFIED',
+      });
+    }
 
     return finalStatus;
   }

@@ -10,6 +10,9 @@ describe('NotificationsService - Dual OTP (Gupshup WhatsApp + Resend Email)', ()
     delete process.env.GUPSHUP_APP_NAME;
     delete process.env.GUPSHUP_SOURCE_NUMBER;
     delete process.env.GUPSHUP_OTP_TEMPLATE_ID;
+    delete process.env.GUPSHUP_KYC_VERIFIED_TEMPLATE_ID;
+    delete process.env.GUPSHUP_SANCTIONED_TEMPLATE_ID;
+    delete process.env.GUPSHUP_DISBURSED_TEMPLATE_ID;
     delete process.env.GUPSHUP_AUTO_OPT_IN;
     delete process.env.RESEND_API_KEY;
     service = new NotificationsService();
@@ -322,6 +325,172 @@ describe('NotificationsService - Dual OTP (Gupshup WhatsApp + Resend Email)', ()
 
       const markedAll = await notifService.markAllAsRead('user-1');
       expect(markedAll.updated).toBe(1);
+    });
+  });
+
+  describe('Gupshup WhatsApp Milestone Updates (Strict Allowlist)', () => {
+    it('supports KYC_VERIFIED, SANCTIONED, and DISBURSED in simulation mode', async () => {
+      for (const event of ['KYC_VERIFIED', 'SANCTIONED', 'DISBURSED'] as const) {
+        const res = await service.sendWhatsappMilestoneUpdate({
+          mobileNumber: '9876543210',
+          event,
+          recipientName: 'Priya Sharma',
+          applicationNumber: 'DADA-PL-100001',
+          amountPaise: 5000000,
+          reference: 'UTR123456',
+        });
+        expect(res.success).toBe(true);
+        expect(res.simulated).toBe(true);
+        expect(res.channel).toBe('WHATSAPP_SIMULATED');
+        expect(res.recipient).toBe('+919876543210');
+        expect(res.messageId).toMatch(/^gupshup_update_sim_/);
+      }
+    });
+
+    it('uses event-specific Gupshup template IDs in live mode', async () => {
+      process.env.GUPSHUP_MODE = 'live';
+      process.env.GUPSHUP_API_KEY = 'gup_live_key';
+      process.env.GUPSHUP_APP_NAME = 'MintBridge';
+      process.env.GUPSHUP_SOURCE_NUMBER = '917834811114';
+      process.env.GUPSHUP_AUTO_OPT_IN = 'false';
+      process.env.GUPSHUP_SANCTIONED_TEMPLATE_ID = 'tmpl-sanctioned-99';
+
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        status: 202,
+        json: jest.fn().mockResolvedValue({
+          status: 'submitted',
+          messageId: 'gupshup_sanc_001',
+        }),
+      } as any);
+
+      const res = await service.sendWhatsappMilestoneUpdate({
+        mobileNumber: '+919820011002',
+        event: 'SANCTIONED',
+        recipientName: 'Rajesh Kumar',
+        applicationNumber: 'DADA-PL-555555',
+        amountPaise: 10000000,
+      });
+
+      expect(res.success).toBe(true);
+      expect(res.channel).toBe('WHATSAPP');
+      expect(res.messageId).toBe('gupshup_sanc_001');
+      expect(global.fetch).toHaveBeenCalledWith(
+        'https://api.gupshup.io/wa/api/v1/template/msg',
+        expect.objectContaining({
+          method: 'POST',
+          body: expect.stringContaining('tmpl-sanctioned-99'),
+        }),
+      );
+    });
+
+    it('rejects any non-allowlisted event at runtime', async () => {
+      const res = await service.sendWhatsappMilestoneUpdate({
+        mobileNumber: '9876543210',
+        event: 'APPLICATION_SUBMITTED' as any,
+      });
+      expect(res.success).toBe(false);
+      expect(res.error).toContain('Unsupported Gupshup WhatsApp update event');
+    });
+
+    it('enqueues WhatsApp outbox update ONLY when whatsappEvent is set, preferring user.phoneNumber', async () => {
+      const mockPrisma: any = {
+        employee: {
+          findUnique: jest.fn().mockResolvedValue({
+            id: 'emp-1',
+            firstName: 'Vikram',
+            lastName: 'Joshi',
+            officialEmail: 'vikram.j@techcorp.in',
+            mobileNumber: '+919800000001',
+            user: {
+              id: 'user-1',
+              email: 'vikram.j@techcorp.in',
+              fullName: 'Vikram Joshi',
+              phoneNumber: '+919876500111',
+            },
+            organization: { name: 'TechCorp Solutions' },
+          }),
+        },
+        notification: { create: jest.fn().mockResolvedValue({ id: 'n-1' }) },
+        outboxEvent: { create: jest.fn().mockResolvedValue({ id: 'out-1' }) },
+      };
+
+      const notifService = new NotificationsService(mockPrisma);
+
+      // Disallowed/intermediate step (no whatsappEvent) -> email outbox only
+      await notifService.notifyEmployeeLoanStep({
+        employeeId: 'emp-1',
+        title: 'Application Submitted',
+        message: 'Submitted.',
+        type: 'INFO',
+        applicationNumber: 'DADA-PL-200',
+      });
+      expect(mockPrisma.outboxEvent.create).toHaveBeenCalledTimes(1);
+      expect(mockPrisma.outboxEvent.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ topic: 'notification.loan_step' }),
+      });
+
+      mockPrisma.outboxEvent.create.mockClear();
+
+      // Allowed milestone -> email outbox + WhatsApp outbox using user.phoneNumber
+      await notifService.notifyEmployeeLoanStep({
+        employeeId: 'emp-1',
+        title: 'Funds Disbursed!',
+        message: 'Disbursed.',
+        type: 'SUCCESS',
+        applicationNumber: 'DADA-PL-200',
+        amountPaise: 7500000,
+        whatsappEvent: 'DISBURSED',
+        disbursementUtr: 'UTR999888',
+      });
+      expect(mockPrisma.outboxEvent.create).toHaveBeenCalledTimes(2);
+      expect(mockPrisma.outboxEvent.create).toHaveBeenNthCalledWith(2, {
+        data: expect.objectContaining({
+          topic: 'notification.whatsapp_update',
+          payloadJson: expect.stringContaining('"+919876500111"'),
+        }),
+      });
+      expect(mockPrisma.outboxEvent.create.mock.calls[1][0].data.payloadJson).toContain(
+        '"reference":"UTR999888"',
+      );
+    });
+
+    it('skips WhatsApp update when employee only has a placeholder mobile number', async () => {
+      const mockPrisma: any = {
+        employee: {
+          findUnique: jest.fn().mockResolvedValue({
+            id: 'emp-2',
+            firstName: 'Demo',
+            lastName: 'User',
+            officialEmail: 'demo@techcorp.in',
+            mobileNumber: '+919000000000',
+            user: {
+              id: 'user-2',
+              email: 'demo@techcorp.in',
+              fullName: 'Demo User',
+              phoneNumber: null,
+            },
+            organization: { name: 'TechCorp Solutions' },
+          }),
+        },
+        notification: { create: jest.fn().mockResolvedValue({ id: 'n-2' }) },
+        outboxEvent: { create: jest.fn().mockResolvedValue({ id: 'out-2' }) },
+      };
+
+      const notifService = new NotificationsService(mockPrisma);
+
+      await notifService.notifyEmployeeLoanStep({
+        employeeId: 'emp-2',
+        title: 'Digital KYC Verified!',
+        message: 'Verified.',
+        type: 'SUCCESS',
+        whatsappEvent: 'KYC_VERIFIED',
+      });
+
+      expect(mockPrisma.outboxEvent.create).toHaveBeenCalledTimes(1);
+      expect(mockPrisma.outboxEvent.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ topic: 'notification.loan_step' }),
+      });
     });
   });
 });

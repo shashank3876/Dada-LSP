@@ -9,6 +9,24 @@ export interface GupshupOtpParams {
   recipientName?: string;
 }
 
+export type GupshupMilestoneEvent = 'KYC_VERIFIED' | 'SANCTIONED' | 'DISBURSED';
+
+export const ALLOWED_GUPSHUP_MILESTONE_EVENTS: ReadonlySet<GupshupMilestoneEvent> = new Set([
+  'KYC_VERIFIED',
+  'SANCTIONED',
+  'DISBURSED',
+]);
+
+export interface GupshupMilestoneUpdateParams {
+  mobileNumber: string;
+  event: GupshupMilestoneEvent;
+  recipientName?: string;
+  organizationName?: string;
+  applicationNumber?: string;
+  amountPaise?: number;
+  reference?: string;
+}
+
 export interface GupshupOtpResult {
   success: boolean;
   channel: 'WHATSAPP' | 'WHATSAPP_SIMULATED';
@@ -50,6 +68,19 @@ export class GupshupWhatsappAdapter {
 
   private get autoOptIn(): boolean {
     return (process.env.GUPSHUP_AUTO_OPT_IN ?? 'true').toLowerCase() !== 'false';
+  }
+
+  private getMilestoneTemplateId(event: GupshupMilestoneEvent): string {
+    switch (event) {
+      case 'KYC_VERIFIED':
+        return (process.env.GUPSHUP_KYC_VERIFIED_TEMPLATE_ID || '').trim();
+      case 'SANCTIONED':
+        return (process.env.GUPSHUP_SANCTIONED_TEMPLATE_ID || '').trim();
+      case 'DISBURSED':
+        return (process.env.GUPSHUP_DISBURSED_TEMPLATE_ID || '').trim();
+      default:
+        return '';
+    }
   }
 
   private formatDestination(mobileNumber: string): { e164NoPlus: string; recipient: string } {
@@ -213,6 +244,160 @@ export class GupshupWhatsappAdapter {
       };
     } catch (err: any) {
       this.logger.error(`Error connecting to Gupshup API: ${err?.message || err}`);
+      return {
+        success: false,
+        channel: 'WHATSAPP',
+        recipient,
+        simulated: false,
+        error: err?.message || 'Failed to reach Gupshup WhatsApp API',
+      };
+    }
+  }
+
+  /**
+   * Sends a WhatsApp milestone update strictly for KYC_VERIFIED, SANCTIONED, or DISBURSED.
+   * Rejects any other event at runtime.
+   */
+  async sendMilestoneUpdate(params: GupshupMilestoneUpdateParams): Promise<GupshupOtpResult> {
+    if (!ALLOWED_GUPSHUP_MILESTONE_EVENTS.has(params.event)) {
+      this.logger.warn(
+        `Blocked unsupported Gupshup WhatsApp update event: ${String(params.event)}`,
+      );
+      return {
+        success: false,
+        channel: 'WHATSAPP',
+        recipient: '',
+        simulated: !this.isLiveMode,
+        error: 'Unsupported Gupshup WhatsApp update event.',
+      };
+    }
+
+    const { e164NoPlus, recipient } = this.formatDestination(params.mobileNumber);
+    const recipientName = params.recipientName?.trim() || 'Employee';
+    const appRef = params.applicationNumber?.trim() || 'your application';
+    const formattedAmount =
+      params.amountPaise && params.amountPaise > 0
+        ? `₹${Math.round(params.amountPaise / 100).toLocaleString('en-IN')}`
+        : 'your approved amount';
+    const reference = params.reference?.trim() || 'Salary Bank Account';
+
+    let templateParams: string[];
+    let fallbackText: string;
+
+    if (params.event === 'KYC_VERIFIED') {
+      templateParams = [recipientName];
+      fallbackText = `Hi ${recipientName}, your Digital KYC has been verified on MintBridge. You can now apply for EWA and Salary-Linked Loans.`;
+    } else if (params.event === 'SANCTIONED') {
+      templateParams = [recipientName, appRef, formattedAmount];
+      fallbackText = `Hi ${recipientName}, great news! Your loan application ${appRef} for ${formattedAmount} has been sanctioned by our lending partner. Log in to MintBridge to view your offer and next steps.`;
+    } else {
+      templateParams = [recipientName, appRef, formattedAmount, reference];
+      fallbackText = `Hi ${recipientName}, your loan ${appRef} of ${formattedAmount} has been disbursed to your bank account (Ref: ${reference}). View details on MintBridge.`;
+    }
+
+    if (!this.isLiveMode) {
+      this.logger.log(
+        `[GUPSHUP WHATSAPP UPDATE SIMULATION] Event: ${params.event} | To: ${recipient} | ${fallbackText}`,
+      );
+      return {
+        success: true,
+        channel: 'WHATSAPP_SIMULATED',
+        messageId: `gupshup_update_sim_${Date.now()}`,
+        recipient,
+        simulated: true,
+      };
+    }
+
+    if (!this.sourceNumber || !this.appName) {
+      const error = 'Missing GUPSHUP_SOURCE_NUMBER or GUPSHUP_APP_NAME configuration.';
+      this.logger.error(`Gupshup milestone update aborted: ${error}`);
+      return {
+        success: false,
+        channel: 'WHATSAPP',
+        recipient,
+        simulated: false,
+        error,
+      };
+    }
+
+    try {
+      if (this.autoOptIn) {
+        await this.optInUser(e164NoPlus);
+      }
+
+      const templateId = this.getMilestoneTemplateId(params.event);
+      const useTemplateApi = Boolean(templateId);
+      const endpoint = useTemplateApi
+        ? `${this.baseUrl}/wa/api/v1/template/msg`
+        : `${this.baseUrl}/sm/api/v1/msg`;
+
+      const formParams = new URLSearchParams({
+        channel: 'whatsapp',
+        source: this.sourceNumber,
+        'src.name': this.appName,
+        destination: e164NoPlus,
+      });
+
+      if (useTemplateApi) {
+        formParams.set(
+          'template',
+          JSON.stringify({
+            id: templateId,
+            params: templateParams,
+          }),
+        );
+      } else {
+        formParams.set(
+          'message',
+          JSON.stringify({
+            type: 'text',
+            text: fallbackText,
+          }),
+        );
+      }
+
+      this.logger.log(
+        `Dispatching live Gupshup WhatsApp update (${params.event}, ${useTemplateApi ? 'template' : 'session'}) to ${recipient}...`,
+      );
+
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          apikey: this.apiKey,
+          'Cache-Control': 'no-cache',
+        },
+        body: formParams.toString(),
+      });
+
+      const data = (await response.json().catch(() => ({}))) as any;
+
+      if (!response.ok || data?.status === 'error') {
+        const errMsg =
+          data?.message || data?.error || `HTTP ${response.status} from Gupshup WhatsApp API`;
+        this.logger.error(`Gupshup update (${params.event}) failed for ${recipient}: ${errMsg}`);
+        return {
+          success: false,
+          channel: 'WHATSAPP',
+          recipient,
+          simulated: false,
+          error: errMsg,
+        };
+      }
+
+      const messageId = data?.messageId || data?.id;
+      this.logger.log(
+        `Live Gupshup WhatsApp update (${params.event}) submitted to ${recipient} (messageId: ${messageId || 'n/a'})`,
+      );
+      return {
+        success: true,
+        channel: 'WHATSAPP',
+        messageId,
+        recipient,
+        simulated: false,
+      };
+    } catch (err: any) {
+      this.logger.error(`Error sending Gupshup milestone update: ${err?.message || err}`);
       return {
         success: false,
         channel: 'WHATSAPP',

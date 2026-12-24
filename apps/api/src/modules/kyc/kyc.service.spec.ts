@@ -14,6 +14,7 @@ describe('KycService — FinBox-Free Direct KYC & Encrypted Vault', () => {
   let service: KycService;
   let vault: KycVaultService;
   let mockPrisma: any;
+  let mockNotifications: any;
   const testVaultDir = path.join(process.cwd(), '.kyc-vault-test');
 
   beforeEach(() => {
@@ -101,7 +102,10 @@ describe('KycService — FinBox-Free Direct KYC & Encrypted Vault', () => {
       new SetuKycAdapter(),
       new KarzaKycAdapter(),
     );
-    service = new KycService(mockPrisma, vault, router);
+    mockNotifications = {
+      notifyEmployeeLoanStep: jest.fn().mockResolvedValue(undefined),
+    };
+    service = new KycService(mockPrisma, vault, router, mockNotifications);
   });
 
   afterAll(() => {
@@ -168,6 +172,26 @@ describe('KycService — FinBox-Free Direct KYC & Encrypted Vault', () => {
     for (const call of createCalls) {
       expect(call[0].data.expiresAt).toBeInstanceOf(Date);
     }
+
+    // Verify KYC_VERIFIED WhatsApp milestone notification fires once on transition
+    expect(mockNotifications.notifyEmployeeLoanStep).toHaveBeenCalledTimes(1);
+    expect(mockNotifications.notifyEmployeeLoanStep).toHaveBeenCalledWith(
+      expect.objectContaining({
+        employeeId: 'emp-101',
+        stepLabel: 'KYC Verified',
+        whatsappEvent: 'KYC_VERIFIED',
+      }),
+    );
+
+    // Re-running bank verification when already KYC_VERIFIED should not duplicate WhatsApp notification
+    mockNotifications.notifyEmployeeLoanStep.mockClear();
+    await service.verifyBankAccount(
+      'emp-101',
+      '50100234984589',
+      'HDFC0000123',
+      BankVerificationMode.IMPS_PENNY_DROP,
+    );
+    expect(mockNotifications.notifyEmployeeLoanStep).not.toHaveBeenCalled();
   });
 
   it('blocks legacy simulated Aadhaar OTP endpoints in production and staging', async () => {

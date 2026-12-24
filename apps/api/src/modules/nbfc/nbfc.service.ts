@@ -388,6 +388,7 @@ export class NbfcService implements OnModuleInit {
             productType: app.productType,
             stepLabel: 'Approved by Lender',
             amountPaise: approvedPaise,
+            whatsappEvent: 'SANCTIONED',
           });
         }
       } else if (eventType === 'APPLICATION_REJECTED') {
@@ -512,6 +513,8 @@ export class NbfcService implements OnModuleInit {
             productType: app.productType,
             stepLabel: 'Disbursed',
             amountPaise: disbursedPaise,
+            whatsappEvent: 'DISBURSED',
+            disbursementUtr: utr,
           });
         }
 
@@ -1070,6 +1073,7 @@ export class NbfcService implements OnModuleInit {
           productType: app.productType,
           stepLabel: 'Offer Approved',
           amountPaise: approvedAmountPaise,
+          whatsappEvent: 'SANCTIONED',
         });
       }
     } else if (offerStatus.status === 'REJECTED') {
@@ -1485,6 +1489,8 @@ export class NbfcService implements OnModuleInit {
             productType: app.productType,
             stepLabel: 'Disbursed',
             amountPaise: principalPaise,
+            whatsappEvent: 'DISBURSED',
+            disbursementUtr: utrNumber,
           });
         }
 

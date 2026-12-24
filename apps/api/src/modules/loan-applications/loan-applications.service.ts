@@ -11,6 +11,7 @@ import {
   NotificationsService,
   NotificationType,
 } from '../notifications/notifications.service';
+import { GupshupMilestoneEvent } from '../notifications/providers/gupshup-whatsapp.adapter';
 import {
   ApplicationStatus,
   canTransitionApplication,
@@ -333,7 +334,14 @@ export class LoanApplicationsService {
       const stepMap: Partial<
         Record<
           ApplicationStatus,
-          { title: string; message: string; type: NotificationType; stepLabel: string; linkUrl?: string }
+          {
+            title: string;
+            message: string;
+            type: NotificationType;
+            stepLabel: string;
+            linkUrl?: string;
+            whatsappEvent?: GupshupMilestoneEvent;
+          }
         >
       > = {
         [ApplicationStatus.SUBMITTED]: {
@@ -347,6 +355,7 @@ export class LoanApplicationsService {
           message: `Great news! Your ${productLabel} application (${app.applicationNumber}) for ₹${amountInr} has been approved. Please review and accept your Key Fact Statement (KFS).`,
           type: 'SUCCESS',
           stepLabel: 'Approved',
+          whatsappEvent: 'SANCTIONED',
         },
         [ApplicationStatus.OFFER_ACCEPTED]: {
           title: 'Key Fact Statement (KFS) Accepted',
@@ -384,6 +393,7 @@ export class LoanApplicationsService {
           type: 'SUCCESS',
           stepLabel: 'Disbursed',
           linkUrl: '/employee/loans',
+          whatsappEvent: 'DISBURSED',
         },
         [ApplicationStatus.REJECTED]: {
           title: 'Loan Application Declined',
@@ -411,6 +421,7 @@ export class LoanApplicationsService {
           productType: app.productType,
           stepLabel: cfg.stepLabel,
           amountPaise,
+          whatsappEvent: cfg.whatsappEvent,
         });
       }
     }

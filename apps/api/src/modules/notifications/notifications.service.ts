@@ -3,7 +3,13 @@ import { PrismaService } from '../../common/prisma.service';
 import { PaginationQuery, parsePagination } from '../../common/pagination';
 import { OutboxQueueService } from '../queue/outbox-queue.service';
 import { API_OUTBOX_TOPICS } from '../queue/queue.constants';
-import { GupshupWhatsappAdapter } from './providers/gupshup-whatsapp.adapter';
+import {
+  ALLOWED_GUPSHUP_MILESTONE_EVENTS,
+  GupshupMilestoneEvent,
+  GupshupMilestoneUpdateParams,
+  GupshupWhatsappAdapter,
+} from './providers/gupshup-whatsapp.adapter';
+import { normalizeIndianMobile } from '../../common/phone.utils';
 
 export type NotificationType = 'INFO' | 'SUCCESS' | 'WARNING' | 'ALERT';
 
@@ -17,6 +23,8 @@ export interface LoanStepNotificationParams {
   productType?: string;
   stepLabel?: string;
   amountPaise?: number;
+  whatsappEvent?: GupshupMilestoneEvent;
+  disbursementUtr?: string;
 }
 
 export interface OtpDeliveryResult {
@@ -77,6 +85,28 @@ export class NotificationsService implements OnModuleInit {
         throw new Error(res.error || 'Loan step email delivery failed');
       }
     });
+
+    this.outboxQueue.registerHandler(API_OUTBOX_TOPICS.NOTIFICATION_WHATSAPP_UPDATE, async (data) => {
+      const event = data.event as GupshupMilestoneEvent;
+      if (!ALLOWED_GUPSHUP_MILESTONE_EVENTS.has(event)) {
+        this.logger.warn(`Ignoring disallowed WhatsApp outbox event: ${String(event)}`);
+        return;
+      }
+
+      const res = await this.sendWhatsappMilestoneUpdate({
+        mobileNumber: String(data.mobileNumber),
+        event,
+        recipientName: data.recipientName,
+        organizationName: data.organizationName,
+        applicationNumber: data.applicationNumber,
+        amountPaise: data.amountPaise,
+        reference: data.reference,
+      });
+
+      if (!res.success) {
+        throw new Error(res.error || 'Gupshup WhatsApp milestone update delivery failed');
+      }
+    });
   }
 
   // Resend Configuration
@@ -109,6 +139,15 @@ export class NotificationsService implements OnModuleInit {
     context?: { organizationName?: string; purpose?: string; recipientName?: string },
   ): Promise<OtpDeliveryResult> {
     return this.sendWhatsappOtp(mobileNumber, otp, context);
+  }
+
+  /**
+   * Dispatches a Gupshup WhatsApp milestone update strictly for KYC_VERIFIED, SANCTIONED, or DISBURSED.
+   */
+  async sendWhatsappMilestoneUpdate(
+    params: GupshupMilestoneUpdateParams,
+  ): Promise<OtpDeliveryResult> {
+    return this.gupshup.sendMilestoneUpdate(params);
   }
 
   /**
@@ -411,7 +450,7 @@ export class NotificationsService implements OnModuleInit {
       const employee = await this.prisma.employee.findUnique({
         where: { id: params.employeeId },
         include: {
-          user: { select: { id: true, email: true, fullName: true } },
+          user: { select: { id: true, email: true, fullName: true, phoneNumber: true } },
           organization: { select: { name: true } },
         },
       });
@@ -469,6 +508,49 @@ export class NotificationsService implements OnModuleInit {
           });
         } else {
           await this.sendLoanStepEmail(emailPayload);
+        }
+      }
+
+      // 3. Gupshup WhatsApp Update — STRICTLY ONLY for KYC_VERIFIED, SANCTIONED, and DISBURSED
+      if (
+        params.whatsappEvent &&
+        ALLOWED_GUPSHUP_MILESTONE_EVENTS.has(params.whatsappEvent)
+      ) {
+        const rawMobile = employee.user?.phoneNumber || employee.mobileNumber;
+        const normalized = normalizeIndianMobile(rawMobile);
+        if (normalized && normalized.valid && !normalized.isPlaceholder) {
+          const waPayload: GupshupMilestoneUpdateParams = {
+            mobileNumber: normalized.e164,
+            event: params.whatsappEvent,
+            recipientName,
+            organizationName: employee.organization?.name,
+            applicationNumber: params.applicationNumber,
+            amountPaise: params.amountPaise,
+            reference: params.disbursementUtr,
+          };
+          const waIdempotencyKey = `wa-update:${params.whatsappEvent}:${params.applicationNumber || params.employeeId}`;
+
+          if (this.outboxQueue && this.prisma?.outboxEvent) {
+            await this.outboxQueue.enqueue(
+              API_OUTBOX_TOPICS.NOTIFICATION_WHATSAPP_UPDATE,
+              waPayload,
+              { idempotencyKey: waIdempotencyKey },
+            );
+          } else if (this.prisma?.outboxEvent?.create) {
+            await this.prisma.outboxEvent.create({
+              data: {
+                topic: API_OUTBOX_TOPICS.NOTIFICATION_WHATSAPP_UPDATE,
+                payloadJson: JSON.stringify({
+                  data: waPayload,
+                  idempotencyKey: waIdempotencyKey,
+                }),
+                status: 'PENDING',
+                retryCount: 0,
+              },
+            });
+          } else {
+            await this.sendWhatsappMilestoneUpdate(waPayload);
+          }
         }
       }
     } catch (err: any) {

@@ -1,6 +1,7 @@
 export enum API_OUTBOX_TOPICS {
   NBFC_INCRED_SUBMIT = 'nbfc.incred.submit',
   NOTIFICATION_LOAN_STEP = 'notification.loan_step',
+  NOTIFICATION_WHATSAPP_UPDATE = 'notification.whatsapp_update',
   WEBHOOK_NBFC_PROCESS = 'webhook.nbfc.process',
   WEBHOOK_INCRED_PROCESS = 'webhook.incred.process',
 }
